@@ -27,7 +27,7 @@ endif
 
 .PHONY: dev dev-api dev-web build build-api build-web install clean \
         infra infra-down migrate generate-types check lint test help env \
-        up up-down up-logs
+        up up-down up-logs docker-dev docker-dev-down docker-dev-logs
 
 ## —— Development ——————————————————————————————————————————————
 
@@ -69,9 +69,20 @@ infra-down: ## Stop infrastructure containers
 infra-logs: ## Tail infrastructure logs
 	docker compose $(COMPOSE_FILES) logs -f
 
-## —— Full Stack (Containerized) ———————————————————————————————
+## —— Docker Dev (Hot Reload) ——————————————————————————————————
 
-up: ## Build and start full stack in Docker (API + Web + DB + Redis)
+docker-dev: ## Start full stack in Docker with hot reload (source mounted)
+	docker compose -f docker-compose.yml -f docker-compose.dev.yml --profile full up -d --build
+
+docker-dev-down: ## Stop Docker dev containers
+	docker compose -f docker-compose.yml -f docker-compose.dev.yml --profile full down
+
+docker-dev-logs: ## Tail Docker dev logs
+	docker compose -f docker-compose.yml -f docker-compose.dev.yml --profile full logs -f
+
+## —— Full Stack (Production Build) ————————————————————————————
+
+up: ## Build and start full stack in Docker (production images)
 	docker compose $(COMPOSE_FILES) --profile full up -d --build
 
 up-down: ## Stop full stack containers
