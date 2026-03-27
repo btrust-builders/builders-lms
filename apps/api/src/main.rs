@@ -25,12 +25,10 @@ async fn main() {
         .with_env_filter(EnvFilter::new(&cfg.rust_log))
         .init();
 
-    let cors = CorsLayer::new()
-        .allow_origin(cfg.cors_origin.parse::<axum::http::HeaderValue>().unwrap());
+    let cors =
+        CorsLayer::new().allow_origin(cfg.cors_origin.parse::<axum::http::HeaderValue>().unwrap());
 
-    let app = Router::new()
-        .route("/health", get(health))
-        .layer(cors);
+    let app = Router::new().route("/health", get(health)).layer(cors);
 
     let addr = format!("0.0.0.0:{}", cfg.port);
     tracing::info!(env = %cfg.app_env, "API server listening on {addr}");

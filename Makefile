@@ -1,3 +1,6 @@
+SHELL := /bin/zsh
+export PATH := $(HOME)/.nvm/versions/node/$(shell ls $(HOME)/.nvm/versions/node/ | tail -1)/bin:$(PATH)
+
 # Environment: local (default), staging, prod
 ENV ?= local
 

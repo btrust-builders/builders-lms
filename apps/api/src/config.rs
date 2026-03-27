@@ -46,9 +46,8 @@ impl Config {
     pub fn from_env() -> Self {
         dotenvy::dotenv().ok();
 
-        let app_env = AppEnv::parse_env(
-            &env::var("APP_ENV").unwrap_or_else(|_| "local".to_string()),
-        );
+        let app_env =
+            AppEnv::parse_env(&env::var("APP_ENV").unwrap_or_else(|_| "local".to_string()));
 
         Self {
             rust_log: env::var("RUST_LOG").unwrap_or_else(|_| match &app_env {
