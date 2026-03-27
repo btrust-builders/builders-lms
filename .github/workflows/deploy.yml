@@ -1,0 +1,92 @@
+name: Deploy
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: "Deploy environment"
+        required: true
+        default: staging
+        type: choice
+        options:
+          - staging
+          - production
+
+concurrency:
+  group: deploy-${{ github.event.inputs.environment || 'staging' }}
+  cancel-in-progress: false
+
+jobs:
+  build-api:
+    name: Build API
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: apps/api
+      - run: cd apps/api && cargo build --release
+      - uses: actions/upload-artifact@v4
+        with:
+          name: api-binary
+          path: target/release/api
+
+  build-web:
+    name: Build Web
+    runs-on: ubuntu-latest
+    environment: ${{ github.event.inputs.environment || 'staging' }}
+    env:
+      API_URL: ${{ vars.API_URL }}
+      NEXT_PUBLIC_API_URL: ${{ vars.NEXT_PUBLIC_API_URL }}
+      NEXT_PUBLIC_APP_ENV: ${{ github.event.inputs.environment || 'staging' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: apps/web/pnpm-lock.yaml
+      - run: cd apps/web && pnpm install --frozen-lockfile
+      - run: cd apps/web && pnpm build
+      - uses: actions/upload-artifact@v4
+        with:
+          name: web-build
+          path: apps/web/.next
+
+  deploy-staging:
+    name: Deploy to Staging
+    needs: [build-api, build-web]
+    if: github.event.inputs.environment == 'staging' || (github.event_name == 'push' && github.ref == 'refs/heads/main')
+    runs-on: ubuntu-latest
+    environment: staging
+    steps:
+      - uses: actions/download-artifact@v4
+      - name: Deploy
+        run: |
+          echo "TODO: Add your staging deployment steps here"
+          echo "  - Upload api-binary to staging server"
+          echo "  - Upload web-build to staging server / CDN"
+          echo "  - Run migrations"
+          echo "  - Restart services"
+
+  deploy-production:
+    name: Deploy to Production
+    needs: [build-api, build-web]
+    if: github.event.inputs.environment == 'production'
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - uses: actions/download-artifact@v4
+      - name: Deploy
+        run: |
+          echo "TODO: Add your production deployment steps here"
+          echo "  - Upload api-binary to production server"
+          echo "  - Upload web-build to production server / CDN"
+          echo "  - Run migrations"
+          echo "  - Restart services"

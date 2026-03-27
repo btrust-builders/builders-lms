@@ -1,0 +1,125 @@
+# Environment: local (default), staging, prod
+ENV ?= local
+
+# Map ENV to env file suffix
+ifeq ($(ENV),prod)
+  ENV_SUFFIX := production
+else ifeq ($(ENV),production)
+  ENV_SUFFIX := production
+else ifeq ($(ENV),staging)
+  ENV_SUFFIX := staging
+else
+  ENV_SUFFIX := local
+endif
+
+# Docker Compose file selection
+COMPOSE_BASE := docker-compose.yml
+ifeq ($(ENV_SUFFIX),staging)
+  COMPOSE_FILES := -f $(COMPOSE_BASE) -f docker-compose.staging.yml
+else ifeq ($(ENV_SUFFIX),production)
+  COMPOSE_FILES := -f $(COMPOSE_BASE) -f docker-compose.prod.yml
+else
+  COMPOSE_FILES := -f $(COMPOSE_BASE)
+endif
+
+.PHONY: dev dev-api dev-web build build-api build-web install clean \
+        infra infra-down migrate generate-types check lint test help env \
+        up up-down up-logs
+
+## —— Development ——————————————————————————————————————————————
+
+dev: env ## Start API and web dev servers in parallel
+	$(MAKE) -j2 dev-api dev-web
+
+dev-api: ## Start Rust API with auto-reload
+	cd apps/api && set -a && . ./.env.$(ENV_SUFFIX) && set +a && cargo watch -x run
+
+dev-web: ## Start Next.js dev server
+	cd apps/web && cp .env.$(ENV_SUFFIX) .env && pnpm dev
+
+## —— Build ————————————————————————————————————————————————————
+
+build: build-api build-web ## Build everything for production
+
+build-api: ## Build Rust API in release mode
+	cd apps/api && cargo build --release
+
+build-web: ## Build Next.js for production
+	cd apps/web && cp .env.$(ENV_SUFFIX) .env && pnpm build
+
+## —— Install & Setup ——————————————————————————————————————————
+
+install: ## Install all dependencies
+	cd apps/web && pnpm install
+	cd apps/api && cargo fetch
+
+setup: install infra migrate ## Full project setup (install deps, start infra, run migrations)
+
+## —— Infrastructure ———————————————————————————————————————————
+
+infra: ## Start Postgres and Redis via Docker (no app containers)
+	docker compose $(COMPOSE_FILES) up -d
+
+infra-down: ## Stop infrastructure containers
+	docker compose $(COMPOSE_FILES) down
+
+infra-logs: ## Tail infrastructure logs
+	docker compose $(COMPOSE_FILES) logs -f
+
+## —— Full Stack (Containerized) ———————————————————————————————
+
+up: ## Build and start full stack in Docker (API + Web + DB + Redis)
+	docker compose $(COMPOSE_FILES) --profile full up -d --build
+
+up-down: ## Stop full stack containers
+	docker compose $(COMPOSE_FILES) --profile full down
+
+up-logs: ## Tail full stack logs
+	docker compose $(COMPOSE_FILES) --profile full logs -f
+
+## —— Database —————————————————————————————————————————————————
+
+migrate: ## Run database migrations
+	cd apps/api && set -a && . ./.env.$(ENV_SUFFIX) && set +a && sqlx migrate run
+
+migrate-create: ## Create a new migration (usage: make migrate-create name=create_users)
+	cd apps/api && sqlx migrate add $(name)
+
+## —— Code Quality —————————————————————————————————————————————
+
+check: ## Cargo check the Rust API
+	cd apps/api && cargo check
+
+lint: ## Lint both API and web
+	cd apps/api && cargo clippy -- -D warnings
+	cd apps/web && pnpm lint
+
+fmt: ## Format code in both API and web
+	cd apps/api && cargo fmt
+	cd apps/web && pnpm exec prettier --write "**/*.{ts,tsx,js,json,css}"
+
+test: ## Run tests for both API and web
+	cd apps/api && cargo test
+	cd apps/web && pnpm test
+
+## —— Type Generation ——————————————————————————————————————————
+
+generate-types: ## Generate TypeScript types from Rust models via ts-rs
+	cd apps/api && cargo test
+	@echo "✓ Types generated in packages/api-types/generated/"
+
+## —— Utilities ————————————————————————————————————————————————
+
+env: ## Show current environment
+	@echo "Environment: $(ENV) ($(ENV_SUFFIX))"
+	@echo "API env:     apps/api/.env.$(ENV_SUFFIX)"
+	@echo "Web env:     apps/web/.env.$(ENV_SUFFIX)"
+	@echo "Compose:     docker compose $(COMPOSE_FILES)"
+
+clean: ## Remove build artifacts
+	cd apps/api && cargo clean
+	cd apps/web && rm -rf .next node_modules
+
+help: ## Show this help
+	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) | sort | \
+		awk 'BEGIN {FS = ":.*?## "}; {printf "\033[36m%-20s\033[0m %s\n", $$1, $$2}'

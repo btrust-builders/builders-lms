@@ -1,0 +1,10 @@
+{
+  "name": "@builders-lms/api-types",
+  "version": "0.1.0",
+  "private": true,
+  "main": "./generated/index.ts",
+  "types": "./generated/index.ts",
+  "scripts": {
+    "build": "echo 'Types are auto-generated from Rust via ts-rs'"
+  }
+}

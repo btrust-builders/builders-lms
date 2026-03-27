@@ -1,0 +1,20 @@
+services:
+  api:
+    env_file: ./apps/api/.env.staging
+    restart: unless-stopped
+
+  web:
+    env_file: ./apps/web/.env.staging
+    restart: unless-stopped
+
+  db:
+    environment:
+      POSTGRES_DB: app_staging
+      POSTGRES_USER: app_user
+      POSTGRES_PASSWORD: CHANGE_ME_STAGING
+    ports:
+      - "5433:5432"
+
+  redis:
+    ports:
+      - "6380:6379"
