@@ -1,6 +1,7 @@
 use std::env;
 
 #[derive(Debug, Clone)]
+#[allow(dead_code)]
 pub enum AppEnv {
     Local,
     Staging,
@@ -8,7 +9,7 @@ pub enum AppEnv {
 }
 
 impl AppEnv {
-    pub fn from_str(s: &str) -> Self {
+    pub fn parse_env(s: &str) -> Self {
         match s.to_lowercase().as_str() {
             "staging" => Self::Staging,
             "production" | "prod" => Self::Production,
@@ -16,6 +17,7 @@ impl AppEnv {
         }
     }
 
+    #[allow(dead_code)]
     pub fn is_production(&self) -> bool {
         matches!(self, Self::Production)
     }
@@ -31,6 +33,7 @@ impl std::fmt::Display for AppEnv {
     }
 }
 
+#[allow(dead_code)]
 pub struct Config {
     pub app_env: AppEnv,
     pub database_url: String,
@@ -43,7 +46,7 @@ impl Config {
     pub fn from_env() -> Self {
         dotenvy::dotenv().ok();
 
-        let app_env = AppEnv::from_str(
+        let app_env = AppEnv::parse_env(
             &env::var("APP_ENV").unwrap_or_else(|_| "local".to_string()),
         );
 
