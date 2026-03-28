@@ -25,11 +25,14 @@ else
   COMPOSE_FILES := -f $(COMPOSE_BASE)
 endif
 
-.PHONY: dev dev-api dev-web build build-api build-web install clean \
+.PHONY: dev dev-api dev-web dev-down build build-api build-web install clean \
         infra infra-down migrate generate-types check lint test help env \
-        up up-down up-logs docker-dev docker-dev-down docker-dev-logs
+        up up-down up-logs docker-dev docker-dev-down docker-dev-logs \
+        pg-start pg-stop db-create db-drop start
 
 ## —— Development ——————————————————————————————————————————————
+
+start: pg-start db-create migrate dev ## Start Postgres, create DB, run migrations, start dev servers
 
 dev: env ## Start API and web dev servers in parallel
 	$(MAKE) -j2 dev-api dev-web
@@ -39,6 +42,13 @@ dev-api: ## Start Rust API with auto-reload
 
 dev-web: ## Start Next.js dev server
 	cd apps/web && cp .env.$(ENV_SUFFIX) .env && pnpm dev
+
+dev-down: ## Stop native dev servers (cargo-watch + next dev)
+	-pkill -f "cargo watch" 2>/dev/null
+	-pkill -f "cargo-watch" 2>/dev/null
+	-pkill -f "next dev" 2>/dev/null
+	-pkill -f "target/debug/api" 2>/dev/null
+	@echo "Dev servers stopped"
 
 ## —— Build ————————————————————————————————————————————————————
 
@@ -91,7 +101,32 @@ up-down: ## Stop full stack containers
 up-logs: ## Tail full stack logs
 	docker compose $(COMPOSE_FILES) --profile full logs -f
 
+## —— Postgres —————————————————————————————————————————————————
+
+pg-start: ## Start Postgres container
+	docker compose $(COMPOSE_FILES) up -d db
+	@echo "Waiting for Postgres to be healthy..."
+	@until docker compose $(COMPOSE_FILES) exec db pg_isready -U postgres > /dev/null 2>&1; do sleep 1; done
+	@echo "Postgres is ready"
+
+pg-stop: ## Stop Postgres container
+	docker compose $(COMPOSE_FILES) stop db
+
 ## —— Database —————————————————————————————————————————————————
+
+db-create: ## Create the application database
+	@set -a && . ./apps/api/.env.$(ENV_SUFFIX) && set +a && \
+		DB_NAME=$$(echo $$DATABASE_URL | sed 's|.*/||') && \
+		DB_USER=$$(echo $$DATABASE_URL | sed 's|.*://||' | sed 's|:.*||') && \
+		docker compose $(COMPOSE_FILES) exec db psql -U $$DB_USER -c "CREATE DATABASE $$DB_NAME;" 2>/dev/null && \
+		echo "Database '$$DB_NAME' created" || echo "Database '$$DB_NAME' already exists"
+
+db-drop: ## Drop the application database
+	@set -a && . ./apps/api/.env.$(ENV_SUFFIX) && set +a && \
+		DB_NAME=$$(echo $$DATABASE_URL | sed 's|.*/||') && \
+		DB_USER=$$(echo $$DATABASE_URL | sed 's|.*://||' | sed 's|:.*||') && \
+		docker compose $(COMPOSE_FILES) exec db psql -U $$DB_USER -c "DROP DATABASE IF EXISTS $$DB_NAME;" && \
+		echo "Database '$$DB_NAME' dropped"
 
 migrate: ## Run database migrations
 	cd apps/api && set -a && . ./.env.$(ENV_SUFFIX) && set +a && sqlx migrate run

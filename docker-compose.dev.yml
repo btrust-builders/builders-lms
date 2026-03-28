@@ -3,6 +3,9 @@ services:
     build:
       context: .
       dockerfile: apps/api/Dockerfile.dev
+    environment:
+      DATABASE_URL: postgres://postgres:dev@db:5432/app
+      CORS_ORIGIN: http://localhost:3000
     volumes:
       - ./apps/api/src:/app/apps/api/src
       - ./apps/api/Cargo.toml:/app/apps/api/Cargo.toml
@@ -16,6 +19,8 @@ services:
     build:
       context: .
       dockerfile: apps/web/Dockerfile.dev
+    environment:
+      API_URL: http://api:3001
     volumes:
       - ./apps/web/app:/workspace/apps/web/app
       - ./apps/web/components:/workspace/apps/web/components
