@@ -1,31 +1,31 @@
 services:
   api:
     build:
-      context: ./apps/api
-      dockerfile: Dockerfile.dev
+      context: .
+      dockerfile: apps/api/Dockerfile.dev
     volumes:
-      - ./apps/api/src:/app/src
-      - ./apps/api/Cargo.toml:/app/Cargo.toml
-      - ./apps/api/Cargo.lock:/app/Cargo.lock
-      - ./apps/api/migrations:/app/migrations
+      - ./apps/api/src:/app/apps/api/src
+      - ./apps/api/Cargo.toml:/app/apps/api/Cargo.toml
+      - ./Cargo.toml:/app/Cargo.toml
+      - ./Cargo.lock:/app/Cargo.lock
+      - ./apps/api/migrations:/app/apps/api/migrations
       - api-cargo-cache:/app/target
       - api-cargo-registry:/usr/local/cargo/registry
 
   web:
     build:
-      context: ./apps/web
-      dockerfile: Dockerfile.dev
+      context: .
+      dockerfile: apps/web/Dockerfile.dev
     volumes:
-      - ./apps/web/app:/app/app
-      - ./apps/web/components:/app/components
-      - ./apps/web/lib:/app/lib
-      - ./apps/web/hooks:/app/hooks
-      - ./apps/web/types:/app/types
-      - ./apps/web/public:/app/public
-      - ./apps/web/next.config.ts:/app/next.config.ts
-      - ./apps/web/tsconfig.json:/app/tsconfig.json
-      - ./apps/web/package.json:/app/package.json
-      - ./apps/web/node_modules:/app/node_modules
+      - ./apps/web/app:/workspace/apps/web/app
+      - ./apps/web/components:/workspace/apps/web/components
+      - ./apps/web/lib:/workspace/apps/web/lib
+      - ./apps/web/hooks:/workspace/apps/web/hooks
+      - ./apps/web/types:/workspace/apps/web/types
+      - ./apps/web/public:/workspace/apps/web/public
+      - ./apps/web/next.config.ts:/workspace/apps/web/next.config.ts
+      - ./apps/web/tsconfig.json:/workspace/apps/web/tsconfig.json
+      - ./apps/web/eslint.config.mjs:/workspace/apps/web/eslint.config.mjs
 
 volumes:
   api-cargo-cache:
