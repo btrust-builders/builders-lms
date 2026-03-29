@@ -1,5 +1,5 @@
 import { NextRequest } from "next/server";
-import logger from "@/lib/logger";
+import logger, { toError } from "@/lib/logger";
 
 const API_URL = process.env.API_URL || "http://localhost:3001";
 
@@ -24,7 +24,7 @@ async function handler(req: NextRequest) {
 
     return new Response(res.body, { status: res.status, headers: res.headers });
   } catch (err) {
-    logger.error({ err: err instanceof Error ? err : new Error(String(err)), url }, "proxy: backend unreachable");
+    logger.error({ err: toError(err), url }, "proxy: backend unreachable");
     return new Response(JSON.stringify({ error: "Backend unavailable" }), {
       status: 502,
       headers: { "Content-Type": "application/json" },

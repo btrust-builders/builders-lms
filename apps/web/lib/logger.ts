@@ -1,3 +1,4 @@
+import "server-only";
 import pino from "pino";
 
 const logger = pino({
@@ -12,5 +13,9 @@ const logger = pino({
       }
     : {}),
 });
+
+export function toError(e: unknown): Error {
+  return e instanceof Error ? e : new Error(String(e));
+}
 
 export default logger;
