@@ -22,11 +22,15 @@ pub fn create_token(
     key: &EncodingKey,
     expiry: i64,
 ) -> Result<String, jsonwebtoken::errors::Error> {
+    assert!(expiry > 0, "JWT expiry must be positive");
     let now = chrono::Utc::now().timestamp() as usize;
+    let exp = now
+        .checked_add(expiry as usize)
+        .expect("JWT expiry overflow");
     let claims = Claims {
         sub: user_id.to_string(),
         role: role.to_string(),
-        exp: now + expiry as usize,
+        exp,
         iat: now,
     };
     encode(&Header::default(), &claims, key)
@@ -44,7 +48,6 @@ pub fn validate_token(
 #[derive(Debug, Clone)]
 pub struct AuthUser {
     pub id: Uuid,
-    pub role: String,
 }
 
 impl FromRequestParts<AppState> for AuthUser {
@@ -75,10 +78,7 @@ impl FromRequestParts<AppState> for AuthUser {
 
             let user_id = Uuid::parse_str(&claims.sub).map_err(|_| StatusCode::UNAUTHORIZED)?;
 
-            Ok(AuthUser {
-                id: user_id,
-                role: claims.role,
-            })
+            Ok(AuthUser { id: user_id })
         }
     }
 }
