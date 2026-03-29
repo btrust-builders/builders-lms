@@ -1,1 +1,1 @@
-// Define middleware modules here
+pub mod auth;

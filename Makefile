@@ -28,11 +28,11 @@ endif
 .PHONY: dev dev-api dev-web dev-down build build-api build-web install clean \
         infra infra-down migrate generate-types check lint test help env \
         up up-down up-logs docker-dev docker-dev-down docker-dev-logs \
-        pg-start pg-stop db-create db-drop start
+        pg-start pg-stop db-create db-drop start sqlx-prepare
 
 ## —— Development ——————————————————————————————————————————————
 
-start: pg-start db-create migrate dev ## Start Postgres, create DB, run migrations, start dev servers
+start: pg-start db-create dev ## Start Postgres, create DB, start dev servers
 
 dev: env ## Start API and web dev servers in parallel
 	$(MAKE) -j2 dev-api dev-web
@@ -70,7 +70,7 @@ setup: install infra migrate ## Full project setup (install deps, start infra, r
 
 ## —— Infrastructure ———————————————————————————————————————————
 
-infra: ## Start Postgres and Redis via Docker (no app containers)
+infra: ## Start Postgres via Docker (no app containers)
 	docker compose $(COMPOSE_FILES) up -d
 
 infra-down: ## Stop infrastructure containers
@@ -130,6 +130,9 @@ db-drop: ## Drop the application database
 
 migrate: ## Run database migrations
 	cd apps/api && set -a && . ./.env.$(ENV_SUFFIX) && set +a && sqlx migrate run
+
+sqlx-prepare: ## Generate sqlx offline query metadata for CI builds
+	cd apps/api && set -a && . ./.env.$(ENV_SUFFIX) && set +a && cargo sqlx prepare
 
 migrate-create: ## Create a new migration (usage: make migrate-create name=create_users)
 	cd apps/api && sqlx migrate add $(name)

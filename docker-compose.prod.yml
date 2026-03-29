@@ -14,7 +14,3 @@ services:
       POSTGRES_USER: app_user
       POSTGRES_PASSWORD: CHANGE_ME_PRODUCTION
     ports: []
-
-  redis:
-    restart: always
-    ports: []

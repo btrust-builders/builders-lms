@@ -1,10 +1,11 @@
+use api::config::Config;
+use api::AppState;
 use axum::{routing::get, Json, Router};
+use jsonwebtoken::{DecodingKey, EncodingKey, Validation};
 use serde::Serialize;
+use std::sync::Arc;
 use tower_http::cors::CorsLayer;
 use tracing_subscriber::EnvFilter;
-
-mod config;
-use config::Config;
 
 #[derive(Serialize)]
 struct HealthResponse {
@@ -25,13 +26,39 @@ async fn main() {
         .with_env_filter(EnvFilter::new(&cfg.rust_log))
         .init();
 
+    let pool = api::db::create_pool(&cfg.database_url, cfg.db_max_connections).await;
+
+    tracing::info!("Running database migrations...");
+    sqlx::migrate!("./migrations")
+        .run(&pool)
+        .await
+        .expect("Failed to run database migrations");
+    tracing::info!("Migrations complete");
+
+    let encoding_key = EncodingKey::from_secret(cfg.jwt_secret.as_bytes());
+    let decoding_key = DecodingKey::from_secret(cfg.jwt_secret.as_bytes());
+    let jwt_validation = Validation::new(jsonwebtoken::Algorithm::HS256);
+
     let cors =
         CorsLayer::new().allow_origin(cfg.cors_origin.parse::<axum::http::HeaderValue>().unwrap());
 
-    let app = Router::new().route("/health", get(health)).layer(cors);
+    let state = AppState {
+        db: pool,
+        encoding_key,
+        decoding_key,
+        jwt_validation,
+        config: Arc::new(cfg),
+    };
 
-    let addr = format!("0.0.0.0:{}", cfg.port);
-    tracing::info!(env = %cfg.app_env, "API server listening on {addr}");
+    let addr = format!("0.0.0.0:{}", state.config.port);
+
+    let app = Router::new()
+        .route("/health", get(health))
+        .merge(api::routes::auth::auth_routes())
+        .with_state(state.clone())
+        .layer(cors);
+
+    tracing::info!(env = %state.config.app_env, "API server listening on {addr}");
 
     let listener = tokio::net::TcpListener::bind(&addr).await.unwrap();
     axum::serve(listener, app).await.unwrap();
