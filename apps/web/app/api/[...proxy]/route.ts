@@ -1,4 +1,5 @@
 import { NextRequest } from "next/server";
+import logger from "@/lib/logger";
 
 const API_URL = process.env.API_URL || "http://localhost:3001";
 
@@ -14,13 +15,21 @@ async function handler(req: NextRequest) {
     if (value) headers.set(name, value);
   }
 
-  const res = await fetch(url, {
-    method: req.method,
-    headers,
-    body: req.method !== "GET" ? await req.text() : undefined,
-  });
+  try {
+    const res = await fetch(url, {
+      method: req.method,
+      headers,
+      body: req.method !== "GET" ? await req.text() : undefined,
+    });
 
-  return new Response(res.body, { status: res.status, headers: res.headers });
+    return new Response(res.body, { status: res.status, headers: res.headers });
+  } catch (err) {
+    logger.error({ err, url }, "proxy: backend unreachable");
+    return new Response(JSON.stringify({ error: "Backend unavailable" }), {
+      status: 502,
+      headers: { "Content-Type": "application/json" },
+    });
+  }
 }
 
 export const GET = handler;
