@@ -1,6 +1,10 @@
 use api::config::Config;
 use api::AppState;
-use axum::{routing::get, Json, Router};
+use axum::{
+    http::{header, Method},
+    routing::get,
+    Json, Router,
+};
 use jsonwebtoken::{DecodingKey, EncodingKey, Validation};
 use serde::Serialize;
 use std::sync::Arc;
@@ -39,8 +43,16 @@ async fn main() {
     let decoding_key = DecodingKey::from_secret(cfg.jwt_secret.as_bytes());
     let jwt_validation = Validation::new(jsonwebtoken::Algorithm::HS256);
 
-    let cors =
-        CorsLayer::new().allow_origin(cfg.cors_origin.parse::<axum::http::HeaderValue>().unwrap());
+    let cors = CorsLayer::new()
+        .allow_origin(cfg.cors_origin.parse::<header::HeaderValue>().unwrap())
+        .allow_methods([
+            Method::GET,
+            Method::POST,
+            Method::PUT,
+            Method::DELETE,
+            Method::PATCH,
+        ])
+        .allow_headers([header::AUTHORIZATION, header::CONTENT_TYPE]);
 
     let state = AppState {
         db: pool,

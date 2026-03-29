@@ -3,6 +3,7 @@ use argon2::{
     Argon2,
 };
 use axum::{extract::State, http::StatusCode, Json};
+use validator::ValidateEmail;
 
 use crate::middleware::auth::{create_token, AuthUser};
 use crate::models::user::{AuthResponse, LoginRequest, Role, SignupRequest, User, UserResponse};
@@ -29,9 +30,12 @@ pub async fn signup(
     State(state): State<AppState>,
     Json(req): Json<SignupRequest>,
 ) -> Result<Json<AuthResponse>, StatusCode> {
-    if req.name.trim().is_empty()
-        || req.email.trim().is_empty()
-        || !req.email.contains('@')
+    let email = req.email.trim().to_lowercase();
+    let name = req.name.trim().to_string();
+
+    if name.is_empty()
+        || email.is_empty()
+        || !email.validate_email()
         || req.password.len() < PASSWORD_MIN_LENGTH
         || req.password.len() > PASSWORD_MAX_LENGTH
     {
@@ -54,8 +58,8 @@ pub async fn signup(
         r#"INSERT INTO users (email, name, password_hash, role)
            VALUES ($1, $2, $3, $4)
            RETURNING id, email, name, password_hash, role as "role: Role", created_at, updated_at"#,
-        &req.email,
-        &req.name,
+        &email,
+        &name,
         &password_hash,
         Role::Student as Role
     )
@@ -77,7 +81,10 @@ pub async fn login(
     State(state): State<AppState>,
     Json(req): Json<LoginRequest>,
 ) -> Result<Json<AuthResponse>, StatusCode> {
-    if req.password.len() > PASSWORD_MAX_LENGTH {
+    let email = req.email.trim().to_lowercase();
+    let password = req.password;
+
+    if password.len() > PASSWORD_MAX_LENGTH {
         return Err(StatusCode::UNAUTHORIZED);
     }
 
@@ -85,7 +92,7 @@ pub async fn login(
         User,
         r#"SELECT id, email, name, password_hash, role as "role: Role", created_at, updated_at
            FROM users WHERE email = $1"#,
-        &req.email
+        &email
     )
     .fetch_optional(&state.db)
     .await
@@ -93,7 +100,6 @@ pub async fn login(
     .ok_or(StatusCode::UNAUTHORIZED)?;
 
     let stored_hash = user.password_hash.clone();
-    let password = req.password;
     tokio::task::spawn_blocking(move || {
         let parsed_hash =
             PasswordHash::new(&stored_hash).map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;

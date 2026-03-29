@@ -6,6 +6,9 @@ import type { UserResponse } from "@builders-lms/api-types";
 
 export default async function DashboardPage() {
   const token = await getAuthCookie();
+  if (!token) {
+    redirect("/login");
+  }
 
   let user: UserResponse;
   try {
