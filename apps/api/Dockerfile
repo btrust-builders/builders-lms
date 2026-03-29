@@ -1,22 +1,24 @@
 FROM rust:1.87-slim AS builder
 
-RUN apt-get update && apt-get install -y pkg-config libssl-dev && rm -rf /var/lib/apt/lists/*
+RUN apt-get update && apt-get install -y --no-install-recommends pkg-config libssl-dev && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app
 
-# Cache dependencies by copying manifests first
+# Cache dependencies
 COPY Cargo.toml Cargo.lock ./
-RUN mkdir src && echo "fn main() {}" > src/main.rs && cargo build --release && rm -rf src
+COPY apps/api/Cargo.toml ./apps/api/Cargo.toml
+RUN mkdir -p apps/api/src && echo "fn main() {}" > apps/api/src/main.rs && cargo build --release && rm -rf apps/api/src
 
 # Build actual source
-COPY src ./src
-COPY migrations ./migrations
-RUN touch src/main.rs && cargo build --release
+COPY apps/api/src ./apps/api/src
+COPY apps/api/migrations ./apps/api/migrations
+COPY apps/api/.sqlx ./apps/api/.sqlx
+RUN touch apps/api/src/main.rs && SQLX_OFFLINE=true cargo build --release
 
-# Runtime stage
+# Runtime stage — minimal image
 FROM debian:bookworm-slim
 
-RUN apt-get update && apt-get install -y ca-certificates libssl3 && rm -rf /var/lib/apt/lists/*
+RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates && rm -rf /var/lib/apt/lists/*
 
 COPY --from=builder /app/target/release/api /usr/local/bin/api
 

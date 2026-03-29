@@ -1,6 +1,8 @@
 services:
   api:
-    build: ./apps/api
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
     profiles: [full]
     env_file: ./apps/api/.env.local
     environment:
@@ -14,7 +16,9 @@ services:
         condition: service_healthy
 
   web:
-    build: ./apps/web
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
     profiles: [full]
     env_file: ./apps/web/.env.local
     environment:
