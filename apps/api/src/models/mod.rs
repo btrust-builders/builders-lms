@@ -1,1 +1,1 @@
-// Define model modules here
+pub mod user;

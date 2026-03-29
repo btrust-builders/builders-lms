@@ -1,1 +1,1 @@
-// Define handler modules here
+pub mod auth;

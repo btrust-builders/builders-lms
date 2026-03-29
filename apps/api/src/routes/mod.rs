@@ -1,1 +1,1 @@
-// Define route modules here
+pub mod auth;

@@ -1,7 +1,6 @@
 use std::env;
 
 #[derive(Debug, Clone)]
-#[allow(dead_code)]
 pub enum AppEnv {
     Local,
     Staging,
@@ -33,6 +32,7 @@ impl std::fmt::Display for AppEnv {
     }
 }
 
+#[derive(Clone)]
 #[allow(dead_code)]
 pub struct Config {
     pub app_env: AppEnv,
@@ -40,6 +40,9 @@ pub struct Config {
     pub port: u16,
     pub rust_log: String,
     pub cors_origin: String,
+    pub jwt_secret: String,
+    pub jwt_expiry: i64,
+    pub db_max_connections: u32,
 }
 
 impl Config {
@@ -49,20 +52,32 @@ impl Config {
         let app_env =
             AppEnv::parse_env(&env::var("APP_ENV").unwrap_or_else(|_| "local".to_string()));
 
+        let database_url = env::var("DATABASE_URL").expect("DATABASE_URL must be set");
+        let port = env::var("PORT")
+            .expect("PORT must be set")
+            .parse::<u16>()
+            .expect("PORT must be a valid number");
+        let cors_origin = env::var("CORS_ORIGIN").expect("CORS_ORIGIN must be set");
+        let jwt_secret = env::var("JWT_SECRET").expect("JWT_SECRET must be set");
+
         Self {
             rust_log: env::var("RUST_LOG").unwrap_or_else(|_| match &app_env {
                 AppEnv::Local => "debug".to_string(),
                 AppEnv::Staging => "info".to_string(),
                 AppEnv::Production => "warn".to_string(),
             }),
-            cors_origin: env::var("CORS_ORIGIN")
-                .unwrap_or_else(|_| "http://localhost:3000".to_string()),
-            database_url: env::var("DATABASE_URL")
-                .unwrap_or_else(|_| "postgres://postgres:dev@localhost:5432/app".to_string()),
-            port: env::var("PORT")
+            jwt_expiry: env::var("JWT_EXPIRY")
                 .ok()
-                .and_then(|p| p.parse().ok())
-                .unwrap_or(3001),
+                .and_then(|e| e.parse().ok())
+                .unwrap_or(604800),
+            db_max_connections: env::var("DB_MAX_CONNECTIONS")
+                .ok()
+                .and_then(|e| e.parse().ok())
+                .unwrap_or(10),
+            database_url,
+            port,
+            cors_origin,
+            jwt_secret,
             app_env,
         }
     }
