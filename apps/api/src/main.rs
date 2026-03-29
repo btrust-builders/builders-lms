@@ -1,4 +1,4 @@
-use api::config::Config;
+use api::config::{AppEnv, Config};
 use api::AppState;
 use axum::{
     extract::State,
@@ -9,7 +9,7 @@ use axum::{
 use jsonwebtoken::{DecodingKey, EncodingKey, Validation};
 use serde::Serialize;
 use std::sync::Arc;
-use tower_http::cors::CorsLayer;
+use tower_http::{cors::CorsLayer, trace::TraceLayer};
 use tracing_subscriber::EnvFilter;
 
 #[derive(Serialize)]
@@ -41,9 +41,18 @@ async fn health(State(state): State<AppState>) -> (StatusCode, Json<HealthRespon
 async fn main() {
     let cfg = Config::from_env();
 
-    tracing_subscriber::fmt()
-        .with_env_filter(EnvFilter::new(&cfg.rust_log))
-        .init();
+    let filter = EnvFilter::new(&cfg.rust_log);
+    match cfg.app_env {
+        AppEnv::Local => {
+            tracing_subscriber::fmt().with_env_filter(filter).init();
+        }
+        AppEnv::Staging | AppEnv::Production => {
+            tracing_subscriber::fmt()
+                .with_env_filter(filter)
+                .json()
+                .init();
+        }
+    };
 
     let pool = api::db::create_pool(&cfg.database_url, cfg.db_max_connections).await;
 
@@ -83,6 +92,7 @@ async fn main() {
         .route("/health", get(health))
         .merge(api::routes::auth::auth_routes())
         .with_state(state.clone())
+        .layer(TraceLayer::new_for_http())
         .layer(cors);
 
     tracing::info!(env = %state.config.app_env, "API server listening on {addr}");

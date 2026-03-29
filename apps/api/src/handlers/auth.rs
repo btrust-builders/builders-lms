@@ -68,12 +68,14 @@ pub async fn signup(
     .map_err(|e| {
         if let sqlx::Error::Database(db_err) = &e {
             if db_err.code().as_deref() == Some("23505") {
+                tracing::warn!(email = %email, "signup rejected: email already exists");
                 return StatusCode::CONFLICT;
             }
         }
         StatusCode::INTERNAL_SERVER_ERROR
     })?;
 
+    tracing::info!(user_id = %user.id, email = %email, "user signed up");
     build_auth_response(user, &state)
 }
 
@@ -88,7 +90,7 @@ pub async fn login(
         return Err(StatusCode::UNAUTHORIZED);
     }
 
-    let user = sqlx::query_as!(
+    let Some(user) = sqlx::query_as!(
         User,
         r#"SELECT id, email, name, password_hash, role as "role: Role", created_at, updated_at
            FROM users WHERE email = $1"#,
@@ -97,10 +99,13 @@ pub async fn login(
     .fetch_optional(&state.db)
     .await
     .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?
-    .ok_or(StatusCode::UNAUTHORIZED)?;
+    else {
+        tracing::warn!(email = %email, "login failed: invalid credentials");
+        return Err(StatusCode::UNAUTHORIZED);
+    };
 
     let stored_hash = user.password_hash.clone();
-    tokio::task::spawn_blocking(move || {
+    let verify_result = tokio::task::spawn_blocking(move || {
         let parsed_hash =
             PasswordHash::new(&stored_hash).map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
         Argon2::default()
@@ -108,8 +113,14 @@ pub async fn login(
             .map_err(|_| StatusCode::UNAUTHORIZED)
     })
     .await
-    .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)??;
+    .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
 
+    if let Err(status) = verify_result {
+        tracing::warn!(email = %email, "login failed: invalid credentials");
+        return Err(status);
+    }
+
+    tracing::info!(user_id = %user.id, email = %email, "user logged in");
     build_auth_response(user, &state)
 }
 
