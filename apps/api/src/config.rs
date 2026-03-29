@@ -64,7 +64,7 @@ impl Config {
             rust_log: env::var("RUST_LOG").unwrap_or_else(|_| match &app_env {
                 AppEnv::Local => "debug".to_string(),
                 AppEnv::Staging => "info".to_string(),
-                AppEnv::Production => "warn".to_string(),
+                AppEnv::Production => "info".to_string(),
             }),
             jwt_expiry: env::var("JWT_EXPIRY")
                 .ok()
