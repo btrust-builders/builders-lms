@@ -1,3 +1,6 @@
+import "server-only";
+import logger from "@/lib/logger";
+
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || "/api/v1";
 
 export async function apiFetch<T>(
@@ -47,6 +50,7 @@ export async function serverFetch<T>(
     headers,
   });
   if (!res.ok) {
+    logger.warn({ status: res.status, path }, "API request failed");
     throw new ApiError(res.status, `API error: ${res.status}`);
   }
   return res.json();

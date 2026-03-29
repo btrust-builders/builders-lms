@@ -5,6 +5,7 @@ import { setAuthCookie, clearAuthCookie } from "@/lib/auth";
 import { serverFetch, ApiError } from "@/lib/api-client";
 import type { AuthResponse } from "@builders-lms/api-types";
 import { PASSWORD_MIN_LENGTH, PASSWORD_MAX_LENGTH } from "@/lib/constants";
+import logger, { toError } from "@/lib/logger";
 
 export async function login(prevState: unknown, formData: FormData) {
   const email = formData.get("email") as string;
@@ -23,6 +24,7 @@ export async function login(prevState: unknown, formData: FormData) {
   } catch (e) {
     if (e instanceof ApiError && e.status === 401)
       return { error: "Invalid email or password" };
+    logger.error({ err: toError(e), email }, "login failed");
     return { error: "Something went wrong" };
   }
 
@@ -59,6 +61,7 @@ export async function signup(prevState: unknown, formData: FormData) {
       if (e.status === 409) return { error: "Email already in use." };
       if (e.status === 400) return { error: "Invalid input" };
     }
+    logger.error({ err: toError(e), email }, "signup failed");
     return { error: "Something went wrong" };
   }
 
