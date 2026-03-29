@@ -42,7 +42,7 @@ async fn main() {
     let cfg = Config::from_env();
 
     let filter = EnvFilter::new(&cfg.rust_log);
-    match cfg.app_env {
+    match &cfg.app_env {
         AppEnv::Local => {
             tracing_subscriber::fmt().with_env_filter(filter).init();
         }
@@ -92,8 +92,8 @@ async fn main() {
         .route("/health", get(health))
         .merge(api::routes::auth::auth_routes())
         .with_state(state.clone())
-        .layer(TraceLayer::new_for_http())
-        .layer(cors);
+        .layer(cors)
+        .layer(TraceLayer::new_for_http());
 
     tracing::info!(env = %state.config.app_env, "API server listening on {addr}");
 

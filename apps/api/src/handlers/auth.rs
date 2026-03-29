@@ -116,7 +116,24 @@ pub async fn login(
     .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
 
     if let Err(status) = verify_result {
-        tracing::warn!(email = %email, "login failed: invalid credentials");
+        match status {
+            StatusCode::UNAUTHORIZED => {
+                tracing::warn!(email = %email, "login failed: invalid credentials");
+            }
+            StatusCode::INTERNAL_SERVER_ERROR => {
+                tracing::error!(
+                    email = %email,
+                    "login failed: internal error during password verification"
+                );
+            }
+            _ => {
+                tracing::error!(
+                    email = %email,
+                    status = %status,
+                    "login failed: unexpected error during password verification"
+                );
+            }
+        }
         return Err(status);
     }
 
