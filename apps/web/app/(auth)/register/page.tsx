@@ -19,14 +19,14 @@ export default function RegisterPage() {
           name="password"
           type="password"
           required
-          minLength={8}
+          minLength={5}
         />
         <FormField
           label="Confirm Password"
           name="confirmPassword"
           type="password"
           required
-          minLength={8}
+          minLength={5}
         />
         <button
           type="submit"
