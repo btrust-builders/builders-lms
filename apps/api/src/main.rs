@@ -1,7 +1,8 @@
 use api::config::Config;
 use api::AppState;
 use axum::{
-    http::{header, Method},
+    extract::State,
+    http::{header, Method, StatusCode},
     routing::get,
     Json, Router,
 };
@@ -16,10 +17,24 @@ struct HealthResponse {
     status: String,
 }
 
-async fn health() -> Json<HealthResponse> {
-    Json(HealthResponse {
-        status: "ok".to_string(),
-    })
+async fn health(State(state): State<AppState>) -> (StatusCode, Json<HealthResponse>) {
+    match sqlx::query("SELECT 1").execute(&state.db).await {
+        Ok(_) => (
+            StatusCode::OK,
+            Json(HealthResponse {
+                status: "ok".to_string(),
+            }),
+        ),
+        Err(err) => {
+            tracing::warn!(error = %err, "Database health check failed");
+            (
+                StatusCode::SERVICE_UNAVAILABLE,
+                Json(HealthResponse {
+                    status: "error".to_string(),
+                }),
+            )
+        }
+    }
 }
 
 #[tokio::main]
