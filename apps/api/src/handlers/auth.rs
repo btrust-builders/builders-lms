@@ -12,7 +12,7 @@ use crate::models::user::{
     AuthResponse, ForgotPasswordRequest, LoginRequest, MessageResponse, ResetPasswordRequest, Role,
     SignupRequest, User, UserResponse,
 };
-use crate::services::email::send_password_reset_email;
+use crate::services::email::{send_password_reset_email, send_welcome_email};
 use crate::AppState;
 
 const PASSWORD_MIN_LENGTH: usize = 5;
@@ -82,6 +82,16 @@ pub async fn signup(
     })?;
 
     tracing::info!(user_id = %user.id, email = %email, "user signed up");
+
+    let state_clone = state.clone();
+    let email_clone = email.clone();
+    let name_clone = name.clone();
+    tokio::spawn(async move {
+        if let Err(e) = send_welcome_email(&state_clone, &email_clone, &name_clone).await {
+            tracing::error!(error = %e, email = %email_clone, "failed to send welcome email");
+        }
+    });
+
     build_auth_response(user, &state)
 }
 
