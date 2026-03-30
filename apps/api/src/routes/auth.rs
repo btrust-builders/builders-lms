@@ -3,7 +3,7 @@ use axum::{
     Router,
 };
 
-use crate::handlers::auth::{login, logout, me, signup};
+use crate::handlers::auth::{forgot_password, login, logout, me, reset_password, signup};
 use crate::AppState;
 
 pub fn auth_routes() -> Router<AppState> {
@@ -12,4 +12,6 @@ pub fn auth_routes() -> Router<AppState> {
         .route("/auth/login", post(login))
         .route("/auth/me", get(me))
         .route("/auth/logout", post(logout))
+        .route("/auth/forgot-password", post(forgot_password))
+        .route("/auth/reset-password", post(reset_password))
 }

@@ -83,6 +83,11 @@ async fn main() {
         encoding_key,
         decoding_key,
         jwt_validation,
+        http_client: reqwest::Client::builder()
+            .connect_timeout(std::time::Duration::from_secs(5))
+            .timeout(std::time::Duration::from_secs(30))
+            .build()
+            .expect("Failed to build HTTP client"),
         config: Arc::new(cfg),
     };
 

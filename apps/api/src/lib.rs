@@ -4,6 +4,7 @@ pub mod handlers;
 pub mod middleware;
 pub mod models;
 pub mod routes;
+pub mod services;
 
 use jsonwebtoken::{DecodingKey, EncodingKey, Validation};
 use sqlx::PgPool;
@@ -16,4 +17,5 @@ pub struct AppState {
     pub encoding_key: EncodingKey,
     pub decoding_key: DecodingKey,
     pub jwt_validation: Validation,
+    pub http_client: reqwest::Client,
 }

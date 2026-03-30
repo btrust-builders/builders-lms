@@ -43,6 +43,10 @@ pub struct Config {
     pub jwt_secret: String,
     pub jwt_expiry: i64,
     pub db_max_connections: u32,
+    pub frontend_url: String,
+    pub mailgun_api_key: String,
+    pub mailgun_domain: String,
+    pub mailgun_from: String,
 }
 
 impl Config {
@@ -74,6 +78,12 @@ impl Config {
                 .ok()
                 .and_then(|e| e.parse().ok())
                 .unwrap_or(10),
+            frontend_url: env::var("FRONTEND_URL")
+                .unwrap_or_else(|_| "http://localhost:3000".to_string()),
+            mailgun_api_key: env::var("MAILGUN_API_KEY").unwrap_or_default(),
+            mailgun_domain: env::var("MAILGUN_DOMAIN").unwrap_or_default(),
+            mailgun_from: env::var("MAILGUN_FROM")
+                .unwrap_or_else(|_| "noreply@example.com".to_string()),
             database_url,
             port,
             cors_origin,

@@ -5,6 +5,9 @@ export type { UserResponse } from "./UserResponse";
 export type { AuthResponse } from "./AuthResponse";
 export type { LoginRequest } from "./LoginRequest";
 export type { SignupRequest } from "./SignupRequest";
+export type { ForgotPasswordRequest } from "./ForgotPasswordRequest";
+export type { ResetPasswordRequest } from "./ResetPasswordRequest";
+export type { MessageResponse } from "./MessageResponse";
 
 export interface HealthResponse {
   status: string;
