@@ -83,6 +83,7 @@ async fn main() {
         encoding_key,
         decoding_key,
         jwt_validation,
+        http_client: reqwest::Client::new(),
         config: Arc::new(cfg),
     };
 

@@ -3,10 +3,16 @@ use argon2::{
     Argon2,
 };
 use axum::{extract::State, http::StatusCode, Json};
+use rand::RngCore;
+use sha2::{Digest, Sha256};
 use validator::ValidateEmail;
 
 use crate::middleware::auth::{create_token, AuthUser};
-use crate::models::user::{AuthResponse, LoginRequest, Role, SignupRequest, User, UserResponse};
+use crate::models::user::{
+    AuthResponse, ForgotPasswordRequest, LoginRequest, MessageResponse, ResetPasswordRequest, Role,
+    SignupRequest, User, UserResponse,
+};
+use crate::services::email::send_password_reset_email;
 use crate::AppState;
 
 const PASSWORD_MIN_LENGTH: usize = 5;
@@ -160,4 +166,106 @@ pub async fn me(
 
 pub async fn logout() -> StatusCode {
     StatusCode::OK
+}
+
+pub async fn forgot_password(
+    State(state): State<AppState>,
+    Json(req): Json<ForgotPasswordRequest>,
+) -> Result<Json<MessageResponse>, StatusCode> {
+    let email = req.email.trim().to_lowercase();
+
+    let success = Json(MessageResponse {
+        message: "If that email is registered, a reset link has been sent.".to_string(),
+    });
+
+    if email.is_empty() || !email.validate_email() {
+        return Ok(success);
+    }
+
+    let Some(user_id) = sqlx::query_scalar!("SELECT id FROM users WHERE email = $1", &email)
+        .fetch_optional(&state.db)
+        .await
+        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?
+    else {
+        tracing::info!(email = %email, "forgot_password: email not found");
+        return Ok(success);
+    };
+
+    let mut token_bytes = [0u8; 32];
+    rand::rng().fill_bytes(&mut token_bytes);
+    let raw_token = hex::encode(token_bytes);
+    let token_hash = hex::encode(Sha256::digest(raw_token.as_bytes()));
+    let expires_at = chrono::Utc::now() + chrono::Duration::hours(1);
+
+    sqlx::query!(
+        "UPDATE users SET password_reset_token_hash = $1, password_reset_expires_at = $2, updated_at = NOW() WHERE id = $3",
+        &token_hash,
+        expires_at,
+        user_id
+    )
+    .execute(&state.db)
+    .await
+    .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+
+    tracing::info!(user_id = %user_id, "password reset requested");
+    let state_clone = state.clone();
+    let email_clone = email.clone();
+    tokio::spawn(async move {
+        if let Err(e) = send_password_reset_email(&state_clone, &email_clone, &raw_token).await {
+            tracing::error!(error = %e, email = %email_clone, "failed to send password reset email");
+        }
+    });
+
+    Ok(success)
+}
+
+pub async fn reset_password(
+    State(state): State<AppState>,
+    Json(req): Json<ResetPasswordRequest>,
+) -> Result<Json<MessageResponse>, StatusCode> {
+    if req.token.is_empty()
+        || req.password.len() < PASSWORD_MIN_LENGTH
+        || req.password.len() > PASSWORD_MAX_LENGTH
+    {
+        return Err(StatusCode::BAD_REQUEST);
+    }
+
+    let token_hash = hex::encode(Sha256::digest(req.token.as_bytes()));
+
+    let Some(user_id) = sqlx::query_scalar!(
+        "SELECT id FROM users WHERE password_reset_token_hash = $1 AND password_reset_expires_at > NOW()",
+        &token_hash
+    )
+    .fetch_optional(&state.db)
+    .await
+    .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?
+    else {
+        tracing::warn!("reset_password: invalid or expired token");
+        return Err(StatusCode::BAD_REQUEST);
+    };
+
+    let password = req.password;
+    let password_hash = tokio::task::spawn_blocking(move || {
+        let salt = SaltString::generate(&mut OsRng);
+        Argon2::default()
+            .hash_password(password.as_bytes(), &salt)
+            .map(|h| h.to_string())
+    })
+    .await
+    .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?
+    .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+
+    sqlx::query!(
+        "UPDATE users SET password_hash = $1, password_reset_token_hash = NULL, password_reset_expires_at = NULL, updated_at = NOW() WHERE id = $2",
+        &password_hash,
+        user_id
+    )
+    .execute(&state.db)
+    .await
+    .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+
+    tracing::info!(user_id = %user_id, "password reset successful");
+    Ok(Json(MessageResponse {
+        message: "Password has been reset successfully.".to_string(),
+    }))
 }
