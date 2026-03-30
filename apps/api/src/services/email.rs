@@ -1,10 +1,31 @@
 use crate::AppState;
+use std::fmt;
+
+#[derive(Debug)]
+pub struct EmailError(pub String);
+
+impl fmt::Display for EmailError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{}", self.0)
+    }
+}
+
+impl From<reqwest::Error> for EmailError {
+    fn from(e: reqwest::Error) -> Self {
+        Self(e.to_string())
+    }
+}
 
 pub async fn send_password_reset_email(
     state: &AppState,
     to_email: &str,
     reset_token: &str,
-) -> Result<(), reqwest::Error> {
+) -> Result<(), EmailError> {
+    if state.config.mailgun_api_key.is_empty() || state.config.mailgun_domain.is_empty() {
+        tracing::warn!("mailgun not configured, skipping email send");
+        return Ok(());
+    }
+
     let reset_url = format!(
         "{}/reset-password?token={}",
         state.config.frontend_url, reset_token
@@ -24,7 +45,14 @@ pub async fn send_password_reset_email(
         state.config.mailgun_domain
     );
 
-    state
+    tracing::info!(
+        url = %url,
+        to = to_email,
+        from = state.config.mailgun_from.as_str(),
+        "mailgun: sending password reset email"
+    );
+
+    let response = state
         .http_client
         .post(&url)
         .basic_auth("api", Some(&state.config.mailgun_api_key))
@@ -35,8 +63,16 @@ pub async fn send_password_reset_email(
             ("html", &html_body),
         ])
         .send()
-        .await?
-        .error_for_status()?;
+        .await?;
 
-    Ok(())
+    let status = response.status();
+    let body = response.text().await.unwrap_or_default();
+
+    if status.is_success() {
+        tracing::info!(status = %status, body = %body, "mailgun: email sent");
+        Ok(())
+    } else {
+        tracing::error!(status = %status, body = %body, to = to_email, "mailgun: email failed");
+        Err(EmailError(format!("mailgun returned {status}: {body}")))
+    }
 }
