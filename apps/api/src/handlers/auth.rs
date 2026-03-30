@@ -232,6 +232,19 @@ pub async fn reset_password(
 
     let token_hash = hex::encode(Sha256::digest(req.token.as_bytes()));
 
+    // Validate token exists and is not expired before expensive hashing
+    let Some(user_id) = sqlx::query_scalar!(
+        "SELECT id FROM users WHERE password_reset_token_hash = $1 AND password_reset_expires_at > NOW()",
+        &token_hash
+    )
+    .fetch_optional(&state.db)
+    .await
+    .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?
+    else {
+        tracing::warn!("reset_password: invalid or expired token");
+        return Err(StatusCode::BAD_REQUEST);
+    };
+
     let password = req.password;
     let password_hash = tokio::task::spawn_blocking(move || {
         let salt = SaltString::generate(&mut OsRng);
@@ -243,21 +256,23 @@ pub async fn reset_password(
     .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?
     .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
 
+    // Atomic update — re-check token to prevent race condition
     let result = sqlx::query!(
-        "UPDATE users SET password_hash = $1, password_reset_token_hash = NULL, password_reset_expires_at = NULL, updated_at = NOW() WHERE password_reset_token_hash = $2 AND password_reset_expires_at > NOW() RETURNING id",
+        "UPDATE users SET password_hash = $1, password_reset_token_hash = NULL, password_reset_expires_at = NULL, updated_at = NOW() WHERE id = $2 AND password_reset_token_hash = $3 RETURNING id",
         &password_hash,
+        user_id,
         &token_hash
     )
     .fetch_optional(&state.db)
     .await
     .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
 
-    let Some(row) = result else {
-        tracing::warn!("reset_password: invalid or expired token");
+    let Some(_) = result else {
+        tracing::warn!("reset_password: token consumed by concurrent request");
         return Err(StatusCode::BAD_REQUEST);
     };
 
-    tracing::info!(user_id = %row.id, "password reset successful");
+    tracing::info!(user_id = %user_id, "password reset successful");
     Ok(Json(MessageResponse {
         message: "Password has been reset successfully.".to_string(),
     }))
