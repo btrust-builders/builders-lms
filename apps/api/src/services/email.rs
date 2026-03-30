@@ -21,8 +21,12 @@ pub async fn send_password_reset_email(
     to_email: &str,
     reset_token: &str,
 ) -> Result<(), EmailError> {
-    if state.config.mailgun_api_key.is_empty() || state.config.mailgun_domain.is_empty() {
-        tracing::warn!("mailgun not configured, skipping email send");
+    if state.config.mailgun_api_key.is_empty()
+        || state.config.mailgun_domain.is_empty()
+        || state.config.mailgun_from.is_empty()
+        || state.config.frontend_url.is_empty()
+    {
+        tracing::warn!("mailgun not fully configured, skipping email send");
         return Ok(());
     }
 

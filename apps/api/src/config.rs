@@ -80,10 +80,8 @@ impl Config {
                 .unwrap_or(10),
             frontend_url: env::var("FRONTEND_URL")
                 .unwrap_or_else(|_| "http://localhost:3000".to_string()),
-            mailgun_api_key: env::var("MAILGUN_API_KEY")
-                .unwrap_or_default(),
-            mailgun_domain: env::var("MAILGUN_DOMAIN")
-                .unwrap_or_default(),
+            mailgun_api_key: env::var("MAILGUN_API_KEY").unwrap_or_default(),
+            mailgun_domain: env::var("MAILGUN_DOMAIN").unwrap_or_default(),
             mailgun_from: env::var("MAILGUN_FROM")
                 .unwrap_or_else(|_| "noreply@example.com".to_string()),
             database_url,
