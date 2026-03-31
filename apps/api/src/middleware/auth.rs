@@ -11,14 +11,14 @@ use crate::AppState;
 #[derive(Debug, Serialize, Deserialize)]
 pub struct Claims {
     pub sub: String,
-    pub role: String,
+    pub roles: Vec<String>,
     pub exp: usize,
     pub iat: usize,
 }
 
 pub fn create_token(
     user_id: &Uuid,
-    role: &str,
+    roles: &[String],
     key: &EncodingKey,
     expiry: i64,
 ) -> Result<String, jsonwebtoken::errors::Error> {
@@ -29,7 +29,7 @@ pub fn create_token(
         .expect("JWT expiry overflow");
     let claims = Claims {
         sub: user_id.to_string(),
-        role: role.to_string(),
+        roles: roles.to_vec(),
         exp,
         iat: now,
     };
