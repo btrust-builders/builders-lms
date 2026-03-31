@@ -9,8 +9,8 @@ use validator::ValidateEmail;
 
 use crate::middleware::auth::{create_token, AuthUser};
 use crate::models::user::{
-    AuthResponse, ForgotPasswordRequest, LoginRequest, MessageResponse, ResetPasswordRequest, Role,
-    SignupRequest, User, UserResponse,
+    AuthResponse, ForgotPasswordRequest, LoginRequest, MessageResponse, ResetPasswordRequest,
+    SignupRequest, User, UserResponse, ROLE_STUDENT,
 };
 use crate::services::email::{send_password_reset_email, send_welcome_email};
 use crate::AppState;
@@ -21,7 +21,7 @@ const PASSWORD_MAX_LENGTH: usize = 50;
 fn build_auth_response(user: User, state: &AppState) -> Result<Json<AuthResponse>, StatusCode> {
     let token = create_token(
         &user.id,
-        &user.role.to_string(),
+        &user.roles,
         &state.encoding_key,
         state.config.jwt_expiry,
     )
@@ -59,15 +59,16 @@ pub async fn signup(
     .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?
     .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
 
+    let default_roles = vec![ROLE_STUDENT.to_string()];
     let user = sqlx::query_as!(
         User,
-        r#"INSERT INTO users (email, name, password_hash, role)
+        r#"INSERT INTO users (email, name, password_hash, roles)
            VALUES ($1, $2, $3, $4)
-           RETURNING id, email, name, password_hash, role as "role: Role", created_at, updated_at"#,
+           RETURNING id, email, name, password_hash, roles, created_at, updated_at"#,
         &email,
         &name,
         &password_hash,
-        Role::Student as Role
+        &default_roles as &[String]
     )
     .fetch_one(&state.db)
     .await
@@ -108,8 +109,7 @@ pub async fn login(
 
     let Some(user) = sqlx::query_as!(
         User,
-        r#"SELECT id, email, name, password_hash, role as "role: Role", created_at, updated_at
-           FROM users WHERE email = $1"#,
+        "SELECT id, email, name, password_hash, roles, created_at, updated_at FROM users WHERE email = $1",
         &email
     )
     .fetch_optional(&state.db)
@@ -163,7 +163,7 @@ pub async fn me(
 ) -> Result<Json<UserResponse>, StatusCode> {
     let user = sqlx::query_as!(
         UserResponse,
-        r#"SELECT id, email, name, role as "role: Role" FROM users WHERE id = $1"#,
+        "SELECT id, email, name, roles FROM users WHERE id = $1",
         auth.id
     )
     .fetch_optional(&state.db)

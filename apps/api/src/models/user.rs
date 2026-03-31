@@ -3,25 +3,9 @@ use serde::{Deserialize, Serialize};
 use sqlx::FromRow;
 use uuid::Uuid;
 
-#[derive(Debug, Clone, Serialize, Deserialize, sqlx::Type, ts_rs::TS)]
-#[sqlx(type_name = "text", rename_all = "lowercase")]
-#[serde(rename_all = "lowercase")]
-#[ts(export)]
-pub enum Role {
-    Student,
-    Instructor,
-    Admin,
-}
-
-impl std::fmt::Display for Role {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Role::Student => write!(f, "student"),
-            Role::Instructor => write!(f, "instructor"),
-            Role::Admin => write!(f, "admin"),
-        }
-    }
-}
+pub const ROLE_STUDENT: &str = "student";
+pub const ROLE_INSTRUCTOR: &str = "instructor";
+pub const ROLE_ADMIN: &str = "admin";
 
 #[derive(Debug, Clone, FromRow)]
 pub struct User {
@@ -29,18 +13,18 @@ pub struct User {
     pub email: String,
     pub name: String,
     pub password_hash: String,
-    pub role: Role,
+    pub roles: Vec<String>,
     pub created_at: DateTime<Utc>,
     pub updated_at: DateTime<Utc>,
 }
 
-#[derive(Debug, Serialize, FromRow, ts_rs::TS)]
+#[derive(Debug, Serialize, ts_rs::TS)]
 #[ts(export)]
 pub struct UserResponse {
     pub id: Uuid,
     pub email: String,
     pub name: String,
-    pub role: Role,
+    pub roles: Vec<String>,
 }
 
 impl From<User> for UserResponse {
@@ -49,7 +33,7 @@ impl From<User> for UserResponse {
             id: user.id,
             email: user.email,
             name: user.name,
-            role: user.role,
+            roles: user.roles,
         }
     }
 }

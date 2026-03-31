@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT id, email, name, role as \"role: Role\" FROM users WHERE id = $1",
+  "query": "SELECT id, email, name, roles FROM users WHERE id = $1",
   "describe": {
     "columns": [
       {
@@ -20,8 +20,8 @@
       },
       {
         "ordinal": 3,
-        "name": "role: Role",
-        "type_info": "Varchar"
+        "name": "roles",
+        "type_info": "TextArray"
       }
     ],
     "parameters": {
@@ -36,5 +36,5 @@
       false
     ]
   },
-  "hash": "47757f6aa039f7d631b91dc28ba43b7991f786bfba34ddc3b9c543325cbb55aa"
+  "hash": "e43b90ae71a773b6a7c207540a1813bf213d6b28675c76a1c9757aa33f49f59f"
 }

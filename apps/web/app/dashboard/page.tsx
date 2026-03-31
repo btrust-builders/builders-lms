@@ -26,7 +26,7 @@ export default async function DashboardPage() {
           Welcome, <strong>{user.name}</strong>
         </p>
         <p>Email: {user.email}</p>
-        <p>Role: {user.role}</p>
+        <p>Roles: {user.roles.join(", ")}</p>
         <form action={logout}>
           <button
             type="submit"
