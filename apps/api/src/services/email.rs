@@ -23,7 +23,11 @@ async fn send_email(
     html: &str,
 ) -> Result<(), EmailError> {
     if matches!(state.config.app_env, crate::config::AppEnv::Local) {
-        tracing::debug!(to = to, subject = subject, "skipping email in local environment");
+        tracing::debug!(
+            to = to,
+            subject = subject,
+            "skipping email in local environment"
+        );
         return Ok(());
     }
 
