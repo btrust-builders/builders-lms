@@ -120,7 +120,11 @@ pub async fn login(
         return Err(StatusCode::UNAUTHORIZED);
     };
 
-    let stored_hash = user.password_hash.clone();
+    let Some(stored_hash) = user.password_hash.clone() else {
+        tracing::warn!(email = %email, "login failed: OAuth-only account");
+        return Err(StatusCode::UNAUTHORIZED);
+    };
+
     let verify_result = tokio::task::spawn_blocking(move || {
         let parsed_hash =
             PasswordHash::new(&stored_hash).map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;

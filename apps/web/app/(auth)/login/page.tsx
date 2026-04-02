@@ -7,10 +7,12 @@ import { login } from "@/app/actions/auth";
 import Link from "next/link";
 import { AuthLayout } from "@/components/ui/auth-layout";
 import { FormField } from "@/components/ui/form-field";
+import { SocialLoginButtons } from "@/components/ui/social-login-buttons";
 
 function LoginForm() {
   const searchParams = useSearchParams();
   const resetSuccess = searchParams.get("reset") === "success";
+  const oauthError = searchParams.get("error") === "oauth_failed";
   const [state, formAction, pending] = useActionState(login, null);
 
   return (
@@ -20,6 +22,12 @@ function LoginForm() {
           Password reset successful. Please log in.
         </p>
       )}
+      {oauthError && (
+        <p style={{ color: "red", marginBottom: 16 }}>
+          Social login failed. Please try again.
+        </p>
+      )}
+      <SocialLoginButtons />
       <form action={formAction}>
         <FormField label="Email" name="email" type="email" required />
         <FormField label="Password" name="password" type="password" required />

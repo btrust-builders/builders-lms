@@ -88,6 +88,12 @@ async fn main() {
             .timeout(std::time::Duration::from_secs(30))
             .build()
             .expect("Failed to build HTTP client"),
+        oauth_http_client: reqwest::Client::builder()
+            .redirect(reqwest::redirect::Policy::none())
+            .connect_timeout(std::time::Duration::from_secs(5))
+            .timeout(std::time::Duration::from_secs(30))
+            .build()
+            .expect("Failed to build OAuth HTTP client"),
         config: Arc::new(cfg),
     };
 
@@ -96,6 +102,7 @@ async fn main() {
     let app = Router::new()
         .route("/health", get(health))
         .merge(api::routes::auth::auth_routes())
+        .merge(api::routes::oauth::oauth_routes())
         .with_state(state.clone())
         .layer(cors)
         .layer(TraceLayer::new_for_http());

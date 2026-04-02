@@ -47,6 +47,13 @@ pub struct Config {
     pub mailgun_api_key: String,
     pub mailgun_domain: String,
     pub mailgun_from: String,
+    pub api_public_url: String,
+    pub oauth_google_client_id: Option<String>,
+    pub oauth_google_client_secret: Option<String>,
+    pub oauth_github_client_id: Option<String>,
+    pub oauth_github_client_secret: Option<String>,
+    pub oauth_discord_client_id: Option<String>,
+    pub oauth_discord_client_secret: Option<String>,
 }
 
 impl Config {
@@ -84,6 +91,14 @@ impl Config {
             mailgun_domain: env::var("MAILGUN_DOMAIN").unwrap_or_default(),
             mailgun_from: env::var("MAILGUN_FROM")
                 .unwrap_or_else(|_| "noreply@example.com".to_string()),
+            api_public_url: env::var("API_PUBLIC_URL")
+                .unwrap_or_else(|_| format!("http://localhost:{}", port)),
+            oauth_google_client_id: env::var("OAUTH_GOOGLE_CLIENT_ID").ok(),
+            oauth_google_client_secret: env::var("OAUTH_GOOGLE_CLIENT_SECRET").ok(),
+            oauth_github_client_id: env::var("OAUTH_GITHUB_CLIENT_ID").ok(),
+            oauth_github_client_secret: env::var("OAUTH_GITHUB_CLIENT_SECRET").ok(),
+            oauth_discord_client_id: env::var("OAUTH_DISCORD_CLIENT_ID").ok(),
+            oauth_discord_client_secret: env::var("OAUTH_DISCORD_CLIENT_SECRET").ok(),
             database_url,
             port,
             cors_origin,
