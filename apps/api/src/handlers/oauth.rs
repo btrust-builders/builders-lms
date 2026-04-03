@@ -3,11 +3,11 @@ use axum::{
     http::{header::SET_COOKIE, StatusCode},
     response::{IntoResponse, Redirect, Response},
 };
+use oauth2::basic::BasicClient;
 use oauth2::{
     AuthUrl, AuthorizationCode, ClientId, ClientSecret, CsrfToken, PkceCodeChallenge,
     PkceCodeVerifier, RedirectUrl, Scope, TokenResponse, TokenUrl,
 };
-use oauth2::basic::BasicClient;
 use serde::Deserialize;
 
 use crate::middleware::auth::create_token;
@@ -394,7 +394,13 @@ pub async fn oauth_authorize(
 
     let is_prod = state.config.app_env.is_production();
     let callback_path = format!("/auth/oauth/{}/callback", provider.name());
-    let state_cookie = build_cookie("oauth_state", csrf_state.secret(), 600, &callback_path, is_prod);
+    let state_cookie = build_cookie(
+        "oauth_state",
+        csrf_state.secret(),
+        600,
+        &callback_path,
+        is_prod,
+    );
     let verifier_cookie = build_cookie(
         "oauth_pkce_verifier",
         pkce_verifier.secret(),
@@ -439,7 +445,11 @@ pub async fn oauth_callback(
 
     // Helper to redirect with error
     let error_redirect = |msg: &str| -> Response {
-        tracing::warn!(provider = provider.name(), error = msg, "OAuth callback failed");
+        tracing::warn!(
+            provider = provider.name(),
+            error = msg,
+            "OAuth callback failed"
+        );
         Redirect::to(&format!("{}/login?error=oauth_failed", frontend_url)).into_response()
     };
 
@@ -507,8 +517,7 @@ pub async fn oauth_callback(
     let clear_state = build_cookie("oauth_state", "", 0, "/", is_prod);
     let clear_verifier = build_cookie("oauth_pkce_verifier", "", 0, "/", is_prod);
 
-    let mut response =
-        Redirect::to(&format!("{}/dashboard", frontend_url)).into_response();
+    let mut response = Redirect::to(&format!("{}/dashboard", frontend_url)).into_response();
     let h = response.headers_mut();
     h.append(SET_COOKIE, auth_cookie.parse().unwrap());
     h.append(SET_COOKIE, clear_state.parse().unwrap());
