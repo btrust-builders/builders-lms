@@ -1,6 +1,6 @@
 use axum::{
     extract::{Path, Query, State},
-    http::{header::SET_COOKIE, HeaderValue, StatusCode},
+    http::{header::SET_COOKIE, HeaderValue},
     response::{IntoResponse, Redirect, Response},
 };
 use oauth2::basic::BasicClient;
@@ -230,6 +230,98 @@ async fn fetch_profile(
 
 // --- Find or Create User ---
 
+enum LinkResult {
+    AlreadyLinked(User),
+    LinkedToExisting(User),
+    NeedsNewUser,
+}
+
+/// Check if the OAuth account is already linked. If not, try to link by email.
+/// Returns the user if linked, or NeedsNewUser if a new user must be created.
+async fn link_oauth_account(
+    db: &sqlx::PgPool,
+    provider: OAuthProvider,
+    provider_account_id: &str,
+    email: &str,
+) -> Result<LinkResult, String> {
+    // Check if this provider account is already linked to a user
+    if let Some(user_id) = sqlx::query_scalar!(
+        "SELECT user_id FROM oauth_accounts WHERE provider = $1 AND provider_account_id = $2",
+        provider.name(),
+        provider_account_id
+    )
+    .fetch_optional(db)
+    .await
+    .map_err(|e| format!("db error checking oauth account: {e}"))?
+    {
+        let user = sqlx::query_as!(
+            User,
+            "SELECT id, email, name, password_hash, roles, created_at, updated_at FROM users WHERE id = $1",
+            user_id
+        )
+        .fetch_one(db)
+        .await
+        .map_err(|e| format!("db error fetching linked user: {e}"))?;
+
+        return Ok(LinkResult::AlreadyLinked(user));
+    }
+
+    // Check if a user with this email exists — link the account
+    if let Some(user) = sqlx::query_as!(
+        User,
+        "SELECT id, email, name, password_hash, roles, created_at, updated_at FROM users WHERE email = $1",
+        email
+    )
+    .fetch_optional(db)
+    .await
+    .map_err(|e| format!("db error checking user by email: {e}"))?
+    {
+        // Insert — but if the provider account was linked concurrently, fetch that user instead
+        let inserted = sqlx::query_scalar!(
+            "INSERT INTO oauth_accounts (user_id, provider, provider_account_id) VALUES ($1, $2, $3) ON CONFLICT (provider, provider_account_id) DO NOTHING RETURNING id",
+            user.id,
+            provider.name(),
+            provider_account_id
+        )
+        .fetch_optional(db)
+        .await
+        .map_err(|e| format!("db error linking oauth account: {e}"))?;
+
+        if inserted.is_some() {
+            tracing::info!(user_id = %user.id, provider = provider.name(), "linked OAuth account to existing user");
+            return Ok(LinkResult::LinkedToExisting(user));
+        }
+
+        // Conflict — this provider account was linked to a different user concurrently
+        // Return the user that owns this OAuth account
+        let existing_user_id = sqlx::query_scalar!(
+            "SELECT user_id FROM oauth_accounts WHERE provider = $1 AND provider_account_id = $2",
+            provider.name(),
+            provider_account_id
+        )
+        .fetch_one(db)
+        .await
+        .map_err(|e| format!("db error fetching conflicting oauth link: {e}"))?;
+
+        let existing_user = sqlx::query_as!(
+            User,
+            "SELECT id, email, name, password_hash, roles, created_at, updated_at FROM users WHERE id = $1",
+            existing_user_id
+        )
+        .fetch_one(db)
+        .await
+        .map_err(|e| format!("db error fetching user for conflicting link: {e}"))?;
+
+        tracing::warn!(
+            provider = provider.name(),
+            "OAuth account linked to different user during race, using existing link"
+        );
+        return Ok(LinkResult::AlreadyLinked(existing_user));
+    }
+
+    Ok(LinkResult::NeedsNewUser)
+}
+
 async fn find_or_create_oauth_user(
     state: &AppState,
     provider: OAuthProvider,
@@ -258,36 +350,18 @@ async fn find_or_create_oauth_user(
         return Ok(user);
     }
 
-    // Check if user with same email exists (link accounts)
     let email = profile.email.to_lowercase();
-    if let Some(user) = sqlx::query_as!(
-        User,
-        "SELECT id, email, name, password_hash, roles, created_at, updated_at FROM users WHERE email = $1",
-        &email
-    )
-    .fetch_optional(&state.db)
-    .await
-    .map_err(|e| format!("db error checking user by email: {e}"))?
-    {
-        sqlx::query!(
-            "INSERT INTO oauth_accounts (user_id, provider, provider_account_id) VALUES ($1, $2, $3) ON CONFLICT (provider, provider_account_id) DO NOTHING",
-            user.id,
-            provider.name(),
-            &profile.provider_account_id
-        )
-        .execute(&state.db)
-        .await
-        .map_err(|e| format!("db error linking oauth account: {e}"))?;
 
-        tracing::info!(
-            user_id = %user.id,
-            provider = provider.name(),
-            "linked OAuth account to existing user"
-        );
-        return Ok(user);
+    // Try to link this OAuth account — if it already exists elsewhere, use that user
+    let linked =
+        link_oauth_account(&state.db, provider, &profile.provider_account_id, &email).await?;
+    match linked {
+        LinkResult::AlreadyLinked(user) => return Ok(user),
+        LinkResult::LinkedToExisting(user) => return Ok(user),
+        LinkResult::NeedsNewUser => {}
     }
 
-    // Create new user + OAuth account (handle unique constraint race)
+    // Create new user (handle unique constraint race on email)
     let default_roles = vec![ROLE_STUDENT.to_string()];
     let user_result = sqlx::query_as!(
         User,
@@ -302,7 +376,6 @@ async fn find_or_create_oauth_user(
     let user = match user_result {
         Ok(user) => user,
         Err(sqlx::Error::Database(db_err)) if db_err.code().as_deref() == Some("23505") => {
-            // Concurrent signup created the user — fetch and link instead
             tracing::info!(email = %email, "OAuth user created concurrently, linking instead");
             sqlx::query_as!(
                 User,
@@ -316,6 +389,7 @@ async fn find_or_create_oauth_user(
         Err(e) => return Err(format!("db error creating user: {e}")),
     };
 
+    // Link OAuth account to the new user
     sqlx::query!(
         "INSERT INTO oauth_accounts (user_id, provider, provider_account_id) VALUES ($1, $2, $3) ON CONFLICT (provider, provider_account_id) DO NOTHING",
         user.id,
@@ -326,12 +400,7 @@ async fn find_or_create_oauth_user(
     .await
     .map_err(|e| format!("db error creating oauth account: {e}"))?;
 
-    tracing::info!(
-        user_id = %user.id,
-        provider = provider.name(),
-        email = %email,
-        "created new OAuth user"
-    );
+    tracing::info!(user_id = %user.id, provider = provider.name(), email = %email, "created new OAuth user");
 
     let state_clone = state.clone();
     let email_clone = email.clone();
@@ -394,12 +463,16 @@ pub struct OAuthCallbackParams {
 pub async fn oauth_authorize(
     State(state): State<AppState>,
     Path(provider_name): Path<String>,
-) -> Result<Response, StatusCode> {
-    let provider = OAuthProvider::parse(&provider_name).ok_or(StatusCode::NOT_FOUND)?;
-    let (client_id, client_secret) = provider.credentials(&state).ok_or_else(|| {
+) -> Response {
+    let frontend_url = &state.config.frontend_url;
+
+    let Some(provider) = OAuthProvider::parse(&provider_name) else {
+        return error_redirect(frontend_url);
+    };
+    let Some((client_id, client_secret)) = provider.credentials(&state) else {
         tracing::warn!(provider = provider.name(), "OAuth provider not configured");
-        StatusCode::NOT_FOUND
-    })?;
+        return error_redirect(frontend_url);
+    };
 
     let redirect_url = format!(
         "{}/auth/oauth/{}/callback",
@@ -407,19 +480,21 @@ pub async fn oauth_authorize(
         provider.name()
     );
 
+    let Ok(auth_uri) = AuthUrl::new(provider.auth_url().to_string()) else {
+        return error_redirect(frontend_url);
+    };
+    let Ok(token_uri) = TokenUrl::new(provider.token_url().to_string()) else {
+        return error_redirect(frontend_url);
+    };
+    let Ok(redir_uri) = RedirectUrl::new(redirect_url) else {
+        return error_redirect(frontend_url);
+    };
+
     let client = BasicClient::new(ClientId::new(client_id.to_string()))
         .set_client_secret(ClientSecret::new(client_secret.to_string()))
-        .set_auth_uri(
-            AuthUrl::new(provider.auth_url().to_string())
-                .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?,
-        )
-        .set_token_uri(
-            TokenUrl::new(provider.token_url().to_string())
-                .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?,
-        )
-        .set_redirect_uri(
-            RedirectUrl::new(redirect_url).map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?,
-        );
+        .set_auth_uri(auth_uri)
+        .set_token_uri(token_uri)
+        .set_redirect_uri(redir_uri);
 
     let (pkce_challenge, pkce_verifier) = PkceCodeChallenge::new_random_sha256();
 
@@ -452,7 +527,7 @@ pub async fn oauth_authorize(
     append_cookie(&mut response, &state_cookie);
     append_cookie(&mut response, &verifier_cookie);
 
-    Ok(response)
+    response
 }
 
 pub async fn oauth_callback(

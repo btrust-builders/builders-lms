@@ -1,6 +1,7 @@
+import type { CSSProperties } from "react";
 import { NEXT_PUBLIC_API_PUBLIC_URL } from "@/lib/constants";
 
-const buttonStyle: React.CSSProperties = {
+const buttonStyle: CSSProperties = {
   display: "block",
   padding: "8px 24px",
   textAlign: "center",
