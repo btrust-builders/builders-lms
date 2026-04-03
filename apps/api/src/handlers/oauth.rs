@@ -1,6 +1,6 @@
 use axum::{
     extract::{Path, Query, State},
-    http::{header::SET_COOKIE, StatusCode},
+    http::{header::SET_COOKIE, HeaderValue, StatusCode},
     response::{IntoResponse, Redirect, Response},
 };
 use oauth2::basic::BasicClient;
@@ -10,6 +10,7 @@ use oauth2::{
 };
 use serde::Deserialize;
 
+use crate::config::AppEnv;
 use crate::middleware::auth::create_token;
 use crate::models::user::{User, ROLE_STUDENT};
 use crate::services::email::send_welcome_email;
@@ -25,7 +26,7 @@ enum OAuthProvider {
 }
 
 impl OAuthProvider {
-    fn from_str(s: &str) -> Option<Self> {
+    fn parse(s: &str) -> Option<Self> {
         match s {
             "google" => Some(Self::Google),
             "github" => Some(Self::GitHub),
@@ -97,6 +98,7 @@ struct GoogleProfile {
     id: String,
     email: Option<String>,
     name: Option<String>,
+    verified_email: Option<bool>,
 }
 
 #[derive(Deserialize)]
@@ -119,13 +121,14 @@ struct DiscordProfile {
     id: String,
     username: String,
     email: Option<String>,
+    verified: Option<bool>,
 }
 
 async fn fetch_profile(
     provider: OAuthProvider,
     http_client: &reqwest::Client,
     access_token: &str,
-) -> Result<OAuthUserProfile, StatusCode> {
+) -> Result<OAuthUserProfile, String> {
     match provider {
         OAuthProvider::Google => {
             let profile: GoogleProfile = http_client
@@ -133,19 +136,19 @@ async fn fetch_profile(
                 .bearer_auth(access_token)
                 .send()
                 .await
-                .map_err(|e| {
-                    tracing::error!(error = %e, "failed to fetch Google profile");
-                    StatusCode::INTERNAL_SERVER_ERROR
-                })?
+                .map_err(|e| format!("failed to fetch Google profile: {e}"))?
                 .json()
                 .await
-                .map_err(|e| {
-                    tracing::error!(error = %e, "failed to parse Google profile");
-                    StatusCode::INTERNAL_SERVER_ERROR
-                })?;
+                .map_err(|e| format!("failed to parse Google profile: {e}"))?;
+
+            if profile.verified_email != Some(true) {
+                return Err("Google email not verified".to_string());
+            }
 
             Ok(OAuthUserProfile {
-                email: profile.email.ok_or(StatusCode::BAD_REQUEST)?,
+                email: profile
+                    .email
+                    .ok_or_else(|| "Google profile missing email".to_string())?,
                 name: profile.name.unwrap_or_else(|| "User".to_string()),
                 provider_account_id: profile.id,
             })
@@ -158,21 +161,15 @@ async fn fetch_profile(
                 .header("User-Agent", "builders-lms")
                 .send()
                 .await
-                .map_err(|e| {
-                    tracing::error!(error = %e, "failed to fetch GitHub profile");
-                    StatusCode::INTERNAL_SERVER_ERROR
-                })?
+                .map_err(|e| format!("failed to fetch GitHub profile: {e}"))?
                 .json()
                 .await
-                .map_err(|e| {
-                    tracing::error!(error = %e, "failed to parse GitHub profile");
-                    StatusCode::INTERNAL_SERVER_ERROR
-                })?;
+                .map_err(|e| format!("failed to parse GitHub profile: {e}"))?;
 
+            // GitHub requires verified primary email
             let email = if let Some(email) = profile.email {
                 email
             } else {
-                // Fetch emails separately
                 let emails: Vec<GitHubEmail> = http_client
                     .get("https://api.github.com/user/emails")
                     .bearer_auth(access_token)
@@ -180,22 +177,16 @@ async fn fetch_profile(
                     .header("User-Agent", "builders-lms")
                     .send()
                     .await
-                    .map_err(|e| {
-                        tracing::error!(error = %e, "failed to fetch GitHub emails");
-                        StatusCode::INTERNAL_SERVER_ERROR
-                    })?
+                    .map_err(|e| format!("failed to fetch GitHub emails: {e}"))?
                     .json()
                     .await
-                    .map_err(|e| {
-                        tracing::error!(error = %e, "failed to parse GitHub emails");
-                        StatusCode::INTERNAL_SERVER_ERROR
-                    })?;
+                    .map_err(|e| format!("failed to parse GitHub emails: {e}"))?;
 
                 emails
                     .into_iter()
                     .find(|e| e.primary && e.verified)
                     .map(|e| e.email)
-                    .ok_or(StatusCode::BAD_REQUEST)?
+                    .ok_or_else(|| "no verified primary email on GitHub".to_string())?
             };
 
             Ok(OAuthUserProfile {
@@ -210,19 +201,19 @@ async fn fetch_profile(
                 .bearer_auth(access_token)
                 .send()
                 .await
-                .map_err(|e| {
-                    tracing::error!(error = %e, "failed to fetch Discord profile");
-                    StatusCode::INTERNAL_SERVER_ERROR
-                })?
+                .map_err(|e| format!("failed to fetch Discord profile: {e}"))?
                 .json()
                 .await
-                .map_err(|e| {
-                    tracing::error!(error = %e, "failed to parse Discord profile");
-                    StatusCode::INTERNAL_SERVER_ERROR
-                })?;
+                .map_err(|e| format!("failed to parse Discord profile: {e}"))?;
+
+            if profile.verified != Some(true) {
+                return Err("Discord email not verified".to_string());
+            }
 
             Ok(OAuthUserProfile {
-                email: profile.email.ok_or(StatusCode::BAD_REQUEST)?,
+                email: profile
+                    .email
+                    .ok_or_else(|| "Discord profile missing email".to_string())?,
                 name: profile.username,
                 provider_account_id: profile.id,
             })
@@ -236,7 +227,7 @@ async fn find_or_create_oauth_user(
     state: &AppState,
     provider: OAuthProvider,
     profile: &OAuthUserProfile,
-) -> Result<User, StatusCode> {
+) -> Result<User, String> {
     // Check if OAuth account already linked
     let existing = sqlx::query_scalar!(
         "SELECT user_id FROM oauth_accounts WHERE provider = $1 AND provider_account_id = $2",
@@ -245,7 +236,7 @@ async fn find_or_create_oauth_user(
     )
     .fetch_optional(&state.db)
     .await
-    .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+    .map_err(|e| format!("db error checking oauth account: {e}"))?;
 
     if let Some(user_id) = existing {
         let user = sqlx::query_as!(
@@ -255,7 +246,7 @@ async fn find_or_create_oauth_user(
         )
         .fetch_one(&state.db)
         .await
-        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+        .map_err(|e| format!("db error fetching user: {e}"))?;
 
         return Ok(user);
     }
@@ -269,9 +260,8 @@ async fn find_or_create_oauth_user(
     )
     .fetch_optional(&state.db)
     .await
-    .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?
+    .map_err(|e| format!("db error checking user by email: {e}"))?
     {
-        // Link OAuth account to existing user
         sqlx::query!(
             "INSERT INTO oauth_accounts (user_id, provider, provider_account_id) VALUES ($1, $2, $3)",
             user.id,
@@ -280,7 +270,7 @@ async fn find_or_create_oauth_user(
         )
         .execute(&state.db)
         .await
-        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+        .map_err(|e| format!("db error linking oauth account: {e}"))?;
 
         tracing::info!(
             user_id = %user.id,
@@ -290,9 +280,9 @@ async fn find_or_create_oauth_user(
         return Ok(user);
     }
 
-    // Create new user + OAuth account
+    // Create new user + OAuth account (handle unique constraint race)
     let default_roles = vec![ROLE_STUDENT.to_string()];
-    let user = sqlx::query_as!(
+    let user_result = sqlx::query_as!(
         User,
         "INSERT INTO users (email, name, roles) VALUES ($1, $2, $3) RETURNING id, email, name, password_hash, roles, created_at, updated_at",
         &email,
@@ -300,18 +290,34 @@ async fn find_or_create_oauth_user(
         &default_roles as &[String]
     )
     .fetch_one(&state.db)
-    .await
-    .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+    .await;
+
+    let user = match user_result {
+        Ok(user) => user,
+        Err(sqlx::Error::Database(db_err)) if db_err.code().as_deref() == Some("23505") => {
+            // Concurrent signup created the user — fetch and link instead
+            tracing::info!(email = %email, "OAuth user created concurrently, linking instead");
+            sqlx::query_as!(
+                User,
+                "SELECT id, email, name, password_hash, roles, created_at, updated_at FROM users WHERE email = $1",
+                &email
+            )
+            .fetch_one(&state.db)
+            .await
+            .map_err(|e| format!("db error fetching concurrent user: {e}"))?
+        }
+        Err(e) => return Err(format!("db error creating user: {e}")),
+    };
 
     sqlx::query!(
-        "INSERT INTO oauth_accounts (user_id, provider, provider_account_id) VALUES ($1, $2, $3)",
+        "INSERT INTO oauth_accounts (user_id, provider, provider_account_id) VALUES ($1, $2, $3) ON CONFLICT (provider, provider_account_id) DO NOTHING",
         user.id,
         provider.name(),
         &profile.provider_account_id
     )
     .execute(&state.db)
     .await
-    .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+    .map_err(|e| format!("db error creating oauth account: {e}"))?;
 
     tracing::info!(
         user_id = %user.id,
@@ -320,7 +326,6 @@ async fn find_or_create_oauth_user(
         "created new OAuth user"
     );
 
-    // Send welcome email in background
     let state_clone = state.clone();
     let email_clone = email.clone();
     let name_clone = profile.name.clone();
@@ -335,12 +340,24 @@ async fn find_or_create_oauth_user(
 
 // --- Cookie Helpers ---
 
-fn build_cookie(name: &str, value: &str, max_age: i64, path: &str, is_prod: bool) -> String {
-    let secure = if is_prod { "; Secure" } else { "" };
+fn is_secure_env(env: &AppEnv) -> bool {
+    matches!(env, AppEnv::Staging | AppEnv::Production)
+}
+
+fn build_cookie(name: &str, value: &str, max_age: i64, path: &str, secure: bool) -> String {
+    let secure_flag = if secure { "; Secure" } else { "" };
     format!(
         "{}={}; HttpOnly; SameSite=Lax; Max-Age={}; Path={}{}",
-        name, value, max_age, path, secure
+        name, value, max_age, path, secure_flag
     )
+}
+
+fn append_cookie(response: &mut Response, cookie: &str) {
+    if let Ok(value) = cookie.parse::<HeaderValue>() {
+        response.headers_mut().append(SET_COOKIE, value);
+    } else {
+        tracing::error!(cookie = cookie, "failed to parse cookie as header value");
+    }
 }
 
 fn extract_cookie(headers: &axum::http::HeaderMap, name: &str) -> Option<String> {
@@ -354,19 +371,24 @@ fn extract_cookie(headers: &axum::http::HeaderMap, name: &str) -> Option<String>
         .map(|s| s[name.len() + 1..].to_string())
 }
 
+fn error_redirect(frontend_url: &str) -> Response {
+    Redirect::to(&format!("{}/login?error=oauth_failed", frontend_url)).into_response()
+}
+
 // --- Handlers ---
 
 #[derive(Deserialize)]
 pub struct OAuthCallbackParams {
-    code: String,
-    state: String,
+    code: Option<String>,
+    state: Option<String>,
+    error: Option<String>,
 }
 
 pub async fn oauth_authorize(
     State(state): State<AppState>,
     Path(provider_name): Path<String>,
 ) -> Result<Response, StatusCode> {
-    let provider = OAuthProvider::from_str(&provider_name).ok_or(StatusCode::NOT_FOUND)?;
+    let provider = OAuthProvider::parse(&provider_name).ok_or(StatusCode::NOT_FOUND)?;
     let (client_id, client_secret) = provider.credentials(&state).ok_or_else(|| {
         tracing::warn!(provider = provider.name(), "OAuth provider not configured");
         StatusCode::NOT_FOUND
@@ -380,9 +402,17 @@ pub async fn oauth_authorize(
 
     let client = BasicClient::new(ClientId::new(client_id.to_string()))
         .set_client_secret(ClientSecret::new(client_secret.to_string()))
-        .set_auth_uri(AuthUrl::new(provider.auth_url().to_string()).unwrap())
-        .set_token_uri(TokenUrl::new(provider.token_url().to_string()).unwrap())
-        .set_redirect_uri(RedirectUrl::new(redirect_url).unwrap());
+        .set_auth_uri(
+            AuthUrl::new(provider.auth_url().to_string())
+                .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?,
+        )
+        .set_token_uri(
+            TokenUrl::new(provider.token_url().to_string())
+                .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?,
+        )
+        .set_redirect_uri(
+            RedirectUrl::new(redirect_url).map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?,
+        );
 
     let (pkce_challenge, pkce_verifier) = PkceCodeChallenge::new_random_sha256();
 
@@ -392,32 +422,28 @@ pub async fn oauth_authorize(
     }
     let (auth_url, csrf_state) = auth_request.set_pkce_challenge(pkce_challenge).url();
 
-    let is_prod = state.config.app_env.is_production();
+    let secure = is_secure_env(&state.config.app_env);
     let callback_path = format!("/auth/oauth/{}/callback", provider.name());
     let state_cookie = build_cookie(
         "oauth_state",
         csrf_state.secret(),
         600,
         &callback_path,
-        is_prod,
+        secure,
     );
     let verifier_cookie = build_cookie(
         "oauth_pkce_verifier",
         pkce_verifier.secret(),
         600,
         &callback_path,
-        is_prod,
+        secure,
     );
 
     tracing::info!(provider = provider.name(), "OAuth authorize redirect");
 
     let mut response = Redirect::to(auth_url.as_str()).into_response();
-    response
-        .headers_mut()
-        .append(SET_COOKIE, state_cookie.parse().unwrap());
-    response
-        .headers_mut()
-        .append(SET_COOKIE, verifier_cookie.parse().unwrap());
+    append_cookie(&mut response, &state_cookie);
+    append_cookie(&mut response, &verifier_cookie);
 
     Ok(response)
 }
@@ -427,49 +453,74 @@ pub async fn oauth_callback(
     Path(provider_name): Path<String>,
     Query(params): Query<OAuthCallbackParams>,
     headers: axum::http::HeaderMap,
-) -> Result<Response, StatusCode> {
-    let provider = OAuthProvider::from_str(&provider_name).ok_or(StatusCode::NOT_FOUND)?;
+) -> Response {
     let frontend_url = &state.config.frontend_url;
 
-    let (client_id, client_secret) = provider.credentials(&state).ok_or(StatusCode::NOT_FOUND)?;
+    let Some(provider) = OAuthProvider::parse(&provider_name) else {
+        return error_redirect(frontend_url);
+    };
+
+    // Handle provider error (user denied, etc.)
+    if let Some(err) = &params.error {
+        tracing::warn!(provider = provider.name(), error = %err, "OAuth provider returned error");
+        return error_redirect(frontend_url);
+    }
+
+    let (Some(code), Some(param_state)) = (params.code, params.state) else {
+        tracing::warn!(
+            provider = provider.name(),
+            "OAuth callback missing code or state"
+        );
+        return error_redirect(frontend_url);
+    };
+
+    let Some((client_id, client_secret)) = provider.credentials(&state) else {
+        tracing::warn!(provider = provider.name(), "OAuth provider not configured");
+        return error_redirect(frontend_url);
+    };
+
     let redirect_url = format!(
         "{}/auth/oauth/{}/callback",
         state.config.api_public_url,
         provider.name()
     );
+
+    let Ok(auth_uri) = AuthUrl::new(provider.auth_url().to_string()) else {
+        return error_redirect(frontend_url);
+    };
+    let Ok(token_uri) = TokenUrl::new(provider.token_url().to_string()) else {
+        return error_redirect(frontend_url);
+    };
+    let Ok(redir_uri) = RedirectUrl::new(redirect_url) else {
+        return error_redirect(frontend_url);
+    };
+
     let client = BasicClient::new(ClientId::new(client_id.to_string()))
         .set_client_secret(ClientSecret::new(client_secret.to_string()))
-        .set_auth_uri(AuthUrl::new(provider.auth_url().to_string()).unwrap())
-        .set_token_uri(TokenUrl::new(provider.token_url().to_string()).unwrap())
-        .set_redirect_uri(RedirectUrl::new(redirect_url).unwrap());
-
-    // Helper to redirect with error
-    let error_redirect = |msg: &str| -> Response {
-        tracing::warn!(
-            provider = provider.name(),
-            error = msg,
-            "OAuth callback failed"
-        );
-        Redirect::to(&format!("{}/login?error=oauth_failed", frontend_url)).into_response()
-    };
+        .set_auth_uri(auth_uri)
+        .set_token_uri(token_uri)
+        .set_redirect_uri(redir_uri);
 
     // Validate CSRF state
     let Some(stored_state) = extract_cookie(&headers, "oauth_state") else {
-        return Ok(error_redirect("missing state cookie"));
+        tracing::warn!(provider = provider.name(), "missing state cookie");
+        return error_redirect(frontend_url);
     };
-    if stored_state != params.state {
-        return Ok(error_redirect("state mismatch"));
+    if stored_state != param_state {
+        tracing::warn!(provider = provider.name(), "state mismatch");
+        return error_redirect(frontend_url);
     }
 
     // Get PKCE verifier
     let Some(verifier_str) = extract_cookie(&headers, "oauth_pkce_verifier") else {
-        return Ok(error_redirect("missing PKCE verifier cookie"));
+        tracing::warn!(provider = provider.name(), "missing PKCE verifier cookie");
+        return error_redirect(frontend_url);
     };
     let pkce_verifier = PkceCodeVerifier::new(verifier_str);
 
     // Exchange code for token
     let token_result = client
-        .exchange_code(AuthorizationCode::new(params.code))
+        .exchange_code(AuthorizationCode::new(code))
         .set_pkce_verifier(pkce_verifier)
         .request_async(&state.oauth_http_client)
         .await;
@@ -478,32 +529,43 @@ pub async fn oauth_callback(
         Ok(t) => t,
         Err(e) => {
             tracing::error!(error = %e, provider = provider.name(), "OAuth token exchange failed");
-            return Ok(error_redirect("token exchange failed"));
+            return error_redirect(frontend_url);
         }
     };
 
     let access_token = token_response.access_token().secret();
 
-    // Fetch user profile
+    // Fetch user profile (includes email verification check)
     let profile = match fetch_profile(provider, &state.http_client, access_token).await {
         Ok(p) => p,
-        Err(_) => return Ok(error_redirect("failed to fetch profile")),
+        Err(e) => {
+            tracing::warn!(provider = provider.name(), error = %e, "OAuth profile fetch failed");
+            return error_redirect(frontend_url);
+        }
     };
 
     // Find or create user
     let user = match find_or_create_oauth_user(&state, provider, &profile).await {
         Ok(u) => u,
-        Err(_) => return Ok(error_redirect("failed to create user")),
+        Err(e) => {
+            tracing::error!(provider = provider.name(), error = %e, "OAuth user creation failed");
+            return error_redirect(frontend_url);
+        }
     };
 
     // Generate JWT
-    let token = create_token(
+    let token = match create_token(
         &user.id,
         &user.roles,
         &state.encoding_key,
         state.config.jwt_expiry,
-    )
-    .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+    ) {
+        Ok(t) => t,
+        Err(e) => {
+            tracing::error!(error = %e, "failed to create JWT for OAuth user");
+            return error_redirect(frontend_url);
+        }
+    };
 
     tracing::info!(
         user_id = %user.id,
@@ -512,16 +574,16 @@ pub async fn oauth_callback(
     );
 
     // Build redirect response with auth cookie
-    let is_prod = state.config.app_env.is_production();
-    let auth_cookie = build_cookie("auth_token", &token, 60 * 60 * 24 * 7, "/", is_prod);
-    let clear_state = build_cookie("oauth_state", "", 0, "/", is_prod);
-    let clear_verifier = build_cookie("oauth_pkce_verifier", "", 0, "/", is_prod);
+    let secure = is_secure_env(&state.config.app_env);
+    let callback_path = format!("/auth/oauth/{}/callback", provider.name());
+    let auth_cookie = build_cookie("auth_token", &token, 60 * 60 * 24 * 7, "/", secure);
+    let clear_state = build_cookie("oauth_state", "", 0, &callback_path, secure);
+    let clear_verifier = build_cookie("oauth_pkce_verifier", "", 0, &callback_path, secure);
 
     let mut response = Redirect::to(&format!("{}/dashboard", frontend_url)).into_response();
-    let h = response.headers_mut();
-    h.append(SET_COOKIE, auth_cookie.parse().unwrap());
-    h.append(SET_COOKIE, clear_state.parse().unwrap());
-    h.append(SET_COOKIE, clear_verifier.parse().unwrap());
+    append_cookie(&mut response, &auth_cookie);
+    append_cookie(&mut response, &clear_state);
+    append_cookie(&mut response, &clear_verifier);
 
-    Ok(response)
+    response
 }

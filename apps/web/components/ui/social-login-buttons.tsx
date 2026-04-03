@@ -1,4 +1,4 @@
-import { API_PUBLIC_URL } from "@/lib/constants";
+import { NEXT_PUBLIC_API_PUBLIC_URL } from "@/lib/constants";
 
 const buttonStyle: React.CSSProperties = {
   display: "block",
@@ -16,13 +16,13 @@ export function SocialLoginButtons() {
       <div
         style={{ display: "flex", flexDirection: "column", gap: 8 }}
       >
-        <a href={`${API_PUBLIC_URL}/auth/oauth/google`} style={buttonStyle}>
+        <a href={`${NEXT_PUBLIC_API_PUBLIC_URL}/auth/oauth/google`} style={buttonStyle}>
           Continue with Google
         </a>
-        <a href={`${API_PUBLIC_URL}/auth/oauth/github`} style={buttonStyle}>
+        <a href={`${NEXT_PUBLIC_API_PUBLIC_URL}/auth/oauth/github`} style={buttonStyle}>
           Continue with GitHub
         </a>
-        <a href={`${API_PUBLIC_URL}/auth/oauth/discord`} style={buttonStyle}>
+        <a href={`${NEXT_PUBLIC_API_PUBLIC_URL}/auth/oauth/discord`} style={buttonStyle}>
           Continue with Discord
         </a>
       </div>
