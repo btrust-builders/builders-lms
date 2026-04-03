@@ -124,6 +124,21 @@ struct DiscordProfile {
     verified: Option<bool>,
 }
 
+async fn checked_json<T: serde::de::DeserializeOwned>(
+    response: reqwest::Response,
+    context: &str,
+) -> Result<T, String> {
+    let status = response.status();
+    if !status.is_success() {
+        let body = response.text().await.unwrap_or_default();
+        return Err(format!("{context}: HTTP {status}: {body}"));
+    }
+    response
+        .json()
+        .await
+        .map_err(|e| format!("{context}: failed to parse JSON: {e}"))
+}
+
 async fn fetch_profile(
     provider: OAuthProvider,
     http_client: &reqwest::Client,
@@ -131,15 +146,13 @@ async fn fetch_profile(
 ) -> Result<OAuthUserProfile, String> {
     match provider {
         OAuthProvider::Google => {
-            let profile: GoogleProfile = http_client
+            let response = http_client
                 .get("https://www.googleapis.com/oauth2/v2/userinfo")
                 .bearer_auth(access_token)
                 .send()
                 .await
-                .map_err(|e| format!("failed to fetch Google profile: {e}"))?
-                .json()
-                .await
-                .map_err(|e| format!("failed to parse Google profile: {e}"))?;
+                .map_err(|e| format!("failed to fetch Google profile: {e}"))?;
+            let profile: GoogleProfile = checked_json(response, "Google profile").await?;
 
             if profile.verified_email != Some(true) {
                 return Err("Google email not verified".to_string());
@@ -154,33 +167,29 @@ async fn fetch_profile(
             })
         }
         OAuthProvider::GitHub => {
-            let profile: GitHubProfile = http_client
+            let response = http_client
                 .get("https://api.github.com/user")
                 .bearer_auth(access_token)
                 .header("Accept", "application/json")
                 .header("User-Agent", "builders-lms")
                 .send()
                 .await
-                .map_err(|e| format!("failed to fetch GitHub profile: {e}"))?
-                .json()
-                .await
-                .map_err(|e| format!("failed to parse GitHub profile: {e}"))?;
+                .map_err(|e| format!("failed to fetch GitHub profile: {e}"))?;
+            let profile: GitHubProfile = checked_json(response, "GitHub profile").await?;
 
             // GitHub requires verified primary email
             let email = if let Some(email) = profile.email {
                 email
             } else {
-                let emails: Vec<GitHubEmail> = http_client
+                let response = http_client
                     .get("https://api.github.com/user/emails")
                     .bearer_auth(access_token)
                     .header("Accept", "application/json")
                     .header("User-Agent", "builders-lms")
                     .send()
                     .await
-                    .map_err(|e| format!("failed to fetch GitHub emails: {e}"))?
-                    .json()
-                    .await
-                    .map_err(|e| format!("failed to parse GitHub emails: {e}"))?;
+                    .map_err(|e| format!("failed to fetch GitHub emails: {e}"))?;
+                let emails: Vec<GitHubEmail> = checked_json(response, "GitHub emails").await?;
 
                 emails
                     .into_iter()
@@ -196,15 +205,13 @@ async fn fetch_profile(
             })
         }
         OAuthProvider::Discord => {
-            let profile: DiscordProfile = http_client
+            let response = http_client
                 .get("https://discord.com/api/users/@me")
                 .bearer_auth(access_token)
                 .send()
                 .await
-                .map_err(|e| format!("failed to fetch Discord profile: {e}"))?
-                .json()
-                .await
-                .map_err(|e| format!("failed to parse Discord profile: {e}"))?;
+                .map_err(|e| format!("failed to fetch Discord profile: {e}"))?;
+            let profile: DiscordProfile = checked_json(response, "Discord profile").await?;
 
             if profile.verified != Some(true) {
                 return Err("Discord email not verified".to_string());
@@ -263,7 +270,7 @@ async fn find_or_create_oauth_user(
     .map_err(|e| format!("db error checking user by email: {e}"))?
     {
         sqlx::query!(
-            "INSERT INTO oauth_accounts (user_id, provider, provider_account_id) VALUES ($1, $2, $3)",
+            "INSERT INTO oauth_accounts (user_id, provider, provider_account_id) VALUES ($1, $2, $3) ON CONFLICT (provider, provider_account_id) DO NOTHING",
             user.id,
             provider.name(),
             &profile.provider_account_id
