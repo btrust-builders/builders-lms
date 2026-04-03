@@ -2,9 +2,9 @@ services:
   api:
     build:
       context: .
-      dockerfile: apps/api/Dockerfile
+      dockerfile: apps/backend/Dockerfile
     profiles: [full]
-    env_file: ./apps/api/.env.local
+    env_file: ./apps/backend/.env.local
     environment:
       DATABASE_URL: postgres://postgres:dev@db:5432/app
     ports:
@@ -16,9 +16,9 @@ services:
   web:
     build:
       context: .
-      dockerfile: apps/web/Dockerfile
+      dockerfile: apps/frontend/Dockerfile
     profiles: [full]
-    env_file: ./apps/web/.env.local
+    env_file: ./apps/frontend/.env.local
     environment:
       API_URL: http://api:3001
     ports:

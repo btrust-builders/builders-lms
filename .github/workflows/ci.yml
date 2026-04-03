@@ -16,7 +16,7 @@ jobs:
     runs-on: ubuntu-latest
     defaults:
       run:
-        working-directory: apps/api
+        working-directory: apps/backend
     env:
       SQLX_OFFLINE: "true"
     steps:
@@ -26,7 +26,7 @@ jobs:
           components: clippy, rustfmt
       - uses: Swatinem/rust-cache@v2
         with:
-          workspaces: apps/api
+          workspaces: apps/backend
       - run: cargo check
       - run: cargo clippy -- -D warnings
 
@@ -35,7 +35,7 @@ jobs:
     runs-on: ubuntu-latest
     defaults:
       run:
-        working-directory: apps/api
+        working-directory: apps/backend
     steps:
       - uses: actions/checkout@v6
       - uses: dtolnay/rust-toolchain@stable
@@ -48,7 +48,7 @@ jobs:
     runs-on: ubuntu-latest
     defaults:
       run:
-        working-directory: apps/api
+        working-directory: apps/backend
     services:
       postgres:
         image: postgres:18
@@ -72,7 +72,7 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
         with:
-          workspaces: apps/api
+          workspaces: apps/backend
       - run: cargo test
 
   web-lint:
@@ -89,8 +89,8 @@ jobs:
           cache: pnpm
           cache-dependency-path: pnpm-lock.yaml
       - run: pnpm install --frozen-lockfile
-      - run: cd apps/web && pnpm exec tsc --noEmit
-      - run: cd apps/web && pnpm lint
+      - run: cd apps/frontend && pnpm exec tsc --noEmit
+      - run: cd apps/frontend && pnpm lint
 
   web-build:
     name: Web — Build
@@ -111,4 +111,4 @@ jobs:
           cache: pnpm
           cache-dependency-path: pnpm-lock.yaml
       - run: pnpm install --frozen-lockfile
-      - run: cd apps/web && pnpm build
+      - run: cd apps/frontend && pnpm build

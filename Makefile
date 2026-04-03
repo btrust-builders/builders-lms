@@ -38,10 +38,10 @@ dev: env ## Start API and web dev servers in parallel
 	$(MAKE) -j2 dev-api dev-web
 
 dev-api: ## Start Rust API with auto-reload
-	cd apps/api && set -a && . ./.env.$(ENV_SUFFIX) && set +a && cargo watch -x run
+	cd apps/backend && set -a && . ./.env.$(ENV_SUFFIX) && set +a && cargo watch -x run
 
 dev-web: ## Start Next.js dev server
-	cd apps/web && cp .env.$(ENV_SUFFIX) .env && pnpm dev
+	cd apps/frontend && cp .env.$(ENV_SUFFIX) .env && pnpm dev
 
 dev-down: ## Stop native dev servers (cargo-watch + next dev)
 	-pkill -f "cargo watch" 2>/dev/null
@@ -55,16 +55,16 @@ dev-down: ## Stop native dev servers (cargo-watch + next dev)
 build: build-api build-web ## Build everything for production
 
 build-api: ## Build Rust API in release mode
-	cd apps/api && cargo build --release
+	cd apps/backend && cargo build --release
 
 build-web: ## Build Next.js for production
-	cd apps/web && cp .env.$(ENV_SUFFIX) .env && pnpm build
+	cd apps/frontend && cp .env.$(ENV_SUFFIX) .env && pnpm build
 
 ## —— Install & Setup ——————————————————————————————————————————
 
 install: ## Install all dependencies
-	cd apps/web && pnpm install
-	cd apps/api && cargo fetch
+	cd apps/frontend && pnpm install
+	cd apps/backend && cargo fetch
 
 setup: install infra migrate ## Full project setup (install deps, start infra, run migrations)
 
@@ -115,62 +115,62 @@ pg-stop: ## Stop Postgres container
 ## —— Database —————————————————————————————————————————————————
 
 db-create: ## Create the application database
-	@set -a && . ./apps/api/.env.$(ENV_SUFFIX) && set +a && \
+	@set -a && . ./apps/backend/.env.$(ENV_SUFFIX) && set +a && \
 		DB_NAME=$$(echo $$DATABASE_URL | sed 's|.*/||') && \
 		DB_USER=$$(echo $$DATABASE_URL | sed 's|.*://||' | sed 's|:.*||') && \
 		docker compose $(COMPOSE_FILES) exec db psql -U $$DB_USER -c "CREATE DATABASE $$DB_NAME;" 2>/dev/null && \
 		echo "Database '$$DB_NAME' created" || echo "Database '$$DB_NAME' already exists"
 
 db-drop: ## Drop the application database
-	@set -a && . ./apps/api/.env.$(ENV_SUFFIX) && set +a && \
+	@set -a && . ./apps/backend/.env.$(ENV_SUFFIX) && set +a && \
 		DB_NAME=$$(echo $$DATABASE_URL | sed 's|.*/||') && \
 		DB_USER=$$(echo $$DATABASE_URL | sed 's|.*://||' | sed 's|:.*||') && \
 		docker compose $(COMPOSE_FILES) exec db psql -U $$DB_USER -c "DROP DATABASE IF EXISTS $$DB_NAME;" && \
 		echo "Database '$$DB_NAME' dropped"
 
 migrate: ## Run database migrations
-	cd apps/api && set -a && . ./.env.$(ENV_SUFFIX) && set +a && sqlx migrate run
+	cd apps/backend && set -a && . ./.env.$(ENV_SUFFIX) && set +a && sqlx migrate run
 
 sqlx-prepare: ## Generate sqlx offline query metadata for CI builds
-	cd apps/api && set -a && . ./.env.$(ENV_SUFFIX) && set +a && cargo sqlx prepare
+	cd apps/backend && set -a && . ./.env.$(ENV_SUFFIX) && set +a && cargo sqlx prepare
 
 migrate-create: ## Create a new migration (usage: make migrate-create name=create_users)
-	cd apps/api && sqlx migrate add $(name)
+	cd apps/backend && sqlx migrate add $(name)
 
 ## —— Code Quality —————————————————————————————————————————————
 
 check: ## Cargo check the Rust API
-	cd apps/api && cargo check
+	cd apps/backend && cargo check
 
 lint: ## Lint both API and web
-	cd apps/api && cargo clippy -- -D warnings
-	cd apps/web && pnpm lint
+	cd apps/backend && cargo clippy -- -D warnings
+	cd apps/frontend && pnpm lint
 
 fmt: ## Format code in both API and web
-	cd apps/api && cargo fmt
-	cd apps/web && pnpm exec prettier --write "**/*.{ts,tsx,js,json,css}"
+	cd apps/backend && cargo fmt
+	cd apps/frontend && pnpm exec prettier --write "**/*.{ts,tsx,js,json,css}"
 
 test: ## Run tests for both API and web
-	cd apps/api && cargo test
-	cd apps/web && pnpm test
+	cd apps/backend && cargo test
+	cd apps/frontend && pnpm test
 
 ## —— Type Generation ——————————————————————————————————————————
 
 generate-types: ## Generate TypeScript types from Rust models via ts-rs
-	cd apps/api && cargo test
+	cd apps/backend && cargo test
 	@echo "✓ Types generated in packages/api-types/generated/"
 
 ## —— Utilities ————————————————————————————————————————————————
 
 env: ## Show current environment
 	@echo "Environment: $(ENV) ($(ENV_SUFFIX))"
-	@echo "API env:     apps/api/.env.$(ENV_SUFFIX)"
-	@echo "Web env:     apps/web/.env.$(ENV_SUFFIX)"
+	@echo "API env:     apps/backend/.env.$(ENV_SUFFIX)"
+	@echo "Web env:     apps/frontend/.env.$(ENV_SUFFIX)"
 	@echo "Compose:     docker compose $(COMPOSE_FILES)"
 
 clean: ## Remove build artifacts
-	cd apps/api && cargo clean
-	cd apps/web && rm -rf .next node_modules
+	cd apps/backend && cargo clean
+	cd apps/frontend && rm -rf .next node_modules
 
 help: ## Show this help
 	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) | sort | \

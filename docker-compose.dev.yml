@@ -2,35 +2,35 @@ services:
   api:
     build:
       context: .
-      dockerfile: apps/api/Dockerfile.dev
+      dockerfile: apps/backend/Dockerfile.dev
     environment:
       DATABASE_URL: postgres://postgres:dev@db:5432/app
       CORS_ORIGIN: http://localhost:3000
     volumes:
-      - ./apps/api/src:/app/apps/api/src
-      - ./apps/api/Cargo.toml:/app/apps/api/Cargo.toml
+      - ./apps/backend/src:/app/apps/backend/src
+      - ./apps/backend/Cargo.toml:/app/apps/backend/Cargo.toml
       - ./Cargo.toml:/app/Cargo.toml
       - ./Cargo.lock:/app/Cargo.lock
-      - ./apps/api/migrations:/app/apps/api/migrations
+      - ./apps/backend/migrations:/app/apps/backend/migrations
       - api-cargo-cache:/app/target
       - api-cargo-registry:/usr/local/cargo/registry
 
   web:
     build:
       context: .
-      dockerfile: apps/web/Dockerfile.dev
+      dockerfile: apps/frontend/Dockerfile.dev
     environment:
       API_URL: http://api:3001
     volumes:
-      - ./apps/web/app:/workspace/apps/web/app
-      - ./apps/web/components:/workspace/apps/web/components
-      - ./apps/web/lib:/workspace/apps/web/lib
-      - ./apps/web/hooks:/workspace/apps/web/hooks
-      - ./apps/web/types:/workspace/apps/web/types
-      - ./apps/web/public:/workspace/apps/web/public
-      - ./apps/web/next.config.ts:/workspace/apps/web/next.config.ts
-      - ./apps/web/tsconfig.json:/workspace/apps/web/tsconfig.json
-      - ./apps/web/eslint.config.mjs:/workspace/apps/web/eslint.config.mjs
+      - ./apps/frontend/app:/workspace/apps/frontend/app
+      - ./apps/frontend/components:/workspace/apps/frontend/components
+      - ./apps/frontend/lib:/workspace/apps/frontend/lib
+      - ./apps/frontend/hooks:/workspace/apps/frontend/hooks
+      - ./apps/frontend/types:/workspace/apps/frontend/types
+      - ./apps/frontend/public:/workspace/apps/frontend/public
+      - ./apps/frontend/next.config.ts:/workspace/apps/frontend/next.config.ts
+      - ./apps/frontend/tsconfig.json:/workspace/apps/frontend/tsconfig.json
+      - ./apps/frontend/eslint.config.mjs:/workspace/apps/frontend/eslint.config.mjs
 
 volumes:
   api-cargo-cache:

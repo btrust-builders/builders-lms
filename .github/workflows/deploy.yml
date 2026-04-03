@@ -25,8 +25,8 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
         with:
-          workspaces: apps/api
-      - run: cd apps/api && cargo build --release
+          workspaces: apps/backend
+      - run: cd apps/backend && cargo build --release
       - uses: actions/upload-artifact@v7
         with:
           name: api-binary
@@ -51,14 +51,14 @@ jobs:
           cache: pnpm
           cache-dependency-path: pnpm-lock.yaml
       - run: pnpm install --frozen-lockfile
-      - run: cd apps/web && pnpm build
+      - run: cd apps/frontend && pnpm build
       - uses: actions/upload-artifact@v7
         with:
           name: web-build
           path: |
-            apps/web/.next/standalone
-            apps/web/.next/static
-            apps/web/public
+            apps/frontend/.next/standalone
+            apps/frontend/.next/static
+            apps/frontend/public
 
   deploy-staging:
     name: Deploy to Staging
