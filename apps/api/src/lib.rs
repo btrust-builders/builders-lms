@@ -18,4 +18,5 @@ pub struct AppState {
     pub decoding_key: DecodingKey,
     pub jwt_validation: Validation,
     pub http_client: reqwest::Client,
+    pub oauth_http_client: reqwest::Client,
 }

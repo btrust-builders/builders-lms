@@ -5,12 +5,14 @@ import { signup } from "@/app/actions/auth";
 import Link from "next/link";
 import { AuthLayout } from "@/components/ui/auth-layout";
 import { FormField } from "@/components/ui/form-field";
+import { SocialLoginButtons } from "@/components/ui/social-login-buttons";
 
 export default function RegisterPage() {
   const [state, formAction, pending] = useActionState(signup, null);
 
   return (
     <AuthLayout title="Sign Up" error={state?.error}>
+      <SocialLoginButtons />
       <form action={formAction}>
         <FormField label="Name" name="name" required />
         <FormField label="Email" name="email" type="email" required />
