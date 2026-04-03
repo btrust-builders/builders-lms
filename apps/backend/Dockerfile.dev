@@ -7,11 +7,11 @@ WORKDIR /app
 
 # Copy workspace Cargo files for initial build
 COPY Cargo.toml Cargo.lock ./
-COPY apps/api/Cargo.toml ./apps/api/Cargo.toml
-RUN mkdir -p apps/api/src && echo "fn main() {}" > apps/api/src/main.rs && cargo build && rm -rf apps/api/src
+COPY apps/backend/Cargo.toml ./apps/backend/Cargo.toml
+RUN mkdir -p apps/backend/src && echo "fn main() {}" > apps/backend/src/main.rs && cargo build && rm -rf apps/backend/src
 
 EXPOSE 3001
 
-WORKDIR /app/apps/api
+WORKDIR /app/apps/backend
 
 CMD ["cargo", "watch", "-x", "run"]

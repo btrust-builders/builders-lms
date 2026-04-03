@@ -1,10 +1,10 @@
 services:
   api:
-    env_file: ./apps/api/.env.staging
+    env_file: ./apps/backend/.env.staging
     restart: unless-stopped
 
   web:
-    env_file: ./apps/web/.env.staging
+    env_file: ./apps/frontend/.env.staging
     restart: unless-stopped
 
   db:

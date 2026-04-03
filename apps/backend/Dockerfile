@@ -6,14 +6,14 @@ WORKDIR /app
 
 # Cache dependencies
 COPY Cargo.toml Cargo.lock ./
-COPY apps/api/Cargo.toml ./apps/api/Cargo.toml
-RUN mkdir -p apps/api/src && echo "fn main() {}" > apps/api/src/main.rs && cargo build --release && rm -rf apps/api/src
+COPY apps/backend/Cargo.toml ./apps/backend/Cargo.toml
+RUN mkdir -p apps/backend/src && echo "fn main() {}" > apps/backend/src/main.rs && cargo build --release && rm -rf apps/backend/src
 
 # Build actual source
-COPY apps/api/src ./apps/api/src
-COPY apps/api/migrations ./apps/api/migrations
-COPY apps/api/.sqlx ./apps/api/.sqlx
-RUN touch apps/api/src/main.rs && SQLX_OFFLINE=true cargo build --release
+COPY apps/backend/src ./apps/backend/src
+COPY apps/backend/migrations ./apps/backend/migrations
+COPY apps/backend/.sqlx ./apps/backend/.sqlx
+RUN touch apps/backend/src/main.rs && SQLX_OFFLINE=true cargo build --release
 
 # Runtime stage — minimal image
 FROM debian:bookworm-slim

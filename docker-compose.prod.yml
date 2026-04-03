@@ -1,10 +1,10 @@
 services:
   api:
-    env_file: ./apps/api/.env.production
+    env_file: ./apps/backend/.env.production
     restart: always
 
   web:
-    env_file: ./apps/web/.env.production
+    env_file: ./apps/frontend/.env.production
     restart: always
 
   db:

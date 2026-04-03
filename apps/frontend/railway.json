@@ -2,9 +2,9 @@
   "$schema": "https://railway.com/railway.schema.json",
   "build": {
     "builder": "DOCKERFILE",
-    "dockerfilePath": "apps/web/Dockerfile",
+    "dockerfilePath": "apps/frontend/Dockerfile",
     "watchPatterns": [
-      "apps/web/**",
+      "apps/frontend/**",
       "packages/api-types/**",
       "package.json",
       "pnpm-lock.yaml",

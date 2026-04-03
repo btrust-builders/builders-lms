@@ -22,14 +22,14 @@ async fn send_email(
     subject: &str,
     html: &str,
 ) -> Result<(), EmailError> {
-    if matches!(state.config.app_env, crate::config::AppEnv::Local) {
-        tracing::debug!(
-            to = to,
-            subject = subject,
-            "skipping email in local environment"
-        );
-        return Ok(());
-    }
+    // if matches!(state.config.app_env, crate::config::AppEnv::Local) {
+    //     tracing::debug!(
+    //         to = to,
+    //         subject = subject,
+    //         "skipping email in local environment"
+    //     );
+    //     return Ok(());
+    // }
 
     if state.config.mailgun_api_key.is_empty()
         || state.config.mailgun_domain.is_empty()
