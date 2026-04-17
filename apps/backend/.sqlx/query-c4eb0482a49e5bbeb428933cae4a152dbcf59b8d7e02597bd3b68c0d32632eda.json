@@ -1,0 +1,24 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE users\n            SET password_reset_token_hash = $1,\n                password_reset_expires_at = $2,\n                password_reset_attempts = 0,\n                updated_at = NOW()\n          WHERE email = $3\n        RETURNING id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Timestamptz",
+        "Text"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "c4eb0482a49e5bbeb428933cae4a152dbcf59b8d7e02597bd3b68c0d32632eda"
+}

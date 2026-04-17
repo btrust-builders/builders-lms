@@ -14,6 +14,12 @@ export async function login(prevState: unknown, formData: FormData) {
   if (!email || !password) {
     return { error: "Email and password are required" };
   }
+  if (password.length < PASSWORD_MIN_LENGTH) {
+    return { error: `Password must be at least ${PASSWORD_MIN_LENGTH} characters` };
+  }
+  if (password.length > PASSWORD_MAX_LENGTH) {
+    return { error: `Password must be at most ${PASSWORD_MAX_LENGTH} characters` };
+  }
 
   try {
     const data = await serverFetch<AuthResponse>("/auth/login", {
@@ -81,23 +87,54 @@ export async function forgotPassword(prevState: unknown, formData: FormData) {
   }
 
   try {
-    const data = await serverFetch<MessageResponse>("/auth/forgot-password", {
+    await serverFetch<MessageResponse>("/auth/forgot-password", {
       method: "POST",
       body: JSON.stringify({ email }),
     });
-    return { success: data.message };
   } catch (e) {
     logger.error({ err: toError(e) }, "forgot password request failed");
     return { error: "Something went wrong. Please try again." };
   }
+
+  redirect(`/forgot-password/verify?email=${encodeURIComponent(email)}`);
+}
+
+export async function verifyResetCode(prevState: unknown, formData: FormData) {
+  const email = formData.get("email") as string;
+  const code = formData.get("code") as string;
+
+  if (!email || !code) {
+    return { error: "Email and code are required" };
+  }
+  if (!/^\d{6}$/.test(code)) {
+    return { error: "Enter the 6-digit code from your email" };
+  }
+
+  try {
+    await serverFetch<MessageResponse>("/auth/forgot-password/verify", {
+      method: "POST",
+      body: JSON.stringify({ email, code }),
+    });
+  } catch (e) {
+    if (e instanceof ApiError && e.status === 400) {
+      return { error: "Invalid or expired code." };
+    }
+    logger.error({ err: toError(e) }, "verify reset code failed");
+    return { error: "Something went wrong. Please try again." };
+  }
+
+  redirect(
+    `/forgot-password/reset?email=${encodeURIComponent(email)}&code=${encodeURIComponent(code)}`,
+  );
 }
 
 export async function resetPassword(prevState: unknown, formData: FormData) {
-  const token = formData.get("token") as string;
+  const email = formData.get("email") as string;
+  const code = formData.get("code") as string;
   const password = formData.get("password") as string;
   const confirmPassword = formData.get("confirmPassword") as string;
 
-  if (!token || !password) {
+  if (!email || !code || !password) {
     return { error: "All fields are required" };
   }
   if (password.length < PASSWORD_MIN_LENGTH) {
@@ -111,17 +148,18 @@ export async function resetPassword(prevState: unknown, formData: FormData) {
   }
 
   try {
-    await serverFetch<MessageResponse>("/auth/reset-password", {
+    const data = await serverFetch<AuthResponse>("/auth/reset-password", {
       method: "POST",
-      body: JSON.stringify({ token, password }),
+      body: JSON.stringify({ email, code, password }),
     });
+    await setAuthCookie(data.token);
   } catch (e) {
     if (e instanceof ApiError && e.status === 400) {
-      return { error: "Invalid or expired reset link. Please request a new one." };
+      return { error: "Invalid or expired code. Please request a new one." };
     }
     logger.error({ err: toError(e) }, "password reset failed");
     return { error: "Something went wrong. Please try again." };
   }
 
-  redirect("/login?reset=success");
+  redirect("/dashboard");
 }

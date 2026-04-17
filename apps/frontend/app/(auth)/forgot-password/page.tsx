@@ -11,31 +11,16 @@ export default function ForgotPasswordPage() {
 
   return (
     <AuthLayout title="Forgot Password" error={state?.error}>
-      {state?.success ? (
-        <div>
-          <p>{state.success}</p>
-          <p style={{ marginTop: 16 }}>
-            <Link href="/login">Back to login</Link>
-          </p>
-        </div>
-      ) : (
-        <>
-          <p>Enter your email and we&apos;ll send you a reset link.</p>
-          <form action={formAction}>
-            <FormField label="Email" name="email" type="email" required />
-            <button
-              type="submit"
-              disabled={pending}
-              style={{ padding: "8px 24px" }}
-            >
-              {pending ? "Sending..." : "Send Reset Link"}
-            </button>
-          </form>
-          <p style={{ marginTop: 16 }}>
-            <Link href="/login">Back to login</Link>
-          </p>
-        </>
-      )}
+      <p>Enter your email and we&apos;ll send you a 6-digit code.</p>
+      <form action={formAction}>
+        <FormField label="Email" name="email" type="email" autoComplete="email" required />
+        <button type="submit" disabled={pending} style={{ padding: "8px 24px" }}>
+          {pending ? "Sending..." : "Send Code"}
+        </button>
+      </form>
+      <p style={{ marginTop: 16 }}>
+        <Link href="/login">Back to login</Link>
+      </p>
     </AuthLayout>
   );
 }

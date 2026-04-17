@@ -68,8 +68,16 @@ pub struct ForgotPasswordRequest {
 
 #[derive(Debug, Deserialize, ts_rs::TS)]
 #[ts(export)]
+pub struct VerifyResetCodeRequest {
+    pub email: String,
+    pub code: String,
+}
+
+#[derive(Debug, Deserialize, ts_rs::TS)]
+#[ts(export)]
 pub struct ResetPasswordRequest {
-    pub token: String,
+    pub email: String,
+    pub code: String,
     pub password: String,
 }
 
