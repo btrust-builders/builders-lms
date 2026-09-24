@@ -4,74 +4,54 @@ import { redirect } from "next/navigation";
 import { setAuthCookie, clearAuthCookie } from "@/lib/auth";
 import { serverFetch, ApiError } from "@/lib/api-client";
 import type { AuthResponse, MessageResponse } from "@builders-lms/api-types";
-import { PASSWORD_MIN_LENGTH, PASSWORD_MAX_LENGTH } from "@/lib/constants";
+import {
+  forgotPasswordSchema,
+  loginSchema,
+  resetPasswordSchema,
+  verifyCodeSchema,
+} from "@/lib/validation/auth";
+import { formText, invalid } from "@/lib/validation/form-errors";
+import { landingPath } from "@/lib/session";
+import type { ActionState } from "@/lib/types/action-state";
 import logger, { toError } from "@/lib/logger";
 
-export async function login(prevState: unknown, formData: FormData) {
-  const email = formData.get("email") as string;
-  const password = formData.get("password") as string;
+/**
+ * Login — Figma node 12489:70744.
+ *
+ * One sign-in page for everyone; the landing page is decided here from the
+ * roles the API returns. The design also has a separate "Admin Login" screen
+ * (12489:70781), deliberately not implemented — a second identical form on a
+ * second URL is a maintenance cost with no user-facing benefit.
+ */
+export async function login(
+  prevState: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const parsed = loginSchema.safeParse({
+    email: formText(formData, "email"),
+    password: formText(formData, "password"),
+    remember: formData.get("remember") === "on",
+  });
+  if (!parsed.success) return invalid(parsed.error);
 
-  if (!email || !password) {
-    return { error: "Email and password are required" };
-  }
-  if (password.length < PASSWORD_MIN_LENGTH) {
-    return { error: `Password must be at least ${PASSWORD_MIN_LENGTH} characters` };
-  }
-  if (password.length > PASSWORD_MAX_LENGTH) {
-    return { error: `Password must be at most ${PASSWORD_MAX_LENGTH} characters` };
-  }
+  const { email, password, remember } = parsed.data;
 
+  let data: AuthResponse;
   try {
-    const data = await serverFetch<AuthResponse>("/auth/login", {
+    data = await serverFetch<AuthResponse>("/auth/login", {
       method: "POST",
       body: JSON.stringify({ email, password }),
     });
-    await setAuthCookie(data.token);
   } catch (e) {
-    if (e instanceof ApiError && e.status === 401)
+    if (e instanceof ApiError && e.status === 401) {
       return { error: "Invalid email or password" };
+    }
     logger.error({ err: toError(e), email }, "login failed");
     return { error: "Something went wrong" };
   }
 
-  redirect("/dashboard");
-}
-
-export async function signup(prevState: unknown, formData: FormData) {
-  const name = formData.get("name") as string;
-  const email = formData.get("email") as string;
-  const password = formData.get("password") as string;
-  const confirmPassword = formData.get("confirmPassword") as string;
-
-  if (!name || !email || !password) {
-    return { error: "All fields are required" };
-  }
-  if (password.length < PASSWORD_MIN_LENGTH) {
-    return { error: `Password must be at least ${PASSWORD_MIN_LENGTH} characters` };
-  }
-  if (password.length > PASSWORD_MAX_LENGTH) {
-    return { error: `Password must be at most ${PASSWORD_MAX_LENGTH} characters` };
-  }
-  if (password !== confirmPassword) {
-    return { error: "Passwords do not match" };
-  }
-
-  try {
-    const data = await serverFetch<AuthResponse>("/auth/signup", {
-      method: "POST",
-      body: JSON.stringify({ name, email, password }),
-    });
-    await setAuthCookie(data.token);
-  } catch (e) {
-    if (e instanceof ApiError) {
-      if (e.status === 409) return { error: "Email already in use." };
-      if (e.status === 400) return { error: "Invalid input" };
-    }
-    logger.error({ err: toError(e), email }, "signup failed");
-    return { error: "Something went wrong" };
-  }
-
-  redirect("/dashboard");
+  await setAuthCookie(data.token, remember);
+  redirect(landingPath(data.user));
 }
 
 export async function logout() {
@@ -79,12 +59,17 @@ export async function logout() {
   redirect("/login");
 }
 
-export async function forgotPassword(prevState: unknown, formData: FormData) {
-  const email = formData.get("email") as string;
+/** Forgot Password? — Figma nodes 12489:70818 and 70864. */
+export async function forgotPassword(
+  prevState: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const parsed = forgotPasswordSchema.safeParse({
+    email: formText(formData, "email"),
+  });
+  if (!parsed.success) return invalid(parsed.error);
 
-  if (!email) {
-    return { error: "Email is required" };
-  }
+  const { email } = parsed.data;
 
   try {
     await serverFetch<MessageResponse>("/auth/forgot-password", {
@@ -99,16 +84,18 @@ export async function forgotPassword(prevState: unknown, formData: FormData) {
   redirect(`/forgot-password/verify?email=${encodeURIComponent(email)}`);
 }
 
-export async function verifyResetCode(prevState: unknown, formData: FormData) {
-  const email = formData.get("email") as string;
-  const code = formData.get("code") as string;
+/** Password Reset code entry — Figma nodes 12489:70910 and 70954. */
+export async function verifyResetCode(
+  prevState: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const parsed = verifyCodeSchema.safeParse({
+    email: formText(formData, "email"),
+    code: formText(formData, "code"),
+  });
+  if (!parsed.success) return invalid(parsed.error);
 
-  if (!email || !code) {
-    return { error: "Email and code are required" };
-  }
-  if (!/^\d{6}$/.test(code)) {
-    return { error: "Enter the 6-digit code from your email" };
-  }
+  const { email, code } = parsed.data;
 
   try {
     await serverFetch<MessageResponse>("/auth/forgot-password/verify", {
@@ -128,31 +115,34 @@ export async function verifyResetCode(prevState: unknown, formData: FormData) {
   );
 }
 
-export async function resetPassword(prevState: unknown, formData: FormData) {
-  const email = formData.get("email") as string;
-  const code = formData.get("code") as string;
-  const password = formData.get("password") as string;
-  const confirmPassword = formData.get("confirmPassword") as string;
+/**
+ * Shared body of the two screens that POST /auth/reset-password. It redirects
+ * itself rather than handing a result back — `redirect()` throws, and as long
+ * as it sits outside the `try` it propagates out of this helper fine.
+ *
+ * @param signIn true for account activation, which lands the user in the app;
+ *   false for a password reset, which sends them to "All Done!" to log in again.
+ */
+async function submitNewPassword(
+  signIn: boolean,
+  formData: FormData,
+): Promise<ActionState> {
+  const parsed = resetPasswordSchema.safeParse({
+    email: formText(formData, "email"),
+    code: formText(formData, "code"),
+    password: formText(formData, "password"),
+    confirmPassword: formText(formData, "confirmPassword"),
+  });
+  if (!parsed.success) return invalid(parsed.error);
 
-  if (!email || !code || !password) {
-    return { error: "All fields are required" };
-  }
-  if (password.length < PASSWORD_MIN_LENGTH) {
-    return { error: `Password must be at least ${PASSWORD_MIN_LENGTH} characters` };
-  }
-  if (password.length > PASSWORD_MAX_LENGTH) {
-    return { error: `Password must be at most ${PASSWORD_MAX_LENGTH} characters` };
-  }
-  if (password !== confirmPassword) {
-    return { error: "Passwords do not match" };
-  }
+  const { email, code, password } = parsed.data;
 
+  let auth: AuthResponse;
   try {
-    const data = await serverFetch<AuthResponse>("/auth/reset-password", {
+    auth = await serverFetch<AuthResponse>("/auth/reset-password", {
       method: "POST",
       body: JSON.stringify({ email, code, password }),
     });
-    await setAuthCookie(data.token);
   } catch (e) {
     if (e instanceof ApiError && e.status === 400) {
       return { error: "Invalid or expired code. Please request a new one." };
@@ -161,5 +151,36 @@ export async function resetPassword(prevState: unknown, formData: FormData) {
     return { error: "Something went wrong. Please try again." };
   }
 
-  redirect("/dashboard");
+  if (!signIn) redirect("/forgot-password/done");
+
+  await setAuthCookie(auth.token);
+  redirect(landingPath(auth.user));
+}
+
+/**
+ * Set New Password — Figma nodes 12489:70998 and 71045.
+ *
+ * Deliberately does NOT sign the user in. The "All Done!" screen that follows
+ * (node 12489:71183) says "Your password has been reset. Login to access your
+ * dashboard" and its only button goes to the login page.
+ */
+export async function resetPassword(
+  prevState: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  return submitNewPassword(false, formData);
+}
+
+/**
+ * "Set Your Password" / Activate account — Figma node 12489:71132.
+ *
+ * Same endpoint as a reset — the invite carries the ordinary 6-digit code —
+ * but this one DOES sign the user in, because "Activate account" has no
+ * follow-up screen. Lands on whichever section their role belongs to.
+ */
+export async function activateAccount(
+  prevState: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  return submitNewPassword(true, formData);
 }

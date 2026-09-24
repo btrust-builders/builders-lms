@@ -1,22 +1,8 @@
-import { redirect } from "next/navigation";
-import { getAuthCookie, clearAuthCookie } from "@/lib/auth";
-import { serverFetch } from "@/lib/api-client";
 import { logout } from "@/app/actions/auth";
-import type { UserResponse } from "@builders-lms/api-types";
+import { requireUser } from "@/lib/session";
 
 export default async function DashboardPage() {
-  const token = await getAuthCookie();
-  if (!token) {
-    redirect("/login");
-  }
-
-  let user: UserResponse;
-  try {
-    user = await serverFetch<UserResponse>("/auth/me", { token });
-  } catch {
-    await clearAuthCookie();
-    redirect("/login");
-  }
+  const user = await requireUser();
 
   return (
     <main style={{ maxWidth: 600, margin: "80px auto", padding: "0 16px" }}>

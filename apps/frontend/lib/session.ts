@@ -1,0 +1,62 @@
+import "server-only";
+import { cache } from "react";
+import { redirect } from "next/navigation";
+import { getAuthCookie, clearAuthCookie } from "@/lib/auth";
+import { serverFetch, ApiError } from "@/lib/api-client";
+import type { UserResponse } from "@builders-lms/api-types";
+
+// The backend constrains roles to student | instructor | admin — see the
+// users_roles_valid constraint in the schema.
+const isAdmin = (user: UserResponse) => user.roles.includes("admin");
+
+/**
+ * Where a user belongs after signing in. Admins get the admin section;
+ * everyone else gets the ordinary dashboard. An admin can still visit
+ * /dashboard directly — this only decides the default landing page.
+ *
+ * When instructor gains a section this becomes an ordered list rather than a
+ * second ternary, so the precedence is stated rather than implied.
+ */
+export const landingPath = (user: UserResponse) =>
+  isAdmin(user) ? "/admin" : "/dashboard";
+
+/**
+ * Resolve the signed-in user, or redirect to /login.
+ *
+ * Validates the token against the API rather than trusting the cookie's mere
+ * presence, and clears a stale cookie on the way out. Call this from a layout
+ * so a whole section is protected by construction instead of page by page.
+ *
+ * Wrapped in React's `cache` so a layout and the page beneath it share one
+ * /auth/me round trip per request instead of making two.
+ */
+export const requireUser = cache(async function requireUser(): Promise<UserResponse> {
+  const token = await getAuthCookie();
+  if (!token) redirect("/login");
+
+  try {
+    return await serverFetch<UserResponse>("/auth/me", { token });
+  } catch (e) {
+    // Only a rejected token means the cookie is stale. A timeout or a 500 says
+    // the API is unwell, not that the session is invalid — clearing the cookie
+    // there would sign everyone out whenever the backend hiccups.
+    if (e instanceof ApiError && (e.status === 401 || e.status === 403)) {
+      await clearAuthCookie();
+    }
+    redirect("/login");
+  }
+});
+
+/**
+ * As requireUser, but also requires the admin role.
+ *
+ * Call this from every admin **page**, not only from the section layout —
+ * see the note on app/admin/layout.tsx for why a layout cannot enforce it.
+ */
+export async function requireAdmin(): Promise<UserResponse> {
+  const user = await requireUser();
+  // Not an error page: a signed-in non-admin simply has no business here, so
+  // send them wherever they do belong.
+  if (!isAdmin(user)) redirect(landingPath(user));
+  return user;
+}
