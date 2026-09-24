@@ -1,0 +1,50 @@
+@import "tailwindcss";
+
+/*
+ * Design tokens from the Figma file "Btrust Builders LMS", section
+ * "Onboarding and Authentication" (12489:70667). Values come straight from the
+ * Figma variables, so the names below mirror the names a designer will use.
+ *
+ * NOTE: the --color-gray-* ramp deliberately OVERRIDES Tailwind's default gray.
+ * `text-gray-500` means #667085 (Figma "Neutral Gray/500") project-wide, not
+ * Tailwind's stock value.
+ */
+@theme {
+  /* Brand */
+  --color-primary-100: #b9b9b9; /* code-input focus ring */
+  --color-primary-300: #737373; /* filled code-input border */
+  --color-primary-500: #2d2d2d; /* body text */
+  --color-primary-600: #262626; /* button fill + border */
+  --color-primary-700: #1e1e1e; /* headings */
+  --color-secondary-500: #4964ad; /* links, stepper fill, focus ring */
+  --color-accent-500: #4ec3ce;
+
+  /* Neutral Gray */
+  --color-gray-50: #f9fafb;
+  --color-gray-200: #eaecf0;
+  --color-gray-300: #d0d5dd;
+  --color-gray-400: #98a2b3;
+  --color-gray-500: #667085;
+  --color-gray-600: #475467;
+  --color-gray-700: #344054;
+
+  /* Fonts — the var() values are set by next/font in app/layout.tsx */
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-figtree), ui-sans-serif, system-ui, sans-serif;
+
+  /* Type scale. Tailwind's stock --text-sm (14/20) already matches Figma's
+     "Text sm", and --text-base (16/24) matches "Text md", so neither is
+     redefined here. */
+  --text-display-xl: 3.75rem; /* 60px */
+  --text-display-xl--line-height: 4.5rem; /* 72px */
+  --text-display-xl--letter-spacing: -0.075rem; /* -1.2px, i.e. Figma's -2% */
+  --text-display-xl--font-weight: 600;
+
+  --text-display-lg: 3rem; /* 48px */
+  --text-display-lg--line-height: 3.75rem; /* 60px */
+  --text-display-lg--letter-spacing: -0.06rem; /* -0.96px, i.e. Figma's -2% */
+  --text-display-lg--font-weight: 600;
+
+  /* Effects */
+  --shadow-xs: 0 1px 2px 0 rgb(0 0 0 / 0.05);
+}

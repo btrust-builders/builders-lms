@@ -1,26 +1,21 @@
-"use client";
-
-import { useActionState } from "react";
+import { ForgotPasswordForm } from "@/components/auth/forgot-password-form";
 import { forgotPassword } from "@/app/actions/auth";
-import Link from "next/link";
-import { AuthLayout } from "@/components/ui/auth-layout";
-import { FormField } from "@/components/ui/form-field";
+import { one, type SearchParams } from "@/lib/search-params";
 
-export default function ForgotPasswordPage() {
-  const [state, formAction, pending] = useActionState(forgotPassword, null);
+export const metadata = { title: "Forgot password" };
+
+/** Forgot Password? — Figma node 12489:70818. */
+export default async function ForgotPasswordPage({
+  searchParams,
+}: {
+  searchParams: SearchParams;
+}) {
+  const params = await searchParams;
 
   return (
-    <AuthLayout title="Forgot Password" error={state?.error}>
-      <p>Enter your email and we&apos;ll send you a 6-digit code.</p>
-      <form action={formAction}>
-        <FormField label="Email" name="email" type="email" autoComplete="email" required />
-        <button type="submit" disabled={pending} style={{ padding: "8px 24px" }}>
-          {pending ? "Sending..." : "Send Code"}
-        </button>
-      </form>
-      <p style={{ marginTop: 16 }}>
-        <Link href="/login">Back to login</Link>
-      </p>
-    </AuthLayout>
+    <ForgotPasswordForm
+      action={forgotPassword}
+      defaultEmail={one(params, "email") ?? ""}
+    />
   );
 }

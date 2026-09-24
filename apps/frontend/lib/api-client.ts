@@ -1,28 +1,11 @@
 import "server-only";
 import logger from "@/lib/logger";
 
-const API_BASE = process.env.NEXT_PUBLIC_API_URL || "/api/v1";
-
-export async function apiFetch<T>(
-  path: string,
-  options?: RequestInit
-): Promise<T> {
-  const res = await fetch(`${API_BASE}${path}`, {
-    headers: {
-      "Content-Type": "application/json",
-      ...options?.headers,
-    },
-    ...options,
-  });
-
-  if (!res.ok) {
-    throw new Error(`API error: ${res.status} ${res.statusText}`);
-  }
-
-  return res.json();
-}
-
 const SERVER_API_BASE = process.env.API_URL || "http://localhost:3001";
+
+// undici defaults to a 300s timeout, so without this a hung API pins every
+// server render — including /admin and /dashboard — for five minutes.
+const REQUEST_TIMEOUT_MS = 5000;
 
 export class ApiError extends Error {
   constructor(
@@ -48,6 +31,7 @@ export async function serverFetch<T>(
   const res = await fetch(`${SERVER_API_BASE}${path}`, {
     ...fetchOptions,
     headers,
+    signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
   });
   if (!res.ok) {
     logger.warn({ status: res.status, path }, "API request failed");

@@ -28,7 +28,7 @@ endif
 .PHONY: dev dev-api dev-web dev-down build build-api build-web install clean \
         infra infra-down migrate generate-types check lint test help env \
         up up-down up-logs docker-dev docker-dev-down docker-dev-logs \
-        pg-start pg-stop db-create db-drop start sqlx-prepare
+        pg-start pg-stop db-create db-drop start sqlx-prepare routes
 
 ## —— Development ——————————————————————————————————————————————
 
@@ -161,6 +161,11 @@ generate-types: ## Generate TypeScript types from Rust models via ts-rs
 	@echo "✓ Types generated in packages/api-types/generated/"
 
 ## —— Utilities ————————————————————————————————————————————————
+
+routes: ## List frontend routes (derived from the app directory)
+	@cd apps/frontend && find app -name 'page.tsx' -o -name 'route.ts' \
+	  | sed -E 's|^app||; s|/page\.tsx$$||; s|/route\.ts$$|  [API]|; s|\([^)]*\)/||g; s|^$$|/|' \
+	  | sort
 
 env: ## Show current environment
 	@echo "Environment: $(ENV) ($(ENV_SUFFIX))"
