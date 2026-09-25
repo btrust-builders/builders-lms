@@ -5,10 +5,10 @@ import { Field, describedBy } from "@/components/ui/field";
 import { ChevronDown } from "@/components/icons";
 import { cn } from "@/lib/utils";
 
-export interface SelectOption {
-  value: string;
-  label: string;
-}
+import type { SelectOption } from "@/lib/options";
+
+/** Re-exported so `Select`'s own callers need only one import. */
+export type { SelectOption };
 
 export interface SelectProps
   extends Omit<React.ComponentProps<"select">, "children"> {

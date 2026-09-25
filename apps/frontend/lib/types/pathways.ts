@@ -91,6 +91,13 @@ export interface PathwayOverview {
   pacing: PacingEntry[];
 }
 
+/**
+ * "W.01", "W.02" — derived from position, never stored, so reordering a
+ * curriculum renumbers it. Shared because the wizard's Review step and the
+ * detail page it redirects to must agree on the format.
+ */
+export const weekLabel = (index: number) => `W.${String(index + 1).padStart(2, "0")}`;
+
 export interface WeekItem {
   id: string;
   title: string;

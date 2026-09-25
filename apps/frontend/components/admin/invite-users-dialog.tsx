@@ -9,7 +9,7 @@ import { ChipGroup } from "@/components/ui/chip-group";
 import { Dialog } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
 import { TokenInput } from "@/components/ui/token-input";
-import { INVITE_ROLES } from "@/lib/validation/admin-options";
+import { INVITE_ROLES, INVITE_ROLE_OPTIONS } from "@/lib/validation/admin-options";
 import type { ActionState } from "@/lib/types/action-state";
 
 /**
@@ -72,7 +72,7 @@ export function InviteUsersButton(props: Omit<ButtonProps, "children" | "onClick
             <ChipGroup
               name="role"
               label="Role"
-              options={INVITE_ROLES}
+              options={INVITE_ROLE_OPTIONS}
               value={role}
               onChange={setRole}
               error={state?.fieldErrors?.role?.[0]}

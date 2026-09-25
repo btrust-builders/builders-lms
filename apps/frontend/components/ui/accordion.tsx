@@ -7,6 +7,13 @@ export interface AccordionItemProps {
   /** Buttons that sit on the row but are not the expand control. */
   actions?: React.ReactNode;
   defaultOpen?: boolean;
+  /**
+   * Controlled mode. Uncontrolled `<details>` is right for the read-only
+   * curriculum tab, but the wizard has to open a week the moment it is added,
+   * which only the parent knows about. Pass both or neither.
+   */
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
   className?: string;
   children: React.ReactNode;
 }
@@ -26,12 +33,23 @@ export function AccordionItem({
   summary,
   actions,
   defaultOpen = false,
+  open,
+  onOpenChange,
   className,
   children,
 }: AccordionItemProps) {
+  const controlled = open !== undefined;
   return (
     <details
-      open={defaultOpen}
+      open={controlled ? open : defaultOpen}
+      // `toggle` fires after the browser has already flipped the element, so a
+      // controlled parent is told rather than asked; React then re-renders it
+      // back if it disagrees.
+      onToggle={
+        controlled
+          ? (event) => onOpenChange?.((event.currentTarget as HTMLDetailsElement).open)
+          : undefined
+      }
       className={cn("group rounded-lg border border-gray-200 bg-white", className)}
     >
       <summary className="flex cursor-pointer list-none items-center gap-3 p-4 [&::-webkit-details-marker]:hidden">

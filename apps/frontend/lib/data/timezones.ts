@@ -430,6 +430,10 @@ export const TIME_ZONES: readonly TimeZone[] = [
 ];
 
 /** Best-effort guess of the visitor's zone, used to preselect the field. */
+/** Resolve an IANA value to its display label, falling back to the raw value. */
+export const timeZoneLabel = (value: string) =>
+  TIME_ZONES.find((zone) => zone.value === value)?.label ?? value;
+
 export function guessTimeZone(): string | undefined {
   try {
     const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;

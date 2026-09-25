@@ -46,15 +46,19 @@ export default async function PathwayDetailPage({
   const { id } = await params;
   const detail = getPathwayDetail(id);
   if (!detail) notFound();
+  const { pathway, stats } = detail;
 
   const query = await searchParams;
-  // Defaults to live-cohort, which every pathway offers — see the invariant in
-  // lib/mock/pathways.ts.
-  const mode = asEngagementMode(one(query, "mode"));
+  // Narrowed twice, because there are two questions and the shared helper can
+  // only answer the first. `asEngagementMode` checks the value is a real mode;
+  // only the record can say whether THIS pathway offers it. A pathway created
+  // self-paced-only would otherwise fall back to live-cohort and render
+  // Breakout Groups, Faculty and Live Sessions with no tab selected.
+  const requested = asEngagementMode(one(query, "mode"));
+  const mode = pathway.modes.includes(requested) ? requested : pathway.modes[0];
   const tab = asPathwayTab(one(query, "tab"));
   const page = Math.max(1, Number(one(query, "page") ?? 1) || 1);
 
-  const { pathway, stats } = detail;
   const modeDetail = detail.modes[mode];
 
   /**

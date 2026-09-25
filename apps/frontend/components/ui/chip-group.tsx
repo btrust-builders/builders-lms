@@ -2,13 +2,19 @@
 
 import { useRef } from "react";
 import { FieldError } from "@/components/ui/field";
+import type { SelectOption } from "@/lib/options";
 import { cn } from "@/lib/utils";
 
 export interface ChipGroupProps {
   /** Form field name — a hidden input carries the value. */
   name: string;
   label: string;
-  options: readonly string[];
+  /**
+   * Value and label are separate so what is stored is a key, never display
+   * copy. The wizard persists its draft, so a chip labelled straight into state
+   * would mean a Figma copy tweak silently invalidating every saved draft.
+   */
+  options: readonly SelectOption[];
   value: string;
   onChange: (value: string) => void;
   error?: string;
@@ -40,7 +46,7 @@ export function ChipGroup({ name, label, options, value, onChange, error }: Chip
     if (!delta) return;
     event.preventDefault();
     const next = (index + delta + options.length) % options.length;
-    onChange(options[next]);
+    onChange(options[next].value);
     refs.current[next]?.focus();
   }
 
@@ -51,10 +57,10 @@ export function ChipGroup({ name, label, options, value, onChange, error }: Chip
       </span>
       <div role="radiogroup" aria-labelledby={`${name}-label`} className="flex flex-wrap gap-1.5">
         {options.map((option, index) => {
-          const selected = option === value;
+          const selected = option.value === value;
           return (
             <button
-              key={option}
+              key={option.value}
               ref={(el) => {
                 refs.current[index] = el;
               }}
@@ -64,7 +70,7 @@ export function ChipGroup({ name, label, options, value, onChange, error }: Chip
               // Roving tabindex: the group is one stop, arrows move within it.
               // Both call sites seed a value, so the selected chip always exists.
               tabIndex={selected ? 0 : -1}
-              onClick={() => onChange(option)}
+              onClick={() => onChange(option.value)}
               onKeyDown={(event) => onKeyDown(event, index)}
               className={cn(
                 "rounded-lg border bg-secondary-25 px-3.5 py-2 shadow-xs",
@@ -75,7 +81,7 @@ export function ChipGroup({ name, label, options, value, onChange, error }: Chip
                   : "border-gray-300 text-gray-700 hover:border-gray-400",
               )}
             >
-              {option}
+              {option.label}
             </button>
           );
         })}

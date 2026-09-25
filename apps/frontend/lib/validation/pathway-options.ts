@@ -1,15 +1,33 @@
 /**
- * Types and option lists for the Pathways screens.
+ * Types and option lists for the Pathways screens, and the zod-free half of the
+ * ./pathways split — ./pathways imports these for its `z.enum`s and re-exports
+ * them for server callers.
  *
- * No zod here, following ./admin-options — but note there is no schema module
- * on the other side yet, so this is a types-and-labels file rather than half of
- * a split. It becomes the ./pathways companion when the Create wizard needs one.
+ * NOTHING HERE MAY IMPORT ZOD, and no client component may reach ./pathways.
+ * Every screen in the Create Pathway wizard is a client component that needs
+ * these lists; routing them through the schema module would put 63 kB gzip of
+ * zod on four admin routes. That has already happened once — see
+ * tasks/lessons.md lesson 40.
  */
 
 import { ENGAGEMENT_MODE_OPTIONS } from "@/lib/data/pathways";
+import { identityOptions, type SelectOption } from "@/lib/options";
 
-/** Only the type is used anywhere, so the union is written directly. */
-export type PathwayLevel = "Beginner" | "Intermediate" | "Int./Adv." | "Advanced" | "All Levels";
+/**
+ * The wizard's Level select needs these at runtime, so the union is derived
+ * from the array rather than written out. Order is the design's, easiest first.
+ */
+export const PATHWAY_LEVELS = [
+  "Beginner",
+  "Intermediate",
+  "Int./Adv.",
+  "Advanced",
+  "All Levels",
+] as const;
+
+export type PathwayLevel = (typeof PATHWAY_LEVELS)[number];
+
+export const PATHWAY_LEVEL_OPTIONS: readonly SelectOption[] = identityOptions(PATHWAY_LEVELS);
 
 export type PathwayStatus = "Published" | "Draft" | "Archived";
 
@@ -34,13 +52,68 @@ export const PATHWAY_TAB_LABELS: Record<PathwayTab, string> = {
   learners: "Learners",
 };
 
-/** Narrow a `?mode=`/`?tab=` value, falling back rather than rendering nothing. */
-export function asEngagementMode(value: string | undefined): EngagementMode {
-  return ENGAGEMENT_MODES.includes(value as EngagementMode)
-    ? (value as EngagementMode)
-    : "live-cohort";
+/**
+ * Narrow an untrusted string to a member of a closed list, falling back rather
+ * than rendering nothing. Used for `?mode=`/`?tab=` and for re-reading a draft
+ * out of sessionStorage, which is a string typed by nobody.
+ */
+export function oneOf<T extends string>(value: unknown, allowed: readonly T[], fallback: T): T {
+  return allowed.includes(value as T) ? (value as T) : fallback;
 }
 
-export function asPathwayTab(value: string | undefined): PathwayTab {
-  return PATHWAY_TABS.includes(value as PathwayTab) ? (value as PathwayTab) : "overview";
-}
+export const asEngagementMode = (value: string | undefined) =>
+  oneOf(value, ENGAGEMENT_MODES, "live-cohort");
+
+export const asPathwayTab = (value: string | undefined) =>
+  oneOf(value, PATHWAY_TABS, "overview");
+
+/* --------------------------- Create Pathway wizard -------------------------- */
+
+/**
+ * The Engagement Mode chips on step 1. "Both" is a third choice in the UI but
+ * not a third mode — `Pathway.modes` is an array, and `MODES_FOR_CHOICE` below
+ * is what collapses the choice back into one.
+ *
+ * Spread from ENGAGEMENT_MODE_OPTIONS rather than retyped. Retyping it is how
+ * this list briefly said "Live cohort" where the one vocabulary says
+ * "Live Cohort" — the exact drift lib/data/pathways.ts exists to prevent.
+ */
+export const ENGAGEMENT_CHOICES = [
+  ...ENGAGEMENT_MODE_OPTIONS,
+  { value: "both", label: "Both" },
+] as const;
+
+export type EngagementChoice = (typeof ENGAGEMENT_CHOICES)[number]["value"];
+
+export const MODES_FOR_CHOICE: Record<EngagementChoice, readonly EngagementMode[]> = {
+  "live-cohort": ["live-cohort"],
+  "self-paced": ["self-paced"],
+  both: ["live-cohort", "self-paced"],
+};
+
+/** Step 2's "Publish by" chips, shown once a week's availability toggle is on. */
+export const PUBLISH_TIMINGS = [
+  { value: "date", label: "Publish by Date" },
+  { value: "days", label: "Publish by days after enrollment" },
+] as const;
+
+export type PublishTiming = (typeof PUBLISH_TIMINGS)[number]["value"];
+
+/** A pathway can run 1 to 52 weeks. Shared by the input's `max` and the schema. */
+export const MIN_DURATION_WEEKS = 1;
+export const MAX_DURATION_WEEKS = 52;
+
+/**
+ * The cap on every "Brief Description" in the wizard. Shared by the inputs'
+ * `maxLength`, the "N characters max" hint and the schema, so the form cannot
+ * accept something the server will reject with no visible reason.
+ */
+export const MAX_DESCRIPTION_CHARS = 100;
+
+/**
+ * The URL segment the Create wizard lives on. Exported here — the one module
+ * both the wizard and the fixtures already import — so `lib/mock/pathways.ts`
+ * can reserve it as a slug without hardcoding the string a second time. A
+ * pathway slugged "new" would shadow the wizard's own route.
+ */
+export const WIZARD_SEGMENT = "new";

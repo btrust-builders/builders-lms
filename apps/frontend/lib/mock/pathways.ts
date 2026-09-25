@@ -13,9 +13,11 @@
  * Content is copied from the Figma frames so the implementation can be compared
  * against the design directly.
  *
- * INVARIANT: every pathway offers `live-cohort`. Some additionally run
- * self-paced. The detail page relies on this to default `?mode=live-cohort`
- * without having to check whether a given pathway supports it.
+ * Every pathway BELOW offers `live-cohort`; some additionally run self-paced.
+ * That is a property of these fixtures, NOT of pathways in general — the Create
+ * Pathway wizard can make a self-paced-only one. Anything reading `modes` has
+ * to resolve against the record rather than assuming live-cohort is there; see
+ * the mode resolution in app/admin/pathways/[id]/page.tsx.
  *
  * The slugs and titles are not repeated here — they come from
  * `lib/data/pathways.ts`, which is the one vocabulary. This module adds only the
@@ -29,9 +31,15 @@ import type {
   PathwayDetail,
   PathwayLearner,
   PathwayModeDetail,
+  WeekItem,
 } from "@/lib/types/pathways";
+import { weekLabel } from "@/lib/types/pathways";
 import { pathwayLabel, type PathwaySlug } from "@/lib/data/pathways";
-import type { EngagementMode } from "@/lib/validation/pathway-options";
+import {
+  WIZARD_SEGMENT,
+  type EngagementMode,
+  type PathwayLevel,
+} from "@/lib/validation/pathway-options";
 
 /**
  * Slug and title come from the shared vocabulary; the rest is admin-only.
@@ -104,9 +112,19 @@ export const pathways: Pathway[] = [
   },
 ];
 
-/** "6 pathways, 2 engagement mode" — derived so the badge cannot go stale. */
-export const pathwayCount = pathways.length;
-export const engagementModeCount = new Set(pathways.flatMap((p) => p.modes)).size;
+/**
+ * The index's "6 pathways, 2 engagement mode" badge.
+ *
+ * A function, not two consts: `pathways` is mutated by `addPathway`, and a
+ * module-scope `pathways.length` is evaluated once at import and then reports 6
+ * forever, over a grid that has grown to seven cards.
+ */
+export function pathwayCounts() {
+  return {
+    pathways: pathways.length,
+    engagementModes: new Set(pathways.flatMap((p) => p.modes)).size,
+  };
+}
 
 const LEARNERS: PathwayLearner[] = [
   {
@@ -391,24 +409,29 @@ const POPULATED: Record<EngagementMode, PathwayModeDetail> = {
   "self-paced": SELF_PACED,
 };
 
-const EMPTY: Record<EngagementMode, PathwayModeDetail> = {
-  "live-cohort": EMPTY_MODE,
-  "self-paced": EMPTY_MODE,
-};
-
 /**
- * Only "Mastering Bitcoin" carries the populated fixture; every other pathway
- * returns the empty shape. That is deliberate — the design specifies both states
- * and this is what makes the empty one reachable in the browser.
+ * Only "Mastering Bitcoin" carries the populated fixture, and every other
+ * pathway returns the empty shape — deliberate, because the design specifies
+ * both states and this is what makes the empty one reachable in the browser.
+ * The exception is a pathway the wizard created, whose objectives and
+ * curriculum come from CREATED_DETAIL.
  */
 export function getPathwayDetail(id: string): PathwayDetail | null {
   const pathway = pathways.find((p) => p.id === id || p.slug === id);
   if (!pathway) return null;
   if (pathway.id !== "mastering-bitcoin") {
+    const created = CREATED_DETAIL.get(pathway.slug);
+    const modeDetail: PathwayModeDetail = created
+      ? {
+          ...EMPTY_MODE,
+          overview: { ...EMPTY_OVERVIEW, objectives: created.objectives },
+          curriculum: created.curriculum,
+        }
+      : EMPTY_MODE;
     return {
       pathway,
       stats: { totalLearners: 0, completionRate: 0, liveCohortLearners: 0, selfPacedLearners: 0 },
-      modes: EMPTY,
+      modes: { "live-cohort": modeDetail, "self-paced": modeDetail },
     };
   }
   return {
@@ -422,3 +445,118 @@ export function getPathwayDetail(id: string): PathwayDetail | null {
     modes: POPULATED,
   };
 }
+
+/* ------------------------------------------------------------------------- *
+ * Mutators
+ *
+ * Same convention as lib/mock/admin.ts: every write to the fixtures has a name,
+ * a cap, and one place to change, and each becomes a `serverFetch` POST when
+ * the endpoint exists.
+ *
+ * Two caveats worth knowing before debugging something surprising. This is
+ * process memory: it resets on restart, and an HMR reload of this module in dev
+ * drops whatever you just created. And on more than one replica the redirect
+ * after creating a pathway can land on an instance that has never seen it.
+ * ------------------------------------------------------------------------- */
+
+const MAX_FIXTURES = 20;
+
+/**
+ * The wizard's own URL segment is a route, so a pathway may not take it as a
+ * slug — it would shadow the wizard and be permanently unreachable. Imported
+ * rather than retyped so renaming the route cannot silently free it up.
+ */
+const RESERVED_SLUGS = new Set([WIZARD_SEGMENT]);
+
+function slugify(title: string) {
+  const slug = title
+    .toLowerCase()
+    .normalize("NFKD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 60)
+    .replace(/-+$/, "");
+  // A title of only emoji or CJK slugifies to nothing, and an empty segment is
+  // a different route entirely.
+  return slug || "pathway";
+}
+
+function uniqueSlug(title: string) {
+  const base = slugify(title);
+  const taken = (slug: string) => RESERVED_SLUGS.has(slug) || pathways.some((p) => p.slug === slug);
+  if (!taken(base)) return base;
+  for (let n = 2; n < 100; n++) {
+    if (!taken(`${base}-${n}`)) return `${base}-${n}`;
+  }
+  return `${base}-${crypto.randomUUID().slice(0, 8)}`;
+}
+
+export interface NewPathway {
+  title: string;
+  description: string;
+  level: PathwayLevel;
+  durationWeeks: number;
+  modes: EngagementMode[];
+  objectives: string[];
+  weeks: { title: string; description: string; timing: string; items: WeekItem[] }[];
+}
+
+/**
+ * Add a pathway from the Create wizard.
+ *
+ * `coverUrl` is null, and that is load-bearing rather than lazy: the fixtures
+ * derive theirs as `/images/pathways/<slug>.webp`, and doing that here would
+ * point at a file nobody uploaded, so `PathwayCover` would take its `<img>`
+ * branch and render a broken image instead of the initials tile it keeps for
+ * exactly this case.
+ *
+ * `status` is Draft — the wizard's button says "Create Pathway", not "Publish",
+ * and the detail header's toggle is where publishing happens.
+ *
+ * KNOWN LIMITATION: `lib/data/pathways.ts` is the learner-facing vocabulary and
+ * is `as const`, so it cannot grow at runtime — and it must not, because a
+ * client component imports it. A pathway created here is therefore visible to
+ * the admin screens but not to the onboarding pathway picker, and not to the
+ * dashboard's distribution chart. That resolves when there is a pathways table.
+ */
+export function addPathway(input: NewPathway): Pathway {
+  const slug = uniqueSlug(input.title);
+
+  const pathway: Pathway = {
+    id: slug,
+    slug,
+    title: input.title,
+    description: input.description,
+    level: input.level,
+    status: "Draft",
+    weeks: input.durationWeeks,
+    modes: input.modes,
+    coverUrl: null,
+  };
+
+  pathways.unshift(pathway);
+  pathways.length = Math.min(pathways.length, MAX_FIXTURES);
+
+  CREATED_DETAIL.set(slug, {
+    objectives: input.objectives,
+    curriculum: input.weeks.map((week, index) => ({
+      id: crypto.randomUUID(),
+      label: weekLabel(index),
+      title: week.title,
+      items: week.items,
+      published: false,
+      timing: week.timing,
+    })),
+  });
+
+  return pathway;
+}
+
+
+/**
+ * What the wizard collected, for the pathways it created. Kept beside the
+ * fixtures rather than inside `Pathway` because it is detail-page shaped, and
+ * `Pathway` is the list shape.
+ */
+const CREATED_DETAIL = new Map<string, { objectives: string[]; curriculum: CurriculumWeek[] }>();

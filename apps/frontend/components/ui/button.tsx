@@ -1,12 +1,22 @@
 import Link from "next/link";
 import { cn } from "@/lib/utils";
 
-export type ButtonVariant = "primary" | "secondary" | "ghost";
+export type ButtonVariant = "primary" | "secondary" | "brand" | "danger" | "ghost";
 
 const VARIANTS: Record<ButtonVariant, string> = {
   primary:
     "border-primary-600 bg-primary-600 text-white shadow-xs hover:border-primary-700 hover:bg-primary-700",
   secondary: "border-gray-300 bg-white text-gray-700 shadow-xs hover:bg-gray-50",
+  // Brand/Secondary/500 filled — the wizard's Skip and its success screen's
+  // "Add lecture contents". Named after the token rather than its role because
+  // `secondary` was taken years earlier by the white bordered button, and Figma
+  // exposes this only as an unnamed property variant of "Buttons/Button".
+  brand:
+    "border-secondary-500 bg-secondary-500 text-white shadow-xs hover:border-secondary-600 hover:bg-secondary-600",
+  // Destructive row actions — the wizard's remove-week, remove-item and
+  // remove-objective glyphs. A variant rather than three copies of the same
+  // border/text/hover triple.
+  danger: "border-red-300 bg-white text-red-500 shadow-xs hover:bg-red-50",
   // Borderless row/card actions — the kebabs, edit and delete glyphs. Goes
   // through Button rather than a bare <button> so they keep the focus ring and
   // the disabled dimming every other control has.

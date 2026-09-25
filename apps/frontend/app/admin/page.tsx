@@ -11,7 +11,7 @@ import {
   pendingActions,
   pendingActionsCount,
 } from "@/lib/mock/admin";
-import { pathwayCount } from "@/lib/mock/pathways";
+import { pathwayCounts } from "@/lib/mock/pathways";
 import { firstName } from "@/lib/admin-display";
 import { requireAdmin } from "@/lib/session";
 
@@ -48,7 +48,7 @@ export default async function AdminDashboardPage() {
           />
           <StatCard
             label="Total Pathways"
-            value={String(pathwayCount)}
+            value={String(pathwayCounts().pathways)}
             change={{ value: "+2", direction: "up" }}
             caption="+2 new pathways added this year"
             icon={BookOpen01}

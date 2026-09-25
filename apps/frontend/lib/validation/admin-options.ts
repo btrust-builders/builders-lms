@@ -11,6 +11,8 @@
  * cannot drift apart.
  */
 
+import { identityOptions } from "@/lib/options";
+
 /** Notice types, in the order the design draws them (Figma 12489:72094). */
 export const NOTICE_TYPES = ["Announcement", "Deadline", "Resources"] as const;
 
@@ -23,3 +25,11 @@ export const INVITE_ROLES = [
   "Mentor",
   "Moderator",
 ] as const;
+
+/**
+ * `ChipGroup` takes value/label pairs. For these two lists the stored value IS
+ * the label — the schemas enum over these exact strings — so the pairing is an
+ * identity, built once here rather than mapped on every render.
+ */
+export const NOTICE_TYPE_OPTIONS = identityOptions(NOTICE_TYPES);
+export const INVITE_ROLE_OPTIONS = identityOptions(INVITE_ROLES);

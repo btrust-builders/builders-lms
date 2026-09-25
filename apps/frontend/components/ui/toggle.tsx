@@ -6,6 +6,13 @@ export interface ToggleProps {
   /** Visible text beside the switch, e.g. "Published". */
   label: string;
   disabled?: boolean;
+  /**
+   * The bordered pill suits a one-word label like "Published". The wizard's
+   * curriculum step labels its switch with a whole sentence, which as a pill
+   * would be a bordered box most of a column wide, so that one opts out and
+   * lets the switch sit at the end of the row instead.
+   */
+  bordered?: boolean;
 }
 
 /**
@@ -15,11 +22,20 @@ export interface ToggleProps {
  * A real checkbox under a drawn track, so it is keyboard operable and announced
  * as a switch without reimplementing any of that.
  */
-export function Toggle({ checked, onChange, label, disabled = false }: ToggleProps) {
+export function Toggle({
+  checked,
+  onChange,
+  label,
+  disabled = false,
+  bordered = true,
+}: ToggleProps) {
   return (
     <label
       className={cn(
-        "inline-flex items-center gap-2 rounded-lg border border-gray-300 bg-white px-3 py-2 shadow-xs",
+        "flex items-center gap-2",
+        bordered
+          ? "inline-flex rounded-lg border border-gray-300 bg-white px-3 py-2 shadow-xs"
+          : "w-full justify-between",
         disabled ? "cursor-not-allowed opacity-60" : "cursor-pointer",
       )}
     >

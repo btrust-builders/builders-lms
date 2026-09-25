@@ -404,3 +404,25 @@ export function Link01(props: IconProps) {
     </Icon20>
   );
 }
+
+/**
+ * The tick inside a completed wizard step. Figma draws the step as a 24px ring
+ * with this glyph filled inside it; the ring is a border here, so only the tick
+ * is the icon. Filled rather than stroked, as exported.
+ */
+export function Check(props: IconProps) {
+  return (
+    <Icon stroke="none" fill="currentColor" {...props}>
+      <path d="M17.1 7.39 9.94 14.3l-1.9-2.03c-.35-.33-.9-.35-1.3-.07-.39.29-.5.8-.26 1.21l2.25 3.66c.22.34.6.55 1.03.55.41 0 .8-.21 1.02-.55.36-.47 7.23-8.66 7.23-8.66.9-.92-.19-1.73-.91-1.03Z" />
+    </Icon>
+  );
+}
+
+/** The glyph in the pathway cover dropzone — Untitled UI `upload-cloud-02`. */
+export function UploadCloud(props: IconProps) {
+  return (
+    <Icon20 strokeWidth={1.66667} {...props}>
+      <path d="M12.5 11.667 9.167 8.333l-3.334 3.334M9.167 8.333v7.5m6.666-3.547A3.75 3.75 0 0 0 12.917 4.167a.6.6 0 0 1-.445-.252A6.25 6.25 0 0 0 .833 7.083c0 1.722.696 3.281 1.823 4.412" />
+    </Icon20>
+  );
+}

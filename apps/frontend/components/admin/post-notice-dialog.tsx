@@ -9,7 +9,7 @@ import { ChipGroup } from "@/components/ui/chip-group";
 import { Dialog } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { NOTICE_TYPES } from "@/lib/validation/admin-options";
+import { NOTICE_TYPES, NOTICE_TYPE_OPTIONS } from "@/lib/validation/admin-options";
 import type { ActionState } from "@/lib/types/action-state";
 
 /**
@@ -74,7 +74,7 @@ export function PostNoticeButton(props: Omit<ButtonProps, "children" | "onClick"
             <ChipGroup
               name="type"
               label="Type"
-              options={NOTICE_TYPES}
+              options={NOTICE_TYPE_OPTIONS}
               value={type}
               onChange={setType}
               error={state?.fieldErrors?.type?.[0]}

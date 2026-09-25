@@ -12,9 +12,11 @@ import type { CurriculumWeek } from "@/lib/types/pathways";
  * Each week is a `<details>` (see components/ui/accordion.tsx). The first week
  * is open because the design draws it expanded.
  *
- * The grip on each item row is decorative: reordering needs both a backend and
- * a drag-and-drop dependency the project does not have, so it renders as drawn
- * and is not interactive.
+ * The grip on each item row is decorative HERE. Reordering itself is not the
+ * obstacle — the Create Pathway wizard does it with `components/ui/drag-handle`
+ * and no dependency — but this screen reads an existing pathway, and there is
+ * no endpoint to persist a new order to. It renders as drawn and does nothing
+ * until there is.
  */
 export function CurriculumTab({ weeks }: { weeks: CurriculumWeek[] }) {
   return (
@@ -93,7 +95,7 @@ export function CurriculumTab({ weeks }: { weeks: CurriculumWeek[] }) {
                       key={item.id}
                       className="flex items-center gap-3 border-b border-gray-200 px-4 py-3 last:border-0"
                     >
-                      {/* Decorative: reordering is not wired. */}
+                      {/* Decorative: nothing here can save an order yet. */}
                       <DotsGrid aria-hidden="true" className="shrink-0 text-gray-300" />
                       <div className="min-w-0 flex-1">
                         <p className="truncate text-sm font-medium text-gray-900">{item.title}</p>
