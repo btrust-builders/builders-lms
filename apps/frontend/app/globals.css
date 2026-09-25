@@ -47,4 +47,22 @@
 
   /* Effects */
   --shadow-xs: 0 1px 2px 0 rgb(0 0 0 / 0.05);
+
+  /* Motion. `linear` because confetti reaches terminal velocity almost at once,
+     so a constant speed neither stalls on entry nor lurches on the way out;
+     `forwards` because the cleared panel is not the layer's resting style. */
+  --animate-confetti-fall: confetti-fall 3s linear forwards;
+
+  @keyframes confetti-fall {
+    /* Up by the height of the artwork's populated band, so the pieces start
+       just above the panel and its empty tail does not. Down by a full panel
+       height, so the layer's top edge lands on the panel's bottom edge and
+       every piece is past it — relative, so it holds at any viewport height. */
+    from {
+      transform: translateY(-593px);
+    }
+    to {
+      transform: translateY(100%);
+    }
+  }
 }
