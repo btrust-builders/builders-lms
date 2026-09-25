@@ -9,7 +9,7 @@ import { Badge } from "@/components/ui/badge";
 import { AlertCard } from "@/components/ui/stat-card";
 import { Tabs } from "@/components/ui/tabs";
 import { getPathwayDetail } from "@/lib/mock/pathways";
-import { one, type SearchParams } from "@/lib/search-params";
+import { asPage, one, type SearchParams } from "@/lib/search-params";
 import { requireAdmin } from "@/lib/session";
 import {
   ENGAGEMENT_MODE_LABELS,
@@ -57,9 +57,12 @@ export default async function PathwayDetailPage({
   const requested = asEngagementMode(one(query, "mode"));
   const mode = pathway.modes.includes(requested) ? requested : pathway.modes[0];
   const tab = asPathwayTab(one(query, "tab"));
-  const page = Math.max(1, Number(one(query, "page") ?? 1) || 1);
 
   const modeDetail = detail.modes[mode];
+
+  // Narrowed against this record's page count, not only against "is a number":
+  // ?page=999 used to render an empty table. Lesson 43's second question.
+  const page = asPage(one(query, "page"), modeDetail.learnerPages);
 
   /**
    * Every link carries both selections, so changing one keeps the other. `page`

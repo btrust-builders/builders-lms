@@ -65,6 +65,7 @@ Steps 2–4 redirect back to `/onboarding/profile` if the draft is incomplete (`
 | `/admin/pathways/[id]` | Pathway detail. `?mode=` picks Live Cohort or Self-paced, `?tab=` picks Overview / Curriculum / Learners; both fall back rather than erroring. `?mode=` is narrowed twice — against the vocabulary, then against the pathway's own `modes`, since a wizard-created pathway may not offer live cohort. |
 | `/admin/pathways/new/…` | The Create Pathway wizard — see below. |
 | `/admin/cohorts` | Cohorts — the cohort card grid. Create Cohort is a modal on this page, not a route. "View History" (archived cohorts) is drawn and disabled, and `history` is a reserved slug so a cohort cannot shadow that route later. A cohort's status is derived from its dates, never stored. |
+| `/admin/cohorts/[id]` | Cohort detail. Matches on id or slug. One long page, not a tabbed one, so `?page=` is the only param — and it is clamped to the roster's page count rather than only checked for being a number, so `?page=999` lands on the last page instead of an empty table. 404s if the cohort does not exist. |
 
 The two admin screens are built from Figma "Super Admin Dashboard" (`12489:71503` and
 `12489:72115`). Their content is mock data from `lib/mock/admin.ts` — see that file for what has to

@@ -33,3 +33,18 @@ export async function requireParams<K extends string>(
   }
   return out;
 }
+
+/**
+ * Narrow `?page=` — both questions, not just the first.
+ *
+ * Lesson 43's rule applied to pagination: "is it a valid page number" and "is
+ * it a valid page number *for this record*" are different questions, and
+ * answering only the first renders an empty table for `?page=999`. Clamps
+ * rather than 404s, because a page that ran off the end is a stale link, not a
+ * missing resource.
+ */
+export function asPage(value: string | undefined, totalPages: number) {
+  const n = Number(value);
+  if (!Number.isInteger(n) || n < 1) return 1;
+  return Math.min(n, Math.max(1, totalPages));
+}

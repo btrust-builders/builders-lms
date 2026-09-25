@@ -1,7 +1,15 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { addCohort } from "@/lib/mock/cohorts";
+import {
+  addCohort,
+  cohortLearnersForExport,
+  removeCohortFaculty,
+  removeCohortLearners,
+  setCohortLearnerStatus,
+  setCohortPublished,
+} from "@/lib/mock/cohorts";
+import { learnerCsv } from "@/lib/csv";
 import { pathways } from "@/lib/mock/pathways";
 import { requireAdmin } from "@/lib/session";
 import type { ActionState } from "@/lib/types/action-state";
@@ -56,4 +64,57 @@ export async function createCohort(
   revalidatePath("/admin");
   revalidatePath("/admin/users");
   return null;
+}
+
+/* ------------------------------ Detail screen ----------------------------- */
+
+/**
+ * A path revalidate rather than a tag: `?page=` is a query param, so one path
+ * covers every page of the roster. Same reason as `revalidatePathway`.
+ */
+const revalidateCohort = (id: string) => revalidatePath(`/admin/cohorts/${id}`);
+
+export async function setCohortPublishedAction(cohortId: string, published: boolean) {
+  await requireAdmin();
+  setCohortPublished(cohortId, published);
+  revalidateCohort(cohortId);
+  // The index card's status pill reads the same record.
+  revalidatePath("/admin/cohorts");
+}
+
+export async function suspendCohortLearnerAction(cohortId: string, learnerId: string) {
+  await requireAdmin();
+  setCohortLearnerStatus(cohortId, learnerId, "suspended");
+  revalidateCohort(cohortId);
+}
+
+export async function removeCohortLearnerAction(cohortId: string, learnerId: string) {
+  await requireAdmin();
+  removeCohortLearners(cohortId, [learnerId]);
+  revalidateCohort(cohortId);
+  revalidatePath("/admin/cohorts");
+}
+
+export async function removeCohortLearnersAction(cohortId: string, ids: readonly string[]) {
+  await requireAdmin();
+  removeCohortLearners(cohortId, ids);
+  revalidateCohort(cohortId);
+  revalidatePath("/admin/cohorts");
+}
+
+/**
+ * Returns finished CSV text, not rows — the same argument
+ * `exportLearnersAction` makes: which columns, in which order, under which
+ * labels is one decision and should not straddle the boundary.
+ */
+export async function exportCohortLearnersAction(cohortId: string, ids: readonly string[]) {
+  await requireAdmin();
+  return learnerCsv(cohortLearnersForExport(cohortId, ids));
+}
+
+export async function removeCohortFacultyAction(cohortId: string, personId: string) {
+  await requireAdmin();
+  removeCohortFaculty(cohortId, personId);
+  revalidateCohort(cohortId);
+  revalidatePath("/admin/cohorts");
 }

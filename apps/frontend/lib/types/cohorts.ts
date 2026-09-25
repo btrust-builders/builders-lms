@@ -1,4 +1,5 @@
 import type { FacultyPerson } from "@/lib/types/faculty";
+import type { LearnerRow } from "@/lib/types/learners";
 
 /**
  * Shapes for the Cohorts admin screens, written as the API responses they will
@@ -46,4 +47,30 @@ export interface Cohort {
  */
 export interface CohortRow extends Cohort {
   pathwayTitle: string;
+}
+
+/** The five figure tiles on the detail screen, all of them. */
+export interface CohortStats {
+  totalLearners: number;
+  /** The "out of 40" caption — the cohort's own capacity. */
+  capacity: number;
+  /** Percent. */
+  completionRate: number;
+  dropoutRisk: number;
+  suspendedLearners: number;
+}
+
+/**
+ * What the detail endpoint returns. Faculty and learner counts are NOT stored
+ * alongside the arrays — a stored duplicate is how the pathway fixtures ended
+ * up claiming one level on the index and another on the detail.
+ */
+export interface CohortDetail {
+  cohort: CohortRow;
+  stats: CohortStats;
+  faculty: FacultyPerson[];
+  /** The current page of the roster. */
+  learners: LearnerRow[];
+  learnerTotal: number;
+  learnerPages: number;
 }

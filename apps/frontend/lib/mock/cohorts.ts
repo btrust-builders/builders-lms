@@ -2,7 +2,8 @@ import { pathwayLabel, type PathwaySlug } from "@/lib/data/pathways";
 import { facultyOptionsByIds } from "@/lib/data/faculty";
 import { uniqueSlug } from "@/lib/mock/slug";
 import { cohortStatus } from "@/lib/cohort-display";
-import type { Cohort, CohortRow } from "@/lib/types/cohorts";
+import type { Cohort, CohortDetail, CohortRow, CohortStats } from "@/lib/types/cohorts";
+import type { LearnerProgressStatus, LearnerRow } from "@/lib/types/learners";
 import type { FacultyPerson } from "@/lib/types/faculty";
 import { HISTORY_SEGMENT } from "@/lib/validation/cohort-options";
 
@@ -218,4 +219,144 @@ export function addCohort(input: NewCohort): Cohort {
   cohorts.unshift(cohort);
   cohorts.length = Math.min(cohorts.length, MAX_FIXTURES);
   return cohort;
+}
+
+/* ------------------------------ Detail screen ----------------------------- */
+
+const COUNTRIES = [
+  ["NG", "Nigeria"], ["GH", "Ghana"], ["KE", "Kenya"], ["ZA", "South Africa"],
+  ["UG", "Uganda"], ["TZ", "Tanzania"], ["RW", "Rwanda"], ["SN", "Senegal"],
+] as const;
+
+const ROSTER_NAMES = [
+  "Gloria Yususf", "Abubakar Yusuf", "Eliah Kiprop", "Amaka Obi", "Tunde Bakare",
+  "Zanele Dlamini", "Kwame Mensah", "Fatima Bello", "Joseph Mwangi", "Chiamaka Eze",
+  "Samuel Otieno", "Ngozi Adeyemi", "David Kamau", "Aisha Sow", "Peter Nkosi",
+  "Blessing Okafor", "Ibrahim Diallo", "Grace Wanjiru", "Yusuf Sani", "Lerato Molefe",
+];
+
+const STATUS_CYCLE: LearnerProgressStatus[] = [
+  "on-track", "completed", "behind", "at-risk", "on-track", "suspended", "on-track", "behind",
+];
+
+/**
+ * Rosters are keyed BY COHORT, deliberately.
+ *
+ * `lib/mock/pathways.ts` keeps one module-level `LEARNERS` array shared by every
+ * pathway, so `deleteLearner` removes that person everywhere. Repeating it here
+ * would make "remove from this cohort" mean "remove from all of them". The ids
+ * are prefixed with the cohort id for the same reason — they must not collide
+ * with the pathway fixture's "1".."n".
+ */
+const ROSTERS = new Map<string, LearnerRow[]>();
+
+function buildRoster(cohortId: string, count: number): LearnerRow[] {
+  return Array.from({ length: count }, (_, i) => {
+    const name = ROSTER_NAMES[i % ROSTER_NAMES.length];
+    const [countryCode, countryName] = COUNTRIES[i % COUNTRIES.length];
+    const handle = name.toLowerCase().replace(/\s+/g, "");
+    return {
+      id: `${cohortId}-L${i + 1}`,
+      name,
+      email: `${handle}@gmail.com`,
+      countryCode,
+      countryName,
+      enrolledOn: "24-6-2026",
+      // Spread across the bar without being random, so screenshots repeat.
+      progress: (i * 17) % 101,
+      homegroup: `Homegroup ${String.fromCharCode(65 + (i % 5))}`,
+      status: STATUS_CYCLE[i % STATUS_CYCLE.length],
+      githubHandle: handle,
+      discordHandle: handle,
+    };
+  });
+}
+
+/**
+ * A cohort's roster, built on first read from its own `enrolled` count so the
+ * two can never disagree — the card saying 35/40 while the detail header says
+ * 33 learners is precisely the contradiction the comp contains and the pathway
+ * fixtures already shipped once.
+ *
+ * Built lazily and cached, rather than eagerly for all six, so a cohort with
+ * `enrolled: 0` genuinely has an empty roster and the empty states are
+ * reachable in a browser without editing this file.
+ */
+function rosterFor(cohortId: string): LearnerRow[] {
+  const cached = ROSTERS.get(cohortId);
+  if (cached) return cached;
+  const cohort = cohorts.find((c) => c.id === cohortId);
+  const roster = cohort ? buildRoster(cohortId, cohort.enrolled) : [];
+  ROSTERS.set(cohortId, roster);
+  return roster;
+}
+
+const PAGE_SIZE = 10;
+
+function statsFor(cohort: Cohort, roster: LearnerRow[]): CohortStats {
+  const completed = roster.filter((l) => l.status === "completed").length;
+  return {
+    totalLearners: roster.length,
+    capacity: cohort.capacityTotal,
+    completionRate: roster.length === 0 ? 0 : Math.round((completed / roster.length) * 100),
+    dropoutRisk: roster.filter((l) => l.status === "at-risk" || l.status === "behind").length,
+    suspendedLearners: roster.filter((l) => l.status === "suspended").length,
+  };
+}
+
+export function getCohortDetail(idOrSlug: string, page = 1): CohortDetail | null {
+  const cohort = getCohort(idOrSlug);
+  if (!cohort) return null;
+  const roster = rosterFor(cohort.id);
+  const learnerPages = Math.max(1, Math.ceil(roster.length / PAGE_SIZE));
+  const safePage = Math.min(Math.max(1, page), learnerPages);
+  return {
+    cohort,
+    stats: statsFor(cohort, roster),
+    faculty: cohort.faculty,
+    learners: roster.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE),
+    learnerTotal: roster.length,
+    learnerPages,
+  };
+}
+
+/** Page count without loading a page — the detail page needs it to clamp `?page=`. */
+export function cohortLearnerPages(idOrSlug: string) {
+  const cohort = getCohort(idOrSlug);
+  if (!cohort) return 1;
+  return Math.max(1, Math.ceil(rosterFor(cohort.id).length / PAGE_SIZE));
+}
+
+export function setCohortPublished(idOrSlug: string, published: boolean) {
+  const cohort = cohorts.find((c) => c.id === idOrSlug || c.slug === idOrSlug);
+  if (cohort) cohort.published = published;
+}
+
+export function setCohortLearnerStatus(
+  cohortId: string,
+  learnerId: string,
+  status: LearnerProgressStatus,
+) {
+  const learner = rosterFor(cohortId).find((l) => l.id === learnerId);
+  if (learner) learner.status = status;
+}
+
+export function removeCohortLearners(cohortId: string, ids: readonly string[]) {
+  const roster = rosterFor(cohortId);
+  const drop = new Set(ids);
+  const kept = roster.filter((l) => !drop.has(l.id));
+  ROSTERS.set(cohortId, kept);
+  const cohort = cohorts.find((c) => c.id === cohortId);
+  if (cohort) cohort.enrolled = kept.length;
+}
+
+/** Selection order is the client's; the file's order is the table's. */
+export function cohortLearnersForExport(cohortId: string, ids: readonly string[]) {
+  const wanted = new Set(ids);
+  return rosterFor(cohortId).filter((l) => wanted.has(l.id));
+}
+
+export function removeCohortFaculty(cohortId: string, personId: string) {
+  const cohort = cohorts.find((c) => c.id === cohortId);
+  if (cohort) cohort.faculty = cohort.faculty.filter((f) => f.id !== personId);
 }

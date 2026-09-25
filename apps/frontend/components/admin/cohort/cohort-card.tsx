@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { CohortFacultyGroup } from "@/components/admin/cohort/cohort-faculty-group";
 import { Calendar, Edit02 } from "@/components/icons";
 import { Badge } from "@/components/ui/badge";
@@ -69,9 +70,12 @@ export function CohortCard({ cohort }: { cohort: CohortRow }) {
             <Button variant="ghost" size="sm" disabled className="px-0 text-secondary-500">
               Reassign
             </Button>
-            <Button variant="ghost" size="sm" disabled className="px-0 text-secondary-500">
+            <Link
+              href={`/admin/cohorts/${cohort.slug}`}
+              className="text-sm font-medium text-secondary-500 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-secondary-500"
+            >
               View
-            </Button>
+            </Link>
             <Button variant="ghost" size="icon-sm" disabled aria-label={`Edit ${title}`}>
               <Edit02 className="size-5" />
             </Button>

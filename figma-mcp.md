@@ -442,6 +442,23 @@ Two tokens added to `@theme`: **Yellow/600 `#CA8A04`** (the capacity bar at 100%
 it had been resolving to Tailwind v4's oklch; declaring it is a fix, but it repaints the wizard's
 remove buttons and was pixel-checked rather than assumed.
 
+## Pass 2 — the detail screen (same session)
+
+| # | Tool | Node | What it gave |
+|---|---|---|---|
+| 20 | `get_design_context` | `12489-91769` | The bulk menu. Named assets confirmed the two new 16-grid glyphs (`users-plus`, `user-edit`) and **corrected the plan**: the panel has TWO dividers, before Export data and before Delete users, not one. The delete glyph is named `trash-04`; `Trash01` is kept, as the pathway bulk menu already ships it for the same item. |
+
+| Design | Implementation | Reason |
+|---|---|---|
+| KPI tiles 209x106 | 209.4 wide (measured), 116 tall | Width is exact. The extra 10px is the caption line at the repo's own type scale; shrinking the figure would make these tiles disagree with the pathway header's, which is the thing `FigureCard` exists to prevent. |
+| Header line "35 learners", KPI tile "33 out of 40" | One number everywhere, from the roster | The comp disagrees with itself. The fixture derives the roster from the cohort's `enrolled`, so the card, the header, the KPI tile and the card badge cannot drift. |
+| Faculty card has a "Bulk actions" control | Drawn, `disabled`, and a button rather than a menu | The faculty tiles carry no checkbox, so there is no selection for any bulk item to act on. A menu opening onto four permanently dead items is worse than a control that reads unavailable. **Raise with the designer.** |
+| "Archive" | Drawn, `disabled` | No confirmation dialog for a destructive action, and no Archived pill — a successful archive would leave the cohort rendering as Live with no way to find it again. **Raise with the designer.** |
+| Assign Learners / Add Faculty / header pencil / Send Message / Reassign (both menus) | Drawn, `disabled` | Each needs a picker, an edit surface or a messaging surface that does not exist. |
+| "View History" | Not rendered on the detail screen at all | It is on no specimen for this screen. Disabled-as-drawn applies to controls the design draws *here*; inventing one so it can be disabled would be inventing design. It lives on the index. |
+| No empty state drawn for either card | `EmptyState` on both | A cohort with no learners is reachable — the fixtures make it so deliberately. |
+| Published switch drawn as local chrome | Wired to a real fixture write | It is the one control on the screen with a complete, non-destructive mutator, so drawing a switch that lies would be a choice. Note it now behaves differently from the pathway header's, which is still local-only. |
+
 ## Two for the designer
 
 1. **An Archived state.** The index draws "View History" and the detail screen draws "Archive",

@@ -631,11 +631,38 @@ into a shared component; two passes.
 
 ## Pass 2 — shared learners table, then the detail screen
 
-- [ ] Part A: `learners-table.tsx`, `learner-actions-menu.tsx`, `lib/types/learners.ts`,
+- [x] Part A: `learners-table.tsx`, `learner-actions-menu.tsx`, `lib/types/learners.ts`,
       `lib/csv.ts`, `lib/download.ts`, adapters; pathway `learners-tab.tsx` diff must be zero
-- [ ] Part A proof: pixel diff (expect 0) + id-normalised DOM diff + one-pass interaction check
-- [ ] `asPage()` in `lib/search-params.ts`, backported to the pathway detail page
-- [ ] `app/admin/cohorts/[id]/page.tsx` + header / stats / learners card / faculty card
-- [ ] `faculty-tile.tsx` shared with `overview-tab.tsx`; tighten `FacultyContact.status`
-- [ ] `cohort-menus.tsx`; two new 16-grid glyphs via `get_design_context` on `12489-91769`
-- [ ] Flip the index card's "View" from disabled to a `Link`
+- [x] Part A proof: 0 differing pixels on both tabs (2880x1820 / 2880x1644), plus a one-pass
+      interaction check — lazy mount, bulk count, kebab items, suspend, CSV, 198px clip escape
+- [x] `asPage()` in `lib/search-params.ts`, backported — `?page=999` clamps on both screens now
+- [x] `app/admin/cohorts/[id]/page.tsx` + header / stats / learners card / faculty card
+- [x] `faculty-tile.tsx` shared with `overview-tab.tsx`; `FacultyContact.status` tightened to a
+      union, which fixed an always-green badge
+- [x] `cohort-menus.tsx`; `UsersPlus` and `UserEdit` lifted from `12489-91769`. That call also
+      corrected the plan: the bulk menu has TWO dividers, not one
+- [x] Flip the index card's "View" from disabled to a `Link`
+
+### Found while building Pass 2
+
+- [x] The roster length and the card's `enrolled` disagreed (33 vs 35) — the same
+      self-contradiction the comp has. The roster is derived from `enrolled` now, so they
+      cannot drift.
+- [x] Rosters are keyed by cohort. `lib/mock/pathways.ts` shares one `LEARNERS` array across
+      every pathway, so its `deleteLearner` removes a person everywhere; repeating that here
+      would have made "remove from this cohort" mean "remove from all of them".
+
+## Deliberately not done
+
+- The pathway overview's faculty kebab stays disabled. The specimens match the cohort one, but
+  `PathwayOverview.faculty` lives inside the module-level `LIVE_COHORT` object that `POPULATED`
+  shares by reference, so a delete mutator would remove the person from every pathway. Fixing
+  that is a fixture restructure, not this slice.
+- `post-notice-dialog.tsx`'s Audience field stays inert. Cohorts existing makes half-wiring it
+  tempting, but its dropdown mixes cohorts, pathways and roles and two of the three still are
+  not selectable lists.
+- `invite-users-dialog.tsx` still loses the admin's custom message on a validation failure —
+  the same React form-reset bug fixed in Create Cohort. Measured, reported, out of scope.
+- Archive, View History, Assign Learners, Add Faculty, the header pencil, Send Message and the
+  faculty Bulk actions are all drawn and disabled. Each needs a screen or picker that does not
+  exist; Archive additionally has no confirm dialog and no Archived pill.

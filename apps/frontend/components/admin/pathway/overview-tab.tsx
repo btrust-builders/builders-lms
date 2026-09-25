@@ -12,8 +12,7 @@ import {
   type IconProps,
 } from "@/components/icons";
 import { ExternalLinkMenu } from "@/components/admin/pathway/pathway-menus";
-import { Avatar } from "@/components/ui/avatar";
-import { Badge } from "@/components/ui/badge";
+import { FacultyTile } from "@/components/admin/faculty-tile";
 import { Button } from "@/components/ui/button";
 import { Card, CardHeader } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -253,30 +252,30 @@ function FacultyCard({ faculty }: { faculty: PathwayOverview["faculty"] }) {
       ) : (
         <ul className="flex flex-col gap-3">
           {faculty.map((person) => (
-            <li key={person.id} className="flex items-center gap-3">
-              <Avatar name={person.name} />
-              <div className="min-w-0 flex-1">
-                <p className="flex items-center gap-2 text-sm font-medium text-gray-900">
-                  {person.name}
-                  <Badge tone="green">{person.status}</Badge>
-                </p>
-                <p className="truncate text-xs text-gray-400">{person.handle}</p>
-                <p className="truncate text-xs text-gray-400">
-                  {person.role} · Added {person.addedOn}
-                </p>
-              </div>
-              <Button variant="secondary" size="sm" disabled>
-                Send Message
-              </Button>
-              <Button
-                variant="ghost"
-                size="icon-sm"
-                disabled
-                aria-label={`Actions for ${person.name}`}
-              >
-                <DotsVertical />
-              </Button>
-            </li>
+            <FacultyTile
+              key={person.id}
+              person={person}
+              layout="row"
+              actions={
+                <>
+                  <Button variant="secondary" size="sm" disabled>
+                    Send Message
+                  </Button>
+                  {/* Stays disabled: the cohort screen's faculty kebab is live,
+                      but PathwayOverview.faculty lives inside the shared
+                      LIVE_COHORT fixture object, so a delete here would remove
+                      the person from every pathway that resolves to it. */}
+                  <Button
+                    variant="ghost"
+                    size="icon-sm"
+                    disabled
+                    aria-label={`Actions for ${person.name}`}
+                  >
+                    <DotsVertical />
+                  </Button>
+                </>
+              }
+            />
           ))}
         </ul>
       )}
