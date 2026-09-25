@@ -2,7 +2,7 @@
 
 import { useActionState, useEffect, useId, useRef, useState } from "react";
 import { createCohort } from "@/app/actions/cohorts";
-import { CapacityInput } from "@/components/admin/cohort/capacity-input";
+import { CapacityInput } from "@/components/admin/capacity-input";
 import { FacultyPicker } from "@/components/admin/cohort/faculty-picker";
 import { ModalShell } from "@/components/admin/modal-shell";
 import { Award01, Plus } from "@/components/icons";
@@ -100,8 +100,9 @@ export function CreateCohortButton({
    * DOM rather than to state is also what keeps it clear of
    * `react-hooks/set-state-in-effect`.
    *
-   * Nothing else in the admin needs this: no other form-action dialog contains
-   * a `<select>`.
+   * Create Group's dialog carries the same effect, for the same reason. If a
+   * third form-action dialog with a `<select>` appears, the effect is the thing
+   * to share — not the dialog.
    */
   useEffect(() => {
     const select = pathwayRef.current;

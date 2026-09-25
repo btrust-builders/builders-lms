@@ -69,15 +69,24 @@ export async function createCohort(
 /* ------------------------------ Detail screen ----------------------------- */
 
 /**
- * A path revalidate rather than a tag: `?page=` is a query param, so one path
- * covers every page of the roster. Same reason as `revalidatePathway`.
+ * The ROUTE, not a concrete path, and that distinction was a bug.
+ *
+ * `getCohort` matches on id or slug, so the detail page renders under two URLs
+ * — but every link into it uses the slug, while these actions are called with
+ * the id. Revalidating `/admin/cohorts/${id}` therefore busted a path nobody
+ * visits, and a mutation followed by a soft navigation back showed stale data.
+ * It went unnoticed because the publish switch is optimistic and the check was
+ * a hard reload, which bypasses the router cache entirely.
+ *
+ * `"page"` against the route pattern matches both URL forms. Still a path
+ * rather than a tag, so one call covers every `?page=` of the roster.
  */
-const revalidateCohort = (id: string) => revalidatePath(`/admin/cohorts/${id}`);
+const revalidateCohort = () => revalidatePath("/admin/cohorts/[id]", "page");
 
 export async function setCohortPublishedAction(cohortId: string, published: boolean) {
   await requireAdmin();
   setCohortPublished(cohortId, published);
-  revalidateCohort(cohortId);
+  revalidateCohort();
   // The index card's status pill reads the same record.
   revalidatePath("/admin/cohorts");
 }
@@ -85,20 +94,20 @@ export async function setCohortPublishedAction(cohortId: string, published: bool
 export async function suspendCohortLearnerAction(cohortId: string, learnerId: string) {
   await requireAdmin();
   setCohortLearnerStatus(cohortId, learnerId, "suspended");
-  revalidateCohort(cohortId);
+  revalidateCohort();
 }
 
 export async function removeCohortLearnerAction(cohortId: string, learnerId: string) {
   await requireAdmin();
   removeCohortLearners(cohortId, [learnerId]);
-  revalidateCohort(cohortId);
+  revalidateCohort();
   revalidatePath("/admin/cohorts");
 }
 
 export async function removeCohortLearnersAction(cohortId: string, ids: readonly string[]) {
   await requireAdmin();
   removeCohortLearners(cohortId, ids);
-  revalidateCohort(cohortId);
+  revalidateCohort();
   revalidatePath("/admin/cohorts");
 }
 
@@ -115,6 +124,6 @@ export async function exportCohortLearnersAction(cohortId: string, ids: readonly
 export async function removeCohortFacultyAction(cohortId: string, personId: string) {
   await requireAdmin();
   removeCohortFaculty(cohortId, personId);
-  revalidateCohort(cohortId);
+  revalidateCohort();
   revalidatePath("/admin/cohorts");
 }

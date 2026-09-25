@@ -4,8 +4,10 @@ import { ChevronDown } from "@/components/icons";
 import { Input } from "@/components/ui/input";
 import { MAX_CAPACITY, MIN_CAPACITY } from "@/lib/validation/cohort-options";
 
+
 /**
- * The Capacity field with the comp's stacked chevrons — Figma 12489:74924.
+ * The Capacity field with the comp's stacked chevrons — Figma 12489:74924
+ * (Create Cohort) and 12489:74444 / 74720 (Create Group, Auto-generate).
  *
  * `type="number"` is kept for the mobile keypad and the browser's own
  * validation, but its native spinner is suppressed: Chrome's and Safari's are
@@ -22,6 +24,9 @@ export function CapacityInput({
   value,
   onChange,
   error,
+  label = "Capacity",
+  min = MIN_CAPACITY,
+  max = MAX_CAPACITY,
 }: {
   value: number;
   /**
@@ -33,8 +38,17 @@ export function CapacityInput({
    */
   onChange: React.Dispatch<React.SetStateAction<number>>;
   error?: string;
+  /** Groups label theirs "Capacity (Optional)". */
+  label?: string;
+  /**
+   * Bounds are props because the two sections disagree about them and should:
+   * a cohort may hold 500 people, a study group may not. Defaults keep the
+   * Create Cohort call site unchanged.
+   */
+  min?: number;
+  max?: number;
 }) {
-  const clamp = (n: number) => Math.min(MAX_CAPACITY, Math.max(MIN_CAPACITY, n));
+  const clamp = (n: number) => Math.min(max, Math.max(min, n));
   const step = (delta: number) => onChange((prev) => clamp(prev + delta));
 
   const chevron =
@@ -44,17 +58,17 @@ export function CapacityInput({
     <Input
       type="number"
       name="capacity"
-      label="Capacity"
+      label={label}
       inputMode="numeric"
-      min={MIN_CAPACITY}
-      max={MAX_CAPACITY}
+      min={min}
+      max={max}
       value={value}
       error={error}
       onChange={(event) => {
         // An empty box is a legitimate intermediate state while typing, so it
         // floors to the minimum rather than becoming NaN.
         const next = event.target.valueAsNumber;
-        onChange(Number.isNaN(next) ? MIN_CAPACITY : clamp(next));
+        onChange(Number.isNaN(next) ? min : clamp(next));
       }}
       className="[appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
       trailingAdornment={
@@ -62,7 +76,7 @@ export function CapacityInput({
           <button
             type="button"
             aria-label="Increase capacity"
-            disabled={value >= MAX_CAPACITY}
+            disabled={value >= max}
             onClick={() => step(1)}
             className={chevron}
           >
@@ -71,7 +85,7 @@ export function CapacityInput({
           <button
             type="button"
             aria-label="Decrease capacity"
-            disabled={value <= MIN_CAPACITY}
+            disabled={value <= min}
             onClick={() => step(-1)}
             className={chevron}
           >

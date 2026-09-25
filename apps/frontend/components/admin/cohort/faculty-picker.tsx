@@ -1,12 +1,11 @@
 "use client";
 
 import { useId, useState } from "react";
-import { SearchLg, X } from "@/components/icons";
-import { Avatar } from "@/components/ui/avatar";
-import { Button } from "@/components/ui/button";
+import { SearchLg } from "@/components/icons";
+import { PickedPeopleGrid } from "@/components/admin/picked-people-grid";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
-import { FACULTY_OPTIONS, type FacultyOption } from "@/lib/data/faculty";
+import { FACULTY_OPTIONS } from "@/lib/data/faculty";
 
 /**
  * The faculty multi-select — Figma 12489:75184 (the popover) and 12489:75054
@@ -94,39 +93,11 @@ export function FacultyPicker({
         )}
       </div>
 
-      {chosen.length > 0 ? <ChosenFaculty chosen={chosen} onRemove={toggle} /> : null}
+      <PickedPeopleGrid
+        people={chosen.map((f) => ({ id: f.id, name: f.name, secondary: f.role }))}
+        onRemove={toggle}
+      />
     </div>
   );
 }
 
-/** The comp's two-column list of picked faculty, each with a red remove ×. */
-function ChosenFaculty({
-  chosen,
-  onRemove,
-}: {
-  chosen: readonly FacultyOption[];
-  onRemove: (id: string) => void;
-}) {
-  return (
-    <ul className="grid grid-cols-2 gap-3">
-      {chosen.map((person) => (
-        <li key={person.id} className="flex items-center gap-2">
-          <Avatar name={person.name} className="size-8 text-xs" />
-          <span className="flex min-w-0 flex-1 flex-col">
-            <span className="truncate text-sm font-medium text-gray-900">{person.name}</span>
-            <span className="truncate text-xs text-gray-500">{person.role}</span>
-          </span>
-          <Button
-            variant="ghost"
-            size="icon-sm"
-            aria-label={`Remove ${person.name}`}
-            onClick={() => onRemove(person.id)}
-            className="text-red-300 hover:text-red-500"
-          >
-            <X className="size-4" />
-          </Button>
-        </li>
-      ))}
-    </ul>
-  );
-}
