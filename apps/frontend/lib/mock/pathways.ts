@@ -36,6 +36,7 @@ import type {
 } from "@/lib/types/pathways";
 import { weekLabel } from "@/lib/types/pathways";
 import { pathwayLabel, type PathwaySlug } from "@/lib/data/pathways";
+import { uniqueSlug } from "@/lib/mock/slug";
 import {
   WIZARD_SEGMENT,
   type EngagementMode,
@@ -498,30 +499,6 @@ const MAX_FIXTURES = 20;
  */
 const RESERVED_SLUGS = new Set([WIZARD_SEGMENT]);
 
-function slugify(title: string) {
-  const slug = title
-    .toLowerCase()
-    .normalize("NFKD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "")
-    .slice(0, 60)
-    .replace(/-+$/, "");
-  // A title of only emoji or CJK slugifies to nothing, and an empty segment is
-  // a different route entirely.
-  return slug || "pathway";
-}
-
-function uniqueSlug(title: string) {
-  const base = slugify(title);
-  const taken = (slug: string) => RESERVED_SLUGS.has(slug) || pathways.some((p) => p.slug === slug);
-  if (!taken(base)) return base;
-  for (let n = 2; n < 100; n++) {
-    if (!taken(`${base}-${n}`)) return `${base}-${n}`;
-  }
-  return `${base}-${crypto.randomUUID().slice(0, 8)}`;
-}
-
 export interface NewPathway {
   title: string;
   description: string;
@@ -551,7 +528,11 @@ export interface NewPathway {
  * dashboard's distribution chart. That resolves when there is a pathways table.
  */
 export function addPathway(input: NewPathway): Pathway {
-  const slug = uniqueSlug(input.title);
+  const slug = uniqueSlug(
+    input.title,
+    (s) => RESERVED_SLUGS.has(s) || pathways.some((p) => p.slug === s),
+    "pathway",
+  );
 
   const pathway: Pathway = {
     id: slug,

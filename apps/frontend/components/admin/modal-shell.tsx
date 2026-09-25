@@ -6,7 +6,8 @@ export interface ModalShellProps {
   titleId: string;
   icon: React.ComponentType<IconProps>;
   title: string;
-  description: string;
+  /** Optional: Create Cohort draws no supporting line under its title. */
+  description?: string;
   submitLabel: string;
   pending?: boolean;
   onCancel: () => void;
@@ -42,7 +43,7 @@ export function ModalShell({
             <h2 id={titleId} className="text-xl font-semibold text-gray-900">
               {title}
             </h2>
-            <p className="text-sm text-gray-600">{description}</p>
+            {description ? <p className="text-sm text-gray-600">{description}</p> : null}
           </div>
         </div>
 

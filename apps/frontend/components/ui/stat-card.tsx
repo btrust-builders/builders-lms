@@ -12,6 +12,12 @@ import { cn } from "@/lib/utils";
  *
  * They share a palette and a border but not a layout, so they are two exports
  * over one set of tints rather than one component with a `layout` prop.
+ *
+ * `FigureCard` is the third: the same card with no icon at all, used by the
+ * pathway header's four figures and the cohort detail's five. It is here rather
+ * than beside either caller because it is the same tile drawn twice, and the
+ * reason it is a separate export rather than `icon?: never` on `StatCard` is the
+ * paragraph above — an optional icon would put a layout branch in both.
  */
 export type StatTone = "blue" | "green" | "teal" | "red" | "yellow";
 
@@ -111,6 +117,49 @@ export function AlertCard({ label, value, caption, icon: Icon, tone = "red" }: A
         <p className="font-display text-display-sm text-gray-900">{value}</p>
         {caption ? <p className="min-w-0 flex-1 text-xs text-gray-400">{caption}</p> : null}
       </div>
+    </Card>
+  );
+}
+
+export interface FigureCardProps {
+  label: string;
+  value: string;
+  /** "out of 40", "learners at risk". */
+  caption?: string;
+  /** The cohort's "learners at risk" caption is red. */
+  captionTone?: "muted" | "danger";
+  /** Suspended Learners draws the figure itself red. */
+  valueTone?: "default" | "danger";
+}
+
+/**
+ * A label over a figure, no icon — Figma 12489:80605 (pathway) and 12489:90473
+ * (cohort). Unstyled beyond the card because the two callers differ only in how
+ * many sit in a row.
+ */
+export function FigureCard({
+  label,
+  value,
+  caption,
+  captionTone = "muted",
+  valueTone = "default",
+}: FigureCardProps) {
+  return (
+    <Card className="flex flex-col gap-1 border-gray-100 p-4">
+      <p className="text-sm text-gray-900">{label}</p>
+      <p
+        className={cn(
+          "font-display text-display-sm",
+          valueTone === "danger" ? "text-red-500" : "text-gray-900",
+        )}
+      >
+        {value}
+      </p>
+      {caption ? (
+        <p className={cn("text-xs", captionTone === "danger" ? "text-red-500" : "text-gray-400")}>
+          {caption}
+        </p>
+      ) : null}
     </Card>
   );
 }

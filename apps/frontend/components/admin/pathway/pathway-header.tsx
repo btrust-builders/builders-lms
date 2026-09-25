@@ -5,7 +5,7 @@ import { PublishMenu } from "@/components/admin/pathway/pathway-menus";
 import { PublishToggle } from "@/components/admin/pathway/publish-toggle";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
+import { FigureCard } from "@/components/ui/stat-card";
 import type { Pathway, PathwayStats } from "@/lib/types/pathways";
 import { ENGAGEMENT_MODE_LABELS } from "@/lib/validation/pathway-options";
 
@@ -67,10 +67,7 @@ export function PathwayHeader({ pathway, stats }: { pathway: Pathway; stats: Pat
         />
         <div className="grid grid-cols-2 gap-4">
           {figures.map((figure) => (
-            <Card key={figure.label} className="flex flex-col gap-1 border-gray-100 p-4">
-              <p className="text-sm text-gray-900">{figure.label}</p>
-              <p className="font-display text-display-sm text-gray-900">{figure.value}</p>
-            </Card>
+            <FigureCard key={figure.label} label={figure.label} value={figure.value} />
           ))}
         </div>
       </div>

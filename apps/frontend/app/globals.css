@@ -58,6 +58,9 @@
   --color-green-700: #15803d;
   --color-green-950: #052e16;
   --color-red-50: #fef2f2;
+  /* Already referenced by Button's `danger` variant (border-red-300) while
+     undeclared, so it was resolving to v4's oklch. Declaring it is a fix. */
+  --color-red-300: #fca5a5;
   --color-red-400: #f87171;
   --color-red-500: #ef4444;
   /* Not a Figma shade — the one that keeps the ramp on a single palette.
@@ -69,6 +72,7 @@
   --color-red-700: #b91c1c;
   --color-yellow-50: #fefce8;
   --color-yellow-500: #eab308;
+  --color-yellow-600: #ca8a04; /* cohort capacity bar at 100% */
   --color-yellow-700: #a16207;
   /* Purple appears once, on the "Mentor" role pill, and is not in the Figma
      variable set — these are the literal fills off that badge. */
