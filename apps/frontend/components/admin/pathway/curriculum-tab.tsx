@@ -1,7 +1,12 @@
-import { BookOpen01, DotsGrid, DotsVertical, Lock01, Plus } from "@/components/icons";
+import { BookOpen01, DotsGrid, Lock01, Plus } from "@/components/icons";
+import {
+  AddItemsMenu,
+  ItemActionsMenu,
+  WeekActionsMenu,
+} from "@/components/admin/pathway/pathway-menus";
 import { AccordionItem } from "@/components/ui/accordion";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { Button, ButtonLink } from "@/components/ui/button";
 import { Card, CardHeader } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import type { CurriculumWeek } from "@/lib/types/pathways";
@@ -18,7 +23,13 @@ import type { CurriculumWeek } from "@/lib/types/pathways";
  * no endpoint to persist a new order to. It renders as drawn and does nothing
  * until there is.
  */
-export function CurriculumTab({ weeks }: { weeks: CurriculumWeek[] }) {
+export function CurriculumTab({
+  weeks,
+  pathwayId,
+}: {
+  weeks: CurriculumWeek[];
+  pathwayId: string;
+}) {
   return (
     <Card className="flex flex-col gap-4 p-6">
       <CardHeader
@@ -74,18 +85,8 @@ export function CurriculumTab({ weeks }: { weeks: CurriculumWeek[] }) {
                 }
                 actions={
                   <>
-                    <Button variant="secondary" size="sm" disabled>
-                      <Plus className="size-4" />
-                      Add items
-                    </Button>
-                    <Button
-                      variant="ghost"
-                      size="icon-sm"
-                      disabled
-                      aria-label={`Actions for ${week.label}`}
-                    >
-                      <DotsVertical />
-                    </Button>
+                    <AddItemsMenu pathwayId={pathwayId} weekId={week.id} label={week.label} />
+                    <WeekActionsMenu pathwayId={pathwayId} weekId={week.id} label={week.label} />
                   </>
                 }
               >
@@ -101,17 +102,19 @@ export function CurriculumTab({ weeks }: { weeks: CurriculumWeek[] }) {
                         <p className="truncate text-sm font-medium text-gray-900">{item.title}</p>
                         <p className="truncate text-xs text-gray-400">{item.description}</p>
                       </div>
-                      <Button variant="secondary" size="sm" disabled>
-                        Add content
-                      </Button>
-                      <Button
-                        variant="ghost"
-                        size="icon-sm"
-                        disabled
-                        aria-label={`Actions for ${item.title}`}
+                      <ButtonLink
+                        variant="secondary"
+                        size="sm"
+                        href={`/admin/pathways/${pathwayId}/content/${item.id}`}
                       >
-                        <DotsVertical />
-                      </Button>
+                        Add content
+                      </ButtonLink>
+                      <ItemActionsMenu
+                        pathwayId={pathwayId}
+                        weekId={week.id}
+                        itemId={item.id}
+                        title={item.title}
+                      />
                     </li>
                   ))}
                 </ul>

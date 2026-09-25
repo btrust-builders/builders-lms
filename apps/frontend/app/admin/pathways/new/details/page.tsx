@@ -11,6 +11,7 @@ import { ChipGroup } from "@/components/ui/chip-group";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
+import { UploadPlaceholder } from "@/components/ui/upload-placeholder";
 import {
   addObjective,
   removeObjective,
@@ -50,7 +51,11 @@ export default function PathwayDetailsStep() {
       current="details"
       footer={
         <WizardFooter>
-          <Button size="md" disabled={!canAdvance} onClick={() => router.push(stepHref("curriculum"))}>
+          <Button
+            size="md"
+            disabled={!canAdvance}
+            onClick={() => router.push(stepHref("curriculum"))}
+          >
             Next
             <ArrowRight />
           </Button>
@@ -134,39 +139,12 @@ export default function PathwayDetailsStep() {
         // The comp's sentence is cut off mid-clause ("…image that makes").
         description="Upload a thumbnail image for this pathway"
       >
-        <CoverDropzone />
+        <UploadPlaceholder
+          icon={UploadCloud}
+          cta="Click to upload"
+          hint="SVG, PNG, JPG or GIF (max. 800x400px)"
+        />
       </WizardSection>
     </WizardShell>
-  );
-}
-
-/**
- * Drawn exactly as designed and inert.
- *
- * There is no upload endpoint and nowhere to put a file — no storage anywhere
- * in the repo — so this follows the rule set out in admin-topbar.tsx: a control
- * the design draws but nothing implements is rendered as drawn and disabled,
- * never left as a focusable dead end. Deliberately not an `<input type="file">`
- * at all, so there is nothing to accept a file we would then drop.
- *
- * A pathway created without a cover gets `coverUrl: null`, which is what
- * `PathwayCover`'s initials tile exists for.
- */
-function CoverDropzone() {
-  return (
-    <div
-      aria-hidden="true"
-      className="flex flex-col items-center gap-3 rounded-xl border border-gray-200 bg-white px-6 py-4 opacity-60 select-none"
-    >
-      <span className="flex size-10 items-center justify-center rounded-lg border border-gray-200 text-gray-600">
-        <UploadCloud />
-      </span>
-      <div className="flex flex-col items-center gap-1">
-        <p className="text-sm text-gray-600">
-          <span className="font-semibold text-secondary-600">Click to upload</span> or drag and drop
-        </p>
-        <p className="text-xs text-gray-600">SVG, PNG, JPG or GIF (max. 800x400px)</p>
-      </div>
-    </div>
   );
 }

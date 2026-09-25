@@ -98,10 +98,47 @@ export interface PathwayOverview {
  */
 export const weekLabel = (index: number) => `W.${String(index + 1).padStart(2, "0")}`;
 
+/**
+ * The languages the code block's selector offers, as the design lists them.
+ * There is no highlighter in the repo, so the value is a label on the block
+ * rather than something that changes how the code renders.
+ */
+export const CODE_LANGUAGES = ["Python", "Javascript", "Solidity", "Rust", "Plain Text"] as const;
+export type CodeLanguage = (typeof CODE_LANGUAGES)[number];
+
+/**
+ * One block of a lecture's content — Figma "Content Editor" (12489:85391).
+ *
+ * A discriminated union rather than a bag of optional fields, so a block cannot
+ * be a heading with a `language` on it. `text` carries markdown for the prose
+ * kinds; see lib/markdown.ts for exactly which marks are supported and why the
+ * set is closed.
+ */
+export type Block =
+  | { id: string; kind: "heading"; text: string }
+  | { id: string; kind: "paragraph"; text: string }
+  | { id: string; kind: "image"; url: string; alt: string }
+  | { id: string; kind: "video"; url: string }
+  | { id: string; kind: "document"; url: string; name: string }
+  | { id: string; kind: "link"; url: string }
+  | { id: string; kind: "code"; text: string; language: CodeLanguage };
+
+export type BlockKind = Block["kind"];
+
 export interface WeekItem {
   id: string;
   title: string;
   description: string;
+  /**
+   * Lecture content. Empty until someone opens the Content Editor.
+   *
+   * On the list row for now because there is one consumer and the cost is a few
+   * `blocks: []` initialisers. It belongs in its own keyed store — beside
+   * `CREATED_DETAIL` in lib/mock/pathways.ts — once content grows a
+   * draft/published split or a revision, or once it is fetched separately from
+   * the curriculum list. Read the current shape as convenience, not a decision.
+   */
+  blocks: Block[];
 }
 
 export interface CurriculumWeek {
@@ -115,7 +152,11 @@ export interface CurriculumWeek {
   timing: string;
 }
 
-export type LearnerProgressStatus = "on-track" | "completed" | "behind" | "at-risk";
+/**
+ * `suspended` is an administrative state rather than a progress one, but the
+ * design gives the learners table a single status column, so it shares it.
+ */
+export type LearnerProgressStatus = "on-track" | "completed" | "behind" | "at-risk" | "suspended";
 
 export interface PathwayLearner {
   id: string;
@@ -127,6 +168,9 @@ export interface PathwayLearner {
   progress: number;
   homegroup: string;
   status: LearnerProgressStatus;
+  /** Collected at onboarding; the row menu copies links built from these. */
+  githubHandle: string;
+  discordHandle: string;
 }
 
 /** Everything one mode's tabs need. */

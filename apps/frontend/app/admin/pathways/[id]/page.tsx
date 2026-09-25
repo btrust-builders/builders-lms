@@ -133,12 +133,13 @@ export default async function PathwayDetailPage({
       />
 
       {tab === "overview" ? (
-        <OverviewTab overview={modeDetail.overview} mode={mode} />
+        <OverviewTab overview={modeDetail.overview} mode={mode} pathwayId={pathway.id} />
       ) : tab === "curriculum" ? (
-        <CurriculumTab weeks={modeDetail.curriculum} />
+        <CurriculumTab weeks={modeDetail.curriculum} pathwayId={pathway.id} />
       ) : (
         <LearnersTab
           learners={modeDetail.learners}
+          pathwayId={pathway.id}
           total={modeDetail.learnerTotal}
           totalPages={modeDetail.learnerPages}
           page={page}

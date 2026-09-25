@@ -1,6 +1,7 @@
 import { Edit02, Trash01 } from "@/components/icons";
 import { PathwayCover } from "@/components/admin/pathway-cover";
 import { PathwayLevelTag } from "@/components/admin/pathway-level";
+import { PublishMenu } from "@/components/admin/pathway/pathway-menus";
 import { PublishToggle } from "@/components/admin/pathway/publish-toggle";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -43,6 +44,9 @@ export function PathwayHeader({ pathway, stats }: { pathway: Pathway; stats: Pat
 
         <div className="flex shrink-0 items-center gap-2">
           <PublishToggle published={pathway.status === "Published"} />
+          {/* A sibling, not the toggle itself: a control cannot be both a
+              switch and a menu button — the roles are mutually exclusive. */}
+          <PublishMenu pathwayId={pathway.id} />
           <Button variant="secondary" size="icon" disabled aria-label="Edit pathway">
             <Edit02 className="size-5" />
           </Button>

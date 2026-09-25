@@ -16,7 +16,7 @@ export interface TabItem {
  */
 export type TabsVariant = "underline" | "segmented";
 
-const VARIANTS: Record<
+export const TAB_VARIANTS: Record<
   TabsVariant,
   { nav: string; list: string; link: string; current: string; idle: string }
 > = {
@@ -27,12 +27,21 @@ const VARIANTS: Record<
     current: "border-secondary-500 text-secondary-500",
     idle: "border-transparent text-gray-500 hover:text-gray-700",
   },
+  /**
+   * DESIGN DEVIATION, asked for: the comp draws the track and the selected pill
+   * with no borders, which on a gray-50 page leaves a gray-50 track holding a
+   * white pill — the whole control barely reads as buttons at all. So the track
+   * gets a border and the selected pill gets its own.
+   *
+   * Both states carry a 1px border, transparent when idle, so switching does
+   * not shift anything by a pixel.
+   */
   segmented: {
-    nav: "rounded-lg bg-gray-50 p-1.5",
+    nav: "inline-block rounded-lg border border-gray-200 bg-gray-50 p-1.5",
     list: "gap-2",
-    link: "rounded-md px-3 py-2",
-    current: "bg-white text-gray-900 shadow-xs",
-    idle: "text-gray-500 hover:text-gray-700",
+    link: "rounded-md border px-3 py-2",
+    current: "border-gray-300 bg-white text-gray-900 shadow-xs",
+    idle: "border-transparent text-gray-500 hover:border-gray-200 hover:bg-white/70 hover:text-gray-700",
   },
 };
 
@@ -54,7 +63,7 @@ export interface TabsProps {
  * in-page switching that is not what happens.
  */
 export function Tabs({ items, active, variant = "underline", className, ...props }: TabsProps) {
-  const style = VARIANTS[variant];
+  const style = TAB_VARIANTS[variant];
   return (
     <nav aria-label={props["aria-label"]} className={cn(style.nav, className)}>
       <ul className={cn("flex", style.list)}>

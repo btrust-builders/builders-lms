@@ -113,6 +113,10 @@
 
   /* Effects */
   --shadow-xs: 0 1px 2px 0 rgb(0 0 0 / 0.05);
+  /* Figma "Shadow/lg", two layers, lifted verbatim. Used by the dropdown menus.
+     Tailwind v4's stock shadow-lg is a different ramp and is not this. */
+  --shadow-lg:
+    0 12px 16px -4px rgb(0 0 0 / 0.08), 0 4px 6px -2px rgb(0 0 0 / 0.03);
   /* Figma "Shadow/xl", two layers, lifted verbatim. Used by the modal card. */
   --shadow-xl:
     0 20px 24px -4px rgb(0 0 0 / 0.08), 0 8px 8px -4px rgb(0 0 0 / 0.03);

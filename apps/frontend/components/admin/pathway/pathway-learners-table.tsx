@@ -1,8 +1,7 @@
 "use client";
 
-import { DotsVertical } from "@/components/icons";
-import { Button } from "@/components/ui/button";
-import { useRowSelection } from "@/components/admin/use-row-selection";
+import { useSelection } from "@/components/admin/row-selection-context";
+import { LearnerActionsMenu } from "@/components/admin/pathway/pathway-menus";
 import { Avatar } from "@/components/ui/avatar";
 import { Badge, type BadgeTone } from "@/components/ui/badge";
 import { Flag } from "@/components/ui/flag";
@@ -15,6 +14,7 @@ const STATUS: Record<LearnerProgressStatus, { label: string; tone: BadgeTone }> 
   completed: { label: "Completed", tone: "green" },
   behind: { label: "Behind", tone: "yellow" },
   "at-risk": { label: "At risk", tone: "red" },
+  suspended: { label: "Suspended", tone: "gray" },
 };
 
 /**
@@ -24,9 +24,16 @@ const STATUS: Record<LearnerProgressStatus, { label: string; tone: BadgeTone }> 
  * directory through `useRowSelection`; the column sets differ enough that the
  * bodies stay separate.
  */
-export function PathwayLearnersTable({ learners }: { learners: PathwayLearner[] }) {
-  const ids = learners.map((l) => l.id);
-  const { selected, allSelected, toggleAll, toggleOne } = useRowSelection(ids);
+export function PathwayLearnersTable({
+  learners,
+  pathwayId,
+}: {
+  learners: PathwayLearner[];
+  pathwayId: string;
+}) {
+  // Reads the shared selection rather than owning one, so the Bulk actions
+  // button above the table sees the same ticks.
+  const { selected, allSelected, toggleAll, toggleOne } = useSelection();
 
   return (
     <Table>
@@ -106,14 +113,7 @@ export function PathwayLearnersTable({ learners }: { learners: PathwayLearner[] 
                 <Badge tone={status.tone}>{status.label}</Badge>
               </TableCell>
               <TableCell>
-                <Button
-                  variant="ghost"
-                  size="icon-sm"
-                  disabled
-                  aria-label={`Actions for ${learner.name}`}
-                >
-                  <DotsVertical />
-                </Button>
+                <LearnerActionsMenu pathwayId={pathwayId} learner={learner} />
               </TableCell>
             </TableRow>
           );

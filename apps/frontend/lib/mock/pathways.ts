@@ -26,6 +26,7 @@
  */
 
 import type {
+  Block,
   CurriculumWeek,
   Pathway,
   PathwayDetail,
@@ -136,6 +137,8 @@ const LEARNERS: PathwayLearner[] = [
     enrolledOn: "24-6-2024",
     progress: 70,
     homegroup: "Homegroup A",
+    githubHandle: "gloriayususf",
+    discordHandle: "gloriayususf",
     status: "on-track",
   },
   {
@@ -147,6 +150,8 @@ const LEARNERS: PathwayLearner[] = [
     enrolledOn: "24-6-2024",
     progress: 50,
     homegroup: "Homegroup B",
+    githubHandle: "abubakaryusuf",
+    discordHandle: "abubakaryusuf",
     status: "on-track",
   },
   {
@@ -158,6 +163,8 @@ const LEARNERS: PathwayLearner[] = [
     enrolledOn: "24-6-2024",
     progress: 100,
     homegroup: "Homegroup C",
+    githubHandle: "kofiappiah",
+    discordHandle: "kofiappiah",
     status: "completed",
   },
   {
@@ -169,6 +176,8 @@ const LEARNERS: PathwayLearner[] = [
     enrolledOn: "24-6-2024",
     progress: 30,
     homegroup: "Homegroup D",
+    githubHandle: "fatimadiallo",
+    discordHandle: "fatimadiallo",
     status: "behind",
   },
   {
@@ -180,6 +189,8 @@ const LEARNERS: PathwayLearner[] = [
     enrolledOn: "24-6-2024",
     progress: 40,
     homegroup: "Homegroup E",
+    githubHandle: "eliahkiprop",
+    discordHandle: "eliahkiprop",
     status: "behind",
   },
   {
@@ -191,6 +202,8 @@ const LEARNERS: PathwayLearner[] = [
     enrolledOn: "24-6-2024",
     progress: 10,
     homegroup: "Homegroup A",
+    githubHandle: "zainabalao",
+    discordHandle: "zainabalao",
     status: "at-risk",
   },
   {
@@ -202,6 +215,8 @@ const LEARNERS: PathwayLearner[] = [
     enrolledOn: "24-6-2024",
     progress: 20,
     homegroup: "Homegroup B",
+    githubHandle: "chineduokafor",
+    discordHandle: "chineduokafor",
     status: "at-risk",
   },
 ];
@@ -221,10 +236,25 @@ const CURRICULUM: CurriculumWeek[] = [
     published: true,
     timing: "12 hours ago",
     items: [
-      { id: "i1", title: "Study Materials", description: "Brief description of lecture" },
-      { id: "i2", title: "Discussion Questions", description: "Brief description of lecture" },
-      { id: "i3", title: "Weekly Gameplan", description: "Brief description of lecture" },
-      { id: "i4", title: "Assignments", description: "Brief description of lecture" },
+      {
+        id: "i1",
+        title: "Study Materials",
+        description: "Brief description of lecture",
+        blocks: [],
+      },
+      {
+        id: "i2",
+        title: "Discussion Questions",
+        description: "Brief description of lecture",
+        blocks: [],
+      },
+      {
+        id: "i3",
+        title: "Weekly Gameplan",
+        description: "Brief description of lecture",
+        blocks: [],
+      },
+      { id: "i4", title: "Assignments", description: "Brief description of lecture", blocks: [] },
     ],
   },
   {
@@ -553,10 +583,168 @@ export function addPathway(input: NewPathway): Pathway {
   return pathway;
 }
 
-
 /**
  * What the wizard collected, for the pathways it created. Kept beside the
  * fixtures rather than inside `Pathway` because it is detail-page shaped, and
  * `Pathway` is the list shape.
  */
 const CREATED_DETAIL = new Map<string, { objectives: string[]; curriculum: CurriculumWeek[] }>();
+
+/* ------------------------------------------------------------------------- *
+ * Row actions
+ *
+ * What the dropdown menus on the detail screens write through. Same convention
+ * as the mutators above and as lib/mock/admin.ts: every write has a name and
+ * one place to change, and each becomes a `serverFetch` when the endpoint
+ * exists.
+ * ------------------------------------------------------------------------- */
+
+/**
+ * The curriculum array a pathway's weeks actually live in.
+ *
+ * Two sources, because the fixtures have two: "Mastering Bitcoin" shares the
+ * module-level CURRICULUM between both of its modes, and a wizard-created
+ * pathway keeps its own in CREATED_DETAIL. Returned by reference so the
+ * mutators below can splice it in place, which is what makes both modes of a
+ * pathway agree without a second write.
+ */
+function curriculumFor(pathwayId: string): CurriculumWeek[] | null {
+  if (pathwayId === "mastering-bitcoin") return CURRICULUM;
+  return CREATED_DETAIL.get(pathwayId)?.curriculum ?? null;
+}
+
+/** Labels are positional, so anything that reorders or removes must renumber. */
+function relabel(weeks: CurriculumWeek[]) {
+  weeks.forEach((week, index) => {
+    week.label = weekLabel(index);
+  });
+}
+
+export function deleteWeek(pathwayId: string, weekId: string) {
+  const weeks = curriculumFor(pathwayId);
+  if (!weeks) return;
+  const at = weeks.findIndex((w) => w.id === weekId);
+  if (at === -1) return;
+  weeks.splice(at, 1);
+  relabel(weeks);
+}
+
+export function duplicateWeek(pathwayId: string, weekId: string) {
+  const weeks = curriculumFor(pathwayId);
+  if (!weeks) return;
+  const at = weeks.findIndex((w) => w.id === weekId);
+  if (at === -1) return;
+  const source = weeks[at];
+  weeks.splice(at + 1, 0, {
+    ...source,
+    id: crypto.randomUUID(),
+    title: `${source.title} (copy)`,
+    // A copy is not published, whatever the original was.
+    published: false,
+    // `blocks` is copied, not aliased: a shallow spread would leave the copy's
+    // lectures pointing at the original's arrays, so editing one would edit both.
+    items: source.items.map((item) => ({
+      ...item,
+      id: crypto.randomUUID(),
+      blocks: [...item.blocks],
+    })),
+  });
+  relabel(weeks);
+}
+
+export function addWeekItem(pathwayId: string, weekId: string, title: string) {
+  const week = curriculumFor(pathwayId)?.find((w) => w.id === weekId);
+  if (!week) return;
+  week.items.push({
+    id: crypto.randomUUID(),
+    title,
+    description: "Brief description of lecture",
+    blocks: [],
+  });
+}
+
+export function deleteWeekItem(pathwayId: string, weekId: string, itemId: string) {
+  const week = curriculumFor(pathwayId)?.find((w) => w.id === weekId);
+  if (!week) return;
+  const at = week.items.findIndex((i) => i.id === itemId);
+  if (at !== -1) week.items.splice(at, 1);
+}
+
+export function duplicateWeekItem(pathwayId: string, weekId: string, itemId: string) {
+  const week = curriculumFor(pathwayId)?.find((w) => w.id === weekId);
+  if (!week) return;
+  const at = week.items.findIndex((i) => i.id === itemId);
+  if (at === -1) return;
+  const source = week.items[at];
+  week.items.splice(at + 1, 0, {
+    ...source,
+    id: crypto.randomUUID(),
+    title: `${source.title} (copy)`,
+  });
+}
+
+/** The three kinds the External Links menu offers, and how each presents. */
+const EXTERNAL_LINK_KINDS = {
+  discord: { title: "Discord channel", handle: "Not set", actionLabel: "Open channel" },
+  "video-call": { title: "Video Call Session", handle: "Not set", actionLabel: "Join call" },
+  other: { title: "External link", handle: "Not set", actionLabel: "Open link" },
+} as const;
+
+export type ExternalLinkKind = keyof typeof EXTERNAL_LINK_KINDS;
+
+export function addExternalLink(mode: EngagementMode, kind: ExternalLinkKind) {
+  const overview = POPULATED[mode].overview;
+  overview.externalLinks.push({ id: crypto.randomUUID(), ...EXTERNAL_LINK_KINDS[kind] });
+}
+
+export function setLearnerStatus(learnerId: string, status: PathwayLearner["status"]) {
+  const learner = LEARNERS.find((l) => l.id === learnerId);
+  if (learner) learner.status = status;
+}
+
+export function deleteLearner(learnerId: string) {
+  const at = LEARNERS.findIndex((l) => l.id === learnerId);
+  if (at !== -1) LEARNERS.splice(at, 1);
+}
+
+/** Find a lecture item across a pathway's weeks — the Content Editor's subject. */
+export function findWeekItem(pathwayId: string, itemId: string) {
+  const weeks = curriculumFor(pathwayId);
+  if (!weeks) return null;
+  for (const week of weeks) {
+    const item = week.items.find((i) => i.id === itemId);
+    if (item) return { week, item };
+  }
+  return null;
+}
+
+/**
+ * Replace a lecture's content.
+ *
+ * Whole-document rather than per-block, because the editor holds the blocks in
+ * React state and autosaves the lot — the same shape a `PUT` would take, and it
+ * keeps ordering and deletion from needing their own endpoints.
+ */
+export function saveWeekItemBlocks(pathwayId: string, itemId: string, blocks: Block[]) {
+  const found = findWeekItem(pathwayId, itemId);
+  if (found) found.item.blocks = blocks;
+}
+
+/** Bulk delete, for the learners table's Bulk actions menu. */
+export function deleteLearners(ids: readonly string[]) {
+  const doomed = new Set(ids);
+  for (let i = LEARNERS.length - 1; i >= 0; i--) {
+    if (doomed.has(LEARNERS[i].id)) LEARNERS.splice(i, 1);
+  }
+}
+
+/** The rows a bulk export writes out, in the table's own column order. */
+export function learnersForExport(ids: readonly string[]) {
+  const wanted = new Set(ids);
+  return LEARNERS.filter((l) => wanted.has(l.id));
+}
+
+export function publishPathway(pathwayId: string) {
+  const pathway = pathways.find((p) => p.id === pathwayId || p.slug === pathwayId);
+  if (pathway) pathway.status = "Published";
+}

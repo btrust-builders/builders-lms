@@ -28,6 +28,23 @@ export interface AccordionItemProps {
  * `actions` renders inside the summary but outside the click target's text, so
  * the row's own buttons ("Add items", the kebab) do not toggle the panel — a
  * `<button>` inside `<summary>` swallows the toggle click by itself.
+ *
+ * That protection is narrower than it looks, and the curriculum tab now depends
+ * on knowing where it ends. It covers `<button>` descendants only. Anything else
+ * inside `<summary>` — a menu panel, a wrapper div, the gap between two items —
+ * toggles the panel when clicked. Two further traps, both verified rather than
+ * assumed:
+ *
+ *   - `stopPropagation()` does NOT stop it. The activation target is chosen
+ *     while the event path is built, and the activation behaviour runs unless
+ *     the event is *canceled*. Only `preventDefault()` cancels it.
+ *   - Putting the element in the top layer does NOT stop it either. The top
+ *     layer is a paint concept; the event still propagates up the DOM tree.
+ *
+ * The fix cannot live here. This is a server component — deliberately, per the
+ * note above — so it cannot carry the `onClick` that would cancel those events.
+ * `components/ui/dropdown-menu.tsx` holds the guard instead, on the one client
+ * component that is actually nested in this slot.
  */
 export function AccordionItem({
   summary,

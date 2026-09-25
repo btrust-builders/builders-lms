@@ -11,6 +11,7 @@ import {
   VideoRecorder,
   type IconProps,
 } from "@/components/icons";
+import { ExternalLinkMenu } from "@/components/admin/pathway/pathway-menus";
 import { Avatar } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -52,18 +53,26 @@ function CardAction({
 export function OverviewTab({
   overview,
   mode,
+  pathwayId,
 }: {
   overview: PathwayOverview;
   mode: EngagementMode;
+  pathwayId: string;
 }) {
   return mode === "live-cohort" ? (
-    <LiveCohortOverview overview={overview} />
+    <LiveCohortOverview overview={overview} pathwayId={pathwayId} mode={mode} />
   ) : (
-    <SelfPacedOverview overview={overview} />
+    <SelfPacedOverview overview={overview} pathwayId={pathwayId} mode={mode} />
   );
 }
 
-function LiveCohortOverview({ overview }: { overview: PathwayOverview }) {
+interface ModeProps {
+  overview: PathwayOverview;
+  pathwayId: string;
+  mode: EngagementMode;
+}
+
+function LiveCohortOverview({ overview, pathwayId, mode }: ModeProps) {
   return (
     <div className="flex flex-col gap-4">
       <div className="grid grid-cols-2 items-start gap-4">
@@ -72,7 +81,7 @@ function LiveCohortOverview({ overview }: { overview: PathwayOverview }) {
       </div>
 
       <div className="grid grid-cols-2 items-start gap-4">
-        <ExternalLinksCard links={overview.externalLinks} />
+        <ExternalLinksCard links={overview.externalLinks} pathwayId={pathwayId} mode={mode} />
         <FacultyCard faculty={overview.faculty} />
       </div>
 
@@ -81,7 +90,7 @@ function LiveCohortOverview({ overview }: { overview: PathwayOverview }) {
   );
 }
 
-function SelfPacedOverview({ overview }: { overview: PathwayOverview }) {
+function SelfPacedOverview({ overview, pathwayId, mode }: ModeProps) {
   return (
     <div className="flex flex-col gap-4">
       <div className="grid grid-cols-2 items-start gap-4">
@@ -90,7 +99,7 @@ function SelfPacedOverview({ overview }: { overview: PathwayOverview }) {
       </div>
 
       {/* Full width, with no Faculty card beside it. */}
-      <ExternalLinksCard links={overview.externalLinks} />
+      <ExternalLinksCard links={overview.externalLinks} pathwayId={pathwayId} mode={mode} />
 
       <PacingCard entries={overview.pacing} />
     </div>
@@ -115,10 +124,21 @@ function ObjectivesCard({ objectives }: { objectives: readonly string[] }) {
   );
 }
 
-function ExternalLinksCard({ links }: { links: PathwayOverview["externalLinks"] }) {
+function ExternalLinksCard({
+  links,
+  pathwayId,
+  mode,
+}: {
+  links: PathwayOverview["externalLinks"];
+  pathwayId: string;
+  mode: EngagementMode;
+}) {
   return (
     <Card className="flex flex-col gap-4 p-6">
-      <CardHeader title="External Links" actions={<CardAction icon={Plus} label="Add" />} />
+      <CardHeader
+        title="External Links"
+        actions={<ExternalLinkMenu pathwayId={pathwayId} mode={mode} />}
+      />
       {links.length === 0 ? (
         <EmptyState
           icon={Link01}
