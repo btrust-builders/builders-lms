@@ -3,7 +3,7 @@
 import { redirect } from "next/navigation";
 import { setAuthCookie } from "@/lib/auth";
 import { serverFetch, ApiError } from "@/lib/api-client";
-import type { AuthResponse } from "@builders-lms/api-types";
+import type { AuthResponse, SignupRequest } from "@builders-lms/api-types";
 import { completeOnboardingSchema } from "@/lib/validation/onboarding";
 import { formText, invalid } from "@/lib/validation/form-errors";
 import type { ActionState } from "@/lib/types/action-state";
@@ -36,20 +36,40 @@ export async function completeOnboarding(
 
   if (!parsed.success) return invalid(parsed.error);
 
-  const { email, fullName, password } = parsed.data;
+  const {
+    email,
+    fullName,
+    password,
+    pathway,
+    engagementMode,
+    country,
+    timezone,
+    githubHandle,
+    discordHandle,
+  } = parsed.data;
+
+  // Typed against the generated contract, so a renamed or missing field is a
+  // compile error rather than a silent NULL — every field is optional on the
+  // Rust side, so an untyped literal would post happily and drop the value.
+  // These carry raw machine values, not the display labels the Confirm screen
+  // renders: an ISO alpha-2 country, an IANA timezone, and slugs for pathway
+  // and engagement mode.
+  const body: SignupRequest = {
+    name: fullName,
+    email,
+    password,
+    pathway,
+    engagementMode,
+    country,
+    timezone,
+    githubHandle,
+    discordHandle,
+  };
 
   try {
-    // TODO(backend-contract): POST /auth/signup accepts only
-    // {name, email, password} (SignupRequest in apps/backend/src/models/user.rs).
-    // The wizard also collects pathway, engagementMode, country, timezone,
-    // githubHandle and discordHandle — validated above and shown back to the
-    // user on the Confirm step — but they are DROPPED here because the users
-    // table has no columns for them. When the backend grows a profile payload
-    // (or a PATCH /users/me), extend SignupRequest in packages/api-types and
-    // send the rest of `parsed.data` alongside these three fields.
     const data = await serverFetch<AuthResponse>("/auth/signup", {
       method: "POST",
-      body: JSON.stringify({ name: fullName, email, password }),
+      body: JSON.stringify(body),
     });
     await setAuthCookie(data.token);
   } catch (e) {

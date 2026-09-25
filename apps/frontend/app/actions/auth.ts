@@ -59,9 +59,18 @@ export async function logout() {
   redirect("/login");
 }
 
-/** Forgot Password? — Figma nodes 12489:70818 and 70864. */
-export async function forgotPassword(
-  prevState: ActionState,
+/**
+ * Shared body of the two screens that POST /auth/forgot-password. Mirrors
+ * `submitNewPassword` below: the request screen redirects onward, the resend
+ * link returns instead so the verify page never navigates and its countdown
+ * survives.
+ *
+ * NOTE: the backend has no rate limiting, and this re-issues the code —
+ * /auth/forgot-password overwrites `password_reset_token_hash`, so any code the
+ * user already received stops working.
+ */
+async function requestResetCode(
+  redirectOnward: boolean,
   formData: FormData,
 ): Promise<ActionState> {
   const parsed = forgotPasswordSchema.safeParse({
@@ -77,11 +86,32 @@ export async function forgotPassword(
       body: JSON.stringify({ email }),
     });
   } catch (e) {
-    logger.error({ err: toError(e) }, "forgot password request failed");
-    return { error: "Something went wrong. Please try again." };
+    logger.error({ err: toError(e) }, "reset code request failed");
+    return {
+      error: redirectOnward
+        ? "Something went wrong. Please try again."
+        : "Could not resend the code. Please try again.",
+    };
   }
 
+  if (!redirectOnward) return null;
   redirect(`/forgot-password/verify?email=${encodeURIComponent(email)}`);
+}
+
+/** Forgot Password? — Figma nodes 12489:70818 and 70864. */
+export async function forgotPassword(
+  prevState: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  return requestResetCode(true, formData);
+}
+
+/** Re-send from the code-entry screen. Returns rather than redirecting. */
+export async function resendResetCode(
+  prevState: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  return requestResetCode(false, formData);
 }
 
 /** Password Reset code entry — Figma nodes 12489:70910 and 70954. */

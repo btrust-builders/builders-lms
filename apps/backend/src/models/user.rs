@@ -38,12 +38,39 @@ impl From<User> for UserResponse {
     }
 }
 
+/// Signup payload.
+///
+/// `Option` + `#[serde(default)]` on the profile fields so a caller that omits
+/// them still succeeds: without both, Axum's `Json` extractor rejects a payload
+/// missing a key with a 422 *before* the handler runs, bypassing the 400 this
+/// module returns for bad input.
+///
+/// `rename_all` puts camelCase on the wire so the generated TypeScript matches
+/// TS conventions and callers need no hand-mapping. ts-rs is built with
+/// `serde-compat`, so the bindings follow this attribute automatically.
+///
+/// The profile fields carry raw machine values, not display labels: ISO 3166-1
+/// alpha-2 for `country`, an IANA zone for `timezone`, slugs for `pathway` and
+/// `engagement_mode`.
 #[derive(Debug, Deserialize, ts_rs::TS)]
+#[serde(rename_all = "camelCase")]
 #[ts(export)]
 pub struct SignupRequest {
     pub name: String,
     pub email: String,
     pub password: String,
+    #[serde(default)]
+    pub pathway: Option<String>,
+    #[serde(default)]
+    pub engagement_mode: Option<String>,
+    #[serde(default)]
+    pub country: Option<String>,
+    #[serde(default)]
+    pub timezone: Option<String>,
+    #[serde(default)]
+    pub github_handle: Option<String>,
+    #[serde(default)]
+    pub discord_handle: Option<String>,
 }
 
 #[derive(Debug, Deserialize, ts_rs::TS)]

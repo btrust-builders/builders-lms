@@ -14,6 +14,17 @@ use crate::models::user::{
 use crate::services::email::{send_password_reset_email, send_welcome_email};
 use crate::AppState;
 
+/// Mirrors the column widths in the schema. The DB owns these invariants; the
+/// constants exist only so an over-long value returns a 400 here rather than
+/// surfacing as a 500 from Postgres error 22001.
+const PROFILE_FIELD_MAX_LENGTH: usize = 128;
+const NAME_MAX_LENGTH: usize = 255;
+
+/// Mirrors the `users_engagement_mode_valid` CHECK, for the same reason as the
+/// length constants: without it a bad value reaches Postgres and comes back as
+/// a 23514 violation surfaced as a 500 instead of a 400.
+const ENGAGEMENT_MODES: [&str; 2] = ["live-cohort", "self-paced"];
+
 const PASSWORD_MIN_LENGTH: usize = 5;
 const PASSWORD_MAX_LENGTH: usize = 50;
 
@@ -31,6 +42,19 @@ fn build_auth_response(user: User, state: &AppState) -> Result<Json<AuthResponse
     }))
 }
 
+/// Normalise one optional profile field: trim it, treat an empty string as
+/// absent so the column holds NULL rather than "", and reject anything past the
+/// column width. The wizard sends "" for the two optional handles.
+fn profile_field(value: Option<String>) -> Result<Option<String>, StatusCode> {
+    let value = value
+        .map(|v| v.trim().to_string())
+        .filter(|v| !v.is_empty());
+    match &value {
+        Some(v) if v.len() > PROFILE_FIELD_MAX_LENGTH => Err(StatusCode::BAD_REQUEST),
+        _ => Ok(value),
+    }
+}
+
 pub async fn signup(
     State(state): State<AppState>,
     Json(req): Json<SignupRequest>,
@@ -38,11 +62,24 @@ pub async fn signup(
     let email = req.email.trim().to_lowercase();
     let name = req.name.trim().to_string();
 
+    // Named per field rather than mapped over an array: an array plus a
+    // positional destructure would let a reordering silently write one column's
+    // value into another, and every field here is the same type.
+    let pathway = profile_field(req.pathway)?;
+    let engagement_mode = profile_field(req.engagement_mode)?;
+    let country = profile_field(req.country)?;
+    let timezone = profile_field(req.timezone)?;
+    let github_handle = profile_field(req.github_handle)?;
+    let discord_handle = profile_field(req.discord_handle)?;
+
     if name.is_empty()
+        || name.len() > NAME_MAX_LENGTH
         || email.is_empty()
         || !email.validate_email()
-        || req.password.len() < PASSWORD_MIN_LENGTH
-        || req.password.len() > PASSWORD_MAX_LENGTH
+        || !(PASSWORD_MIN_LENGTH..=PASSWORD_MAX_LENGTH).contains(&req.password.len())
+        || engagement_mode
+            .as_deref()
+            .is_some_and(|m| !ENGAGEMENT_MODES.contains(&m))
     {
         return Err(StatusCode::BAD_REQUEST);
     }
@@ -52,13 +89,23 @@ pub async fn signup(
     let default_roles = vec![ROLE_STUDENT.to_string()];
     let user = sqlx::query_as!(
         User,
-        r#"INSERT INTO users (email, name, password_hash, roles)
-           VALUES ($1, $2, $3, $4)
+        r#"INSERT INTO users (
+               email, name, password_hash, roles,
+               pathway, engagement_mode, country, timezone,
+               github_handle, discord_handle
+           )
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
            RETURNING id, email, name, password_hash, roles, created_at, updated_at"#,
         &email,
         &name,
         &password_hash,
-        &default_roles as &[String]
+        &default_roles as &[String],
+        pathway.as_deref(),
+        engagement_mode.as_deref(),
+        country.as_deref(),
+        timezone.as_deref(),
+        github_handle.as_deref(),
+        discord_handle.as_deref()
     )
     .fetch_one(&state.db)
     .await

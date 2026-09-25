@@ -1,5 +1,5 @@
 import { VerifyCodeForm } from "@/components/auth/verify-code-form";
-import { forgotPassword, verifyResetCode } from "@/app/actions/auth";
+import { resendResetCode, verifyResetCode } from "@/app/actions/auth";
 import { requireParams, type SearchParams } from "@/lib/search-params";
 
 export const metadata = { title: "Password reset" };
@@ -14,7 +14,7 @@ export default async function VerifyResetCodePage({
   return (
     <VerifyCodeForm
       action={verifyResetCode}
-      resendAction={forgotPassword}
+      resendAction={resendResetCode}
       email={email}
     />
   );
