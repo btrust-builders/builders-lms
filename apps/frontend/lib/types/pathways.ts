@@ -5,6 +5,7 @@
  */
 
 import type { FacultyPerson } from "@/lib/types/faculty";
+import type { LearnerProgressStatus, LearnerRow } from "@/lib/types/learners";
 import type { EngagementMode, PathwayLevel, PathwayStatus } from "@/lib/validation/pathway-options";
 
 export interface Pathway {
@@ -155,22 +156,14 @@ export interface CurriculumWeek {
  * `suspended` is an administrative state rather than a progress one, but the
  * design gives the learners table a single status column, so it shares it.
  */
-export type LearnerProgressStatus = "on-track" | "completed" | "behind" | "at-risk" | "suspended";
 
-export interface PathwayLearner {
-  id: string;
-  name: string;
-  email: string;
-  countryCode: string;
-  countryName: string;
-  enrolledOn: string;
-  progress: number;
-  homegroup: string;
-  status: LearnerProgressStatus;
-  /** Collected at onboarding; the row menu copies links built from these. */
-  githubHandle: string;
-  discordHandle: string;
-}
+/**
+ * Aliases: the Learners tab and the cohort detail draw the same seven columns,
+ * so the row shape moved to lib/types/learners.ts when the table was shared.
+ * Kept here so no existing import moves.
+ */
+export type { LearnerProgressStatus };
+export type PathwayLearner = LearnerRow;
 
 /** Everything one mode's tabs need. */
 export interface PathwayModeDetail {

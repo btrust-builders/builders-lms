@@ -17,8 +17,9 @@ import {
   setLearnerStatus,
   type ExternalLinkKind,
 } from "@/lib/mock/pathways";
+import { learnerCsv } from "@/lib/csv";
 import { requireAdmin } from "@/lib/session";
-import type { Block, PathwayLearner, WeekItem } from "@/lib/types/pathways";
+import type { Block, WeekItem } from "@/lib/types/pathways";
 import {
   MODES_FOR_CHOICE,
   asEngagementMode,
@@ -211,20 +212,6 @@ export async function deleteLearnersAction(pathwayId: string, ids: readonly stri
   revalidatePathway(pathwayId);
 }
 
-/** Columns and header labels for the learner export, in the table's own order. */
-const EXPORT_COLUMNS: readonly [string, (l: PathwayLearner) => string][] = [
-  ["Name", (l) => l.name],
-  ["Email", (l) => l.email],
-  ["Country", (l) => l.countryName],
-  ["Enrolled", (l) => l.enrolledOn],
-  ["Progress", (l) => `${l.progress}%`],
-  ["Homegroup", (l) => l.homegroup],
-  ["Status", (l) => l.status],
-];
-
-/** Doubling quotes is RFC 4180's escape. */
-const csvCell = (value: string) => `"${value.replace(/"/g, '""')}"`;
-
 /**
  * The learner export, as CSV text.
  *
@@ -236,11 +223,7 @@ const csvCell = (value: string) => `"${value.replace(/"/g, '""')}"`;
  */
 export async function exportLearnersAction(ids: readonly string[]) {
   await requireAdmin();
-  const rows = learnersForExport(ids);
-  return [
-    EXPORT_COLUMNS.map(([header]) => csvCell(header)).join(","),
-    ...rows.map((l) => EXPORT_COLUMNS.map(([, read]) => csvCell(read(l))).join(",")),
-  ].join("\n");
+  return learnerCsv(learnersForExport(ids));
 }
 
 export async function publishPathwayAction(pathwayId: string) {

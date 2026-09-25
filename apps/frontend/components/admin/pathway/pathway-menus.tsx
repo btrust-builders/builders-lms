@@ -7,20 +7,17 @@ import {
   deleteLearnersAction,
   exportLearnersAction,
   addWeekItemAction,
-  deleteLearnerAction,
   deleteWeekAction,
   deleteWeekItemAction,
   duplicateWeekAction,
   duplicateWeekItemAction,
   publishPathwayAction,
-  suspendLearnerAction,
 } from "@/app/actions/pathways";
 import {
   AnnotationQuestion,
   BookOpen01,
   Calendar,
   ChevronDown,
-  Copy01,
   Discord,
   DotsVertical,
   Dotpoints01,
@@ -40,8 +37,8 @@ import {
   type MenuItem,
   type MenuTriggerProps,
 } from "@/components/ui/dropdown-menu";
+import { downloadText } from "@/lib/download";
 import type { ExternalLinkKind } from "@/lib/mock/pathways";
-import type { PathwayLearner } from "@/lib/types/pathways";
 import type { EngagementMode } from "@/lib/validation/pathway-options";
 
 /**
@@ -210,54 +207,6 @@ export function AddItemsMenu({
   );
 }
 
-export function LearnerActionsMenu({
-  pathwayId,
-  learner,
-}: {
-  pathwayId: string;
-  learner: PathwayLearner;
-}) {
-  const [pending, start] = useTransition();
-  const copy = (text: string) => () => void navigator.clipboard?.writeText(text);
-  const items: MenuItem[] = [
-    // No /admin/users/[id] route exists.
-    { key: "profile", label: "View profile", disabled: true },
-    {
-      key: "github",
-      label: "Github Link",
-      trailingIcon: Copy01,
-      onSelect: copy(`https://github.com/${learner.githubHandle}`),
-    },
-    {
-      key: "discord",
-      label: "Discord Link",
-      trailingIcon: Copy01,
-      onSelect: copy(learner.discordHandle),
-    },
-    {
-      key: "suspend",
-      label: "Suspend user",
-      disabled: pending || learner.status === "suspended",
-      onSelect: () => start(() => suspendLearnerAction(pathwayId, learner.id)),
-    },
-    {
-      key: "delete",
-      label: "Delete user",
-      destructive: true,
-      disabled: pending,
-      onSelect: () => start(() => deleteLearnerAction(pathwayId, learner.id)),
-    },
-  ];
-  return (
-    <DropdownMenu
-      label={`Actions for ${learner.name}`}
-      items={items}
-      width={186}
-      renderTrigger={kebab}
-    />
-  );
-}
-
 export function ExternalLinkMenu({
   pathwayId,
   mode,
@@ -331,16 +280,6 @@ export function PublishMenu({ pathwayId }: { pathwayId: string }) {
       )}
     />
   );
-}
-
-/** Hand text to the browser as a download. The format is the server's business. */
-function downloadText(text: string, filename: string, type: string) {
-  const url = URL.createObjectURL(new Blob([text], { type }));
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = filename;
-  a.click();
-  URL.revokeObjectURL(url);
 }
 
 /**
