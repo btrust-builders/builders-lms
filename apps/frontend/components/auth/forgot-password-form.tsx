@@ -16,10 +16,7 @@ export interface ForgotPasswordFormProps {
  * The two frames are pixel-identical; the caller supplies an action already
  * bound to the right redirect target.
  */
-export function ForgotPasswordForm({
-  action,
-  defaultEmail = "",
-}: ForgotPasswordFormProps) {
+export function ForgotPasswordForm({ action, defaultEmail = "" }: ForgotPasswordFormProps) {
   const [state, formAction, pending] = useActionState<ActionState, FormData>(action, null);
 
   return (

@@ -1,0 +1,202 @@
+import Link from "next/link";
+import { logout } from "@/app/actions/auth";
+import { Logo } from "@/components/brand/logo";
+import {
+  Announcement02,
+  Award01,
+  BarChartSquare02,
+  BookClosed,
+  BookOpen01,
+  CoinsHand,
+  Folder,
+  HelpCircle,
+  LogOut,
+  PieChart02,
+  PuzzlePiece01,
+  Settings01,
+  Users01,
+  type IconProps,
+} from "@/components/icons";
+import { Avatar } from "@/components/ui/avatar";
+import { Badge } from "@/components/ui/badge";
+import { cn } from "@/lib/utils";
+
+/**
+ * Admin sidebar — Figma "LMS Navigation" (component 11990:33010, instanced on
+ * every admin frame as 12489:71504).
+ *
+ * 265px on a #171717 field. Items are 20px icons with a 14px label; the active
+ * one fills Brand/Secondary/800. Three labelled groups, then a pinned footer of
+ * Support / Settings / Logout above the signed-in account.
+ *
+ * Only Dashboard and Users exist as routes today. The other ten are rendered
+ * exactly as drawn but as plain spans — the design shows the finished product,
+ * and linking them would only produce ten 404s. `NavItem` takes an optional
+ * `href` precisely so adding a page later is a one-line change here.
+ */
+interface NavEntry {
+  label: string;
+  icon: React.ComponentType<IconProps>;
+  href?: string;
+  badge?: { text: string; tone: "gray" | "dark" };
+}
+
+const GROUPS: { heading: string; items: NavEntry[] }[] = [
+  {
+    heading: "CORE",
+    items: [
+      { label: "Dashboard", icon: BarChartSquare02, href: "/admin" },
+      { label: "Users", icon: Users01, href: "/admin/users" },
+      { label: "Pathways", icon: BookOpen01 },
+      { label: "Cohorts", icon: Award01 },
+      { label: "Groups", icon: Folder },
+    ],
+  },
+  {
+    heading: "ENGAGEMENT",
+    items: [
+      {
+        label: "Notices & Events",
+        icon: Announcement02,
+        badge: { text: "5", tone: "gray" },
+      },
+      {
+        label: "Community",
+        icon: CoinsHand,
+        badge: { text: "Upcoming", tone: "dark" },
+      },
+      {
+        label: "Resources",
+        icon: BookClosed,
+        badge: { text: "Upcoming", tone: "dark" },
+      },
+    ],
+  },
+  {
+    heading: "INSIGHTS & TOOLS",
+    items: [
+      { label: "Analytics", icon: PieChart02 },
+      {
+        label: "Integrations",
+        icon: PuzzlePiece01,
+        badge: { text: "Upcoming", tone: "dark" },
+      },
+    ],
+  },
+];
+
+const ITEM_BASE = "flex w-full items-center gap-2 rounded-md px-3 py-2 text-left";
+
+function NavItem({ entry, active }: { entry: NavEntry; active: boolean }) {
+  const { label, icon: Icon, href, badge } = entry;
+
+  const body = (
+    <>
+      <span className="flex min-w-0 flex-1 items-center gap-3">
+        <Icon />
+        <span className="truncate text-sm">{label}</span>
+      </span>
+      {badge ? (
+        <Badge tone={badge.tone === "dark" ? "dark" : "gray"} className="shrink-0">
+          {badge.text}
+        </Badge>
+      ) : null}
+    </>
+  );
+
+  if (!href) {
+    return (
+      // Not a link and not focusable: there is no page to reach yet, so a tab
+      // stop here would be a dead end for a keyboard user. Rendered at full
+      // strength rather than dimmed, because the design draws these items as
+      // ordinary nav entries and dimming them would invent a disabled state
+      // that no frame specifies.
+      <span className={cn(ITEM_BASE, "text-gray-100")} aria-disabled="true">
+        {body}
+      </span>
+    );
+  }
+
+  return (
+    <Link
+      href={href}
+      aria-current={active ? "page" : undefined}
+      className={cn(
+        ITEM_BASE,
+        "transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white",
+        active ? "bg-secondary-800 text-white" : "text-gray-100 hover:bg-white/5",
+      )}
+    >
+      {body}
+    </Link>
+  );
+}
+
+export interface AdminSidebarProps {
+  /** Pathname of the current page, for the active state. */
+  pathname: string;
+  user: { name: string; role: string };
+}
+
+export function AdminSidebar({ pathname, user }: AdminSidebarProps) {
+  return (
+    /* `overflow-y-auto` because AdminShell caps this at viewport height: on a
+       short window the three groups, the footer links and the account block
+       together exceed it, and Logout would otherwise be unreachable. */
+    <nav
+      aria-label="Admin"
+      className="flex w-[265px] shrink-0 flex-col justify-between border-r border-primary-950 bg-primary-800 lg:overflow-y-auto"
+    >
+      <div className="flex flex-col gap-6 pt-8">
+        <div className="px-4">
+          <Logo tone="light" />
+        </div>
+        <div className="flex flex-col gap-6 px-4">
+          {GROUPS.map((group) => (
+            <div key={group.heading} className="flex flex-col gap-2">
+              <h2 className="text-xs text-gray-300">{group.heading}</h2>
+              {group.items.map((entry) => (
+                <NavItem
+                  key={entry.label}
+                  entry={entry}
+                  // Exact match only: /admin must not light up on /admin/users.
+                  active={entry.href === pathname}
+                />
+              ))}
+            </div>
+          ))}
+        </div>
+      </div>
+
+      <div className="flex flex-col gap-6 px-4 pb-8">
+        <div className="flex flex-col gap-1">
+          <NavItem entry={{ label: "Support", icon: HelpCircle }} active={false} />
+          <NavItem entry={{ label: "Settings", icon: Settings01 }} active={false} />
+          <form action={logout}>
+            <button
+              type="submit"
+              className={cn(
+                ITEM_BASE,
+                "text-gray-100 transition-colors hover:bg-white/5",
+                "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white",
+              )}
+            >
+              <span className="flex min-w-0 flex-1 items-center gap-3">
+                <LogOut />
+                <span className="truncate text-sm">Logout</span>
+              </span>
+            </button>
+          </form>
+        </div>
+
+        <div className="flex items-center gap-3 border-t border-gray-600 pt-6 pl-2">
+          <Avatar name={user.name} />
+          <div className="min-w-0">
+            <p className="truncate text-sm font-semibold text-gray-100">{user.name}</p>
+            <p className="truncate text-sm text-gray-300">{user.role}</p>
+          </div>
+        </div>
+      </div>
+    </nav>
+  );
+}

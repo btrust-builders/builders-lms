@@ -13,11 +13,7 @@ import { requireAdmin } from "@/lib/session";
  * https://nextjs.org/docs/app/guides/authentication — "do the checks close to
  * your data source or the component that'll be conditionally rendered".
  */
-export default async function AdminLayout({
-  children,
-}: {
-  children: React.ReactNode;
-}) {
+export default async function AdminLayout({ children }: { children: React.ReactNode }) {
   await requireAdmin();
   return <>{children}</>;
 }

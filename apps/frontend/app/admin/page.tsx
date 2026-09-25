@@ -1,29 +1,104 @@
-import { logout } from "@/app/actions/auth";
-import { Button } from "@/components/ui/button";
+import { AdminShell } from "@/components/admin/admin-shell";
+import { LatestNoticesCard } from "@/components/admin/dashboard/latest-notices";
+import { PathwayDistributionCard } from "@/components/admin/dashboard/pathway-distribution";
+import { PendingActionsCard } from "@/components/admin/dashboard/pending-actions";
+import { QuickLinksCard } from "@/components/admin/dashboard/quick-links";
+import { AlertTriangle, Award01, BookOpen01, Users01, UsersCheck } from "@/components/icons";
+import { AlertCard, StatCard } from "@/components/ui/stat-card";
+import {
+  latestNotices,
+  pathwayDistribution,
+  pendingActions,
+  pendingActionsCount,
+} from "@/lib/mock/admin";
+import { firstName } from "@/lib/admin-display";
 import { requireAdmin } from "@/lib/session";
 
-export const metadata = { title: "Admin" };
+export const metadata = { title: "Dashboard" };
 
 /**
- * Admin landing page — where `login` sends a user holding the admin role.
+ * Admin dashboard — Figma "Admin Dashboard > Dashboard" (12489:71503).
  *
- * A placeholder, like /dashboard: there is no Figma design for the admin
- * application itself yet, only for its auth screens.
+ * Everything below the greeting is mock data; see lib/mock/admin.ts for why and
+ * for what replaces it. The signed-in user is real.
  */
 export default async function AdminDashboardPage() {
   const user = await requireAdmin();
 
   return (
-    <main className="mx-auto max-w-[720px] px-6 py-24">
-      <h1 className="font-display text-display-lg text-primary-700">Admin</h1>
-      <p className="mt-4 text-base text-primary-500">
-        Signed in as {user.name} ({user.roles.join(", ")}).
-      </p>
-      <form action={logout} className="mt-6">
-        <Button type="submit" variant="secondary">
-          Log out
-        </Button>
-      </form>
-    </main>
+    <AdminShell pathname="/admin" title={`Welcome back, ${firstName(user.name)} 👋🏽`}>
+      <div className="flex flex-col gap-4">
+        <div className="grid grid-cols-4 gap-4">
+          <StatCard
+            label="Total Learners"
+            value="1,700"
+            change={{ value: "+326", direction: "up" }}
+            caption="+326 enrolled in the last 30 days"
+            icon={Users01}
+            tone="blue"
+          />
+          <StatCard
+            label="Active Cohorts"
+            value="2"
+            change={{ value: "+326", direction: "up" }}
+            caption="Across 6 pathways"
+            icon={UsersCheck}
+            tone="green"
+          />
+          <StatCard
+            label="Total Pathways"
+            value="6"
+            change={{ value: "+2", direction: "up" }}
+            caption="+2 new pathways added this year"
+            icon={BookOpen01}
+            tone="blue"
+          />
+          <StatCard
+            label="Completion Rates"
+            value="83%"
+            change={{ value: "-4 pts", direction: "down" }}
+            caption="Below 90% target this month"
+            icon={Award01}
+            tone="teal"
+          />
+        </div>
+
+        <div className="grid grid-cols-3 gap-4">
+          <AlertCard
+            label="Dropout Risk"
+            value="214"
+            caption="learners at risk"
+            icon={AlertTriangle}
+            tone="red"
+          />
+          <AlertCard
+            label="Avg Completion Time"
+            value="41"
+            caption="days (median)"
+            icon={AlertTriangle}
+            tone="yellow"
+          />
+          <AlertCard
+            label="Total Learners Graduated"
+            value="1,345"
+            caption="this quarter"
+            icon={AlertTriangle}
+            tone="blue"
+          />
+        </div>
+      </div>
+
+      {/* 735 / 360 in the design, i.e. roughly 2fr / 1fr with the 16px gutter. */}
+      <div className="grid grid-cols-[735fr_360fr] items-start gap-4">
+        <div className="flex flex-col gap-4">
+          <PathwayDistributionCard items={pathwayDistribution} />
+          <PendingActionsCard items={pendingActions} count={pendingActionsCount} />
+        </div>
+        <div className="flex flex-col gap-4">
+          <LatestNoticesCard notices={latestNotices} />
+          <QuickLinksCard />
+        </div>
+      </div>
+    </AdminShell>
   );
 }

@@ -1,32 +1,77 @@
 @import "tailwindcss";
 
 /*
- * Design tokens from the Figma file "Btrust Builders LMS", section
- * "Onboarding and Authentication" (12489:70667). Values come straight from the
- * Figma variables, so the names below mirror the names a designer will use.
+ * Design tokens from the Figma file "Btrust Builders LMS", sections
+ * "Onboarding and Authentication" (12489:70667) and "Super Admin Dashboard"
+ * (12489:71502). Values come straight from the Figma variables, so the names
+ * below mirror the names a designer will use.
  *
- * NOTE: the --color-gray-* ramp deliberately OVERRIDES Tailwind's default gray.
- * `text-gray-500` means #667085 (Figma "Neutral Gray/500") project-wide, not
- * Tailwind's stock value.
+ * NOTE: the --color-gray-*, --color-red-*, --color-green-* and --color-yellow-*
+ * ramps deliberately OVERRIDE Tailwind's defaults. `text-gray-500` means
+ * #667085 (Figma "Neutral Gray/500") project-wide, not Tailwind's stock value.
  */
 @theme {
   /* Brand */
+  --color-primary-25: #ededed;
+  --color-primary-50: #d5d5d5;
   --color-primary-100: #b9b9b9; /* code-input focus ring */
   --color-primary-300: #737373; /* filled code-input border */
   --color-primary-500: #2d2d2d; /* body text */
   --color-primary-600: #262626; /* button fill + border */
   --color-primary-700: #1e1e1e; /* headings */
+  --color-primary-800: #171717; /* admin sidebar fill */
+  --color-primary-950: #090909; /* admin sidebar border */
+  --color-secondary-25: #f3f6ff;
+  --color-secondary-50: #dbe0ef; /* modal featured-icon fill */
   --color-secondary-500: #4964ad; /* links, stepper fill, focus ring */
+  --color-secondary-600: #3d5390; /* selected chip label */
+  --color-secondary-800: #243256; /* active sidebar nav item */
+  --color-accent-25: #f1feff;
   --color-accent-500: #4ec3ce;
+  --color-accent-700: #348289; /* "Learner - Self-paced" pill label */
 
   /* Neutral Gray */
   --color-gray-50: #f9fafb;
+  --color-gray-100: #f2f4f7;
   --color-gray-200: #eaecf0;
   --color-gray-300: #d0d5dd;
   --color-gray-400: #98a2b3;
   --color-gray-500: #667085;
   --color-gray-600: #475467;
   --color-gray-700: #344054;
+  --color-gray-900: #101828;
+
+  /* Status ramps for the admin badges, stat cards and table status pills.
+     These are the values the designer used in Figma, which are Tailwind v3's
+     stock sRGB palette rather than brand colours — v4 ships oklch equivalents,
+     so overriding pins the older values project-wide.
+
+     Only the shades in use are declared, which means an undeclared shade still
+     resolves to v4's oklch and will not sit evenly between its neighbours.
+     Reach for one and add it here rather than assuming the ramp is continuous. */
+  --color-green-50: #f0fdf4;
+  --color-green-400: #4ade80;
+  --color-green-500: #22c55e;
+  --color-green-600: #16a34a;
+  --color-green-700: #15803d;
+  --color-green-950: #052e16;
+  --color-red-50: #fef2f2;
+  --color-red-400: #f87171;
+  --color-red-500: #ef4444;
+  /* Not a Figma shade — the one that keeps the ramp on a single palette.
+     `text-red-600` is the error colour every form in the app already uses
+     (ui/field.tsx, ui/form-actions.tsx); leaving it out put 500 and 700 on
+     Tailwind v3's sRGB values with v4's oklch red-600 between them, so the
+     ramp stepped sideways in the middle. */
+  --color-red-600: #dc2626;
+  --color-red-700: #b91c1c;
+  --color-yellow-50: #fefce8;
+  --color-yellow-500: #eab308;
+  --color-yellow-700: #a16207;
+  /* Purple appears once, on the "Mentor" role pill, and is not in the Figma
+     variable set — these are the literal fills off that badge. */
+  --color-purple-50: #faf5ff;
+  --color-purple-700: #7e22ce;
 
   /* Fonts — the var() values are set by next/font in app/layout.tsx */
   --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
@@ -45,8 +90,17 @@
   --text-display-lg--letter-spacing: -0.06rem; /* -0.96px, i.e. Figma's -2% */
   --text-display-lg--font-weight: 600;
 
+  /* Admin page titles. No negative tracking on this one — Figma's
+     "Display sm/Semibold" sets letterSpacing 0, unlike the two above. */
+  --text-display-sm: 1.875rem; /* 30px */
+  --text-display-sm--line-height: 2.375rem; /* 38px */
+  --text-display-sm--font-weight: 600;
+
   /* Effects */
   --shadow-xs: 0 1px 2px 0 rgb(0 0 0 / 0.05);
+  /* Figma "Shadow/xl", two layers, lifted verbatim. Used by the modal card. */
+  --shadow-xl:
+    0 20px 24px -4px rgb(0 0 0 / 0.08), 0 8px 8px -4px rgb(0 0 0 / 0.03);
 
   /* Motion. `linear` because confetti reaches terminal velocity almost at once,
      so a constant speed neither stalls on entry nor lurches on the way out;

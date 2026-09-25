@@ -10,6 +10,8 @@ export interface InputProps extends Omit<React.ComponentProps<"input">, "size"> 
   leadingIcon?: React.ReactNode;
   trailingAdornment?: React.ReactNode;
   containerClassName?: string;
+  /** Classes for the bordered box itself — height, border, shadow. */
+  controlClassName?: string;
   /** Value came from the invite or was auto-detected — Figma tints these #F9FAFB. */
   prefilled?: boolean;
 }
@@ -21,6 +23,7 @@ export function Input({
   leadingIcon,
   trailingAdornment,
   containerClassName,
+  controlClassName,
   prefilled,
   className,
   id,
@@ -39,6 +42,7 @@ export function Input({
       leadingIcon={leadingIcon}
       trailing={trailingAdornment}
       className={containerClassName}
+      controlClassName={controlClassName}
     >
       <input
         id={inputId}

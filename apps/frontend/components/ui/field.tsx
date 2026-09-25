@@ -12,6 +12,9 @@ export interface FieldProps {
   leadingIcon?: React.ReactNode;
   trailing?: React.ReactNode;
   className?: string;
+  /** Classes for the bordered control box. `className` styles the wrapper, so
+      anything touching the border, height or shadow has to come through here. */
+  controlClassName?: string;
   children: React.ReactNode;
 }
 
@@ -32,6 +35,7 @@ export function Field({
   leadingIcon,
   trailing,
   className,
+  controlClassName,
   children,
 }: FieldProps) {
   return (
@@ -50,6 +54,7 @@ export function Field({
             ? "border-red-500 focus-within:ring-red-500/15"
             : "border-gray-300 focus-within:border-secondary-500 focus-within:ring-secondary-500/15",
           disabled && "cursor-not-allowed",
+          controlClassName,
         )}
       >
         {leadingIcon && <span className="flex shrink-0 items-center">{leadingIcon}</span>}
