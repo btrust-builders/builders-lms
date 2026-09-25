@@ -29,10 +29,11 @@ import { cn } from "@/lib/utils";
  * one fills Brand/Secondary/800. Three labelled groups, then a pinned footer of
  * Support / Settings / Logout above the signed-in account.
  *
- * Only Dashboard and Users exist as routes today. The other ten are rendered
- * exactly as drawn but as plain spans — the design shows the finished product,
- * and linking them would only produce ten 404s. `NavItem` takes an optional
- * `href` precisely so adding a page later is a one-line change here.
+ * Dashboard, Users, Pathways, Cohorts and Groups are real routes. The other
+ * seven are rendered exactly as drawn but as plain spans — the design shows the
+ * finished product, and linking them would only produce 404s. `NavItem` takes
+ * an optional `href` precisely so adding a page later is a one-line change
+ * here.
  */
 interface NavEntry {
   label: string;
@@ -55,7 +56,7 @@ const GROUPS: { heading: string; items: NavEntry[] }[] = [
       { label: "Users", icon: Users01, href: "/admin/users" },
       { label: "Pathways", icon: BookOpen01, href: "/admin/pathways" },
       { label: "Cohorts", icon: Award01, href: "/admin/cohorts" },
-      { label: "Groups", icon: Folder },
+      { label: "Groups", icon: Folder, href: "/admin/groups" },
     ],
   },
   {

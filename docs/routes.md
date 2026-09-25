@@ -66,11 +66,14 @@ Steps 2–4 redirect back to `/onboarding/profile` if the draft is incomplete (`
 | `/admin/pathways/new/…` | The Create Pathway wizard — see below. |
 | `/admin/cohorts` | Cohorts — the cohort card grid. Create Cohort is a modal on this page, not a route. "View History" (archived cohorts) is drawn and disabled, and `history` is a reserved slug so a cohort cannot shadow that route later. A cohort's status is derived from its dates, never stored. |
 | `/admin/cohorts/[id]` | Cohort detail. Matches on id or slug. One long page, not a tabbed one, so `?page=` is the only param — and it is clamped to the roster's page count rather than only checked for being a number, so `?page=999` lands on the last page instead of an empty table. 404s if the cohort does not exist. |
+| `/admin/groups` | Live Cohort Homegroups — a two-up card grid. `?cohort=` filters by cohort slug and is narrowed twice: a value at all, then a cohort that exists. An unrecognised slug falls back to All, but a cohort that exists with no groups keeps its tab selected and renders its own empty state, because that is a valid selection rather than a fallback. Create Group is a modal on this page, not a route; `new` is reserved as a slug. Auto-generate, Auto-assign, View and the card's edit/link controls are drawn and disabled pending the next slice. |
 
 The two admin screens are built from Figma "Super Admin Dashboard" (`12489:71503` and
 `12489:72115`). Their content is mock data from `lib/mock/admin.ts` — see that file for what has to
-exist on the backend before it can be real. The nine other items in the admin sidebar are rendered
-as the design draws them but are deliberately not links, because their pages do not exist yet.
+exist on the backend before it can be real. The seven other items in the admin sidebar are
+rendered as the design draws them but are deliberately not links, because their pages do not exist
+yet. (That count was wrong twice before this: the sidebar has twelve nav items, of which five are
+now routes.)
 
 ### Create Pathway wizard
 
@@ -155,6 +158,26 @@ UPDATE users SET roles = '{student,admin}' WHERE email = '…';
 ```
 
 ## Known gaps
+
+### Groups
+
+Groups live in `lib/mock/groups.ts`, process memory like the rest. `Group.cohortId` references
+`Cohort.id` with nothing enforcing it.
+
+Membership is the interesting part. The map is keyed by group and holds learner **ids**, not
+copies, so a learner removed from a cohort cannot go on rendering in a group. It is seeded by
+bucketing each cohort's roster on the `homegroup` string `buildRoster` already writes, and any
+learner whose bucket has no seeded group has that label **cleared** — a learner in no group must
+not claim one, or the cohort detail shows a Homegroup the Groups index cannot show a card for.
+Because that clearing happens at seed time, `app/admin/cohorts/[id]/page.tsx` calls
+`ensureGroupsSeeded()` before rendering its roster; the fixture dependency itself stays
+one-directional, groups -> cohorts.
+
+Every seed's capacity is >= its bucket size, and that is an invariant rather than a coincidence:
+a seed that truncated its bucket would leave learners labelled for a group that excluded them.
+
+`lib/mock/pathways.ts` keeps its own `LEARNERS` array with hardcoded homegroups that no `Group`
+backs, so the pathway Learners tab can still disagree. Pre-existing, and out of scope here.
 
 ### Cohorts
 

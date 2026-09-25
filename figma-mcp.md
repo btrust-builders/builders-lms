@@ -465,3 +465,55 @@ remove buttons and was pixel-checked rather than assumed.
    but there is no Archived pill and no confirmation dialog. As drawn, a successful archive would
    leave the cohort rendering as "Live" with no way to find it again.
 2. **A third status.** Live and Upcoming do not cover a cohort whose end date has passed.
+
+---
+
+# Session 8 — Groups: Pass 1 (index + Create Group) (2026-09-25)
+
+Same file key. The band sits at x = 25369 → 28695, caption `12489:92466` / `92467`. Seven nodes:
+
+| Node | Frame | Built in Pass 1? |
+|---|---|---|
+| `12489:72409` | Groups index | yes |
+| `12489:74443` / `74444` | Create Group, manual assign ON | yes |
+| `12489:74577` / `74578` | Create Group, auto assign OFF | yes (the banner; see below) |
+| `12489:91778` | Auto-generate menu (misnamed "Bulk action dropdown") | Pass 2 |
+| `12489:74656` / `74720` | Auto-generate, specific cohort | Pass 2 |
+| `12489:74790` / `74854` | Auto-generate, all cohorts | Pass 2 |
+| `12489:91120` | Group Details | Pass 2 |
+
+One MCP call this session: `get_design_context` on `11711-86590` for `stars-02`, the only new
+glyph in the whole band. **Zero `@theme` additions** — every hex the band uses was already
+declared, which makes this the first band that needed none, and therefore the first where
+lesson 50's `extendTailwindMerge` step is genuinely a no-op rather than merely forgotten.
+
+## Deviations added this session
+
+| Design | Implementation | Reason |
+|---|---|---|
+| Frame `12489:91778` named "Bulk action dropdown" | It is the **Auto-generate** menu | A copy-paste leftover from the Cohorts board. Lesson 42: frame names describe the artboard, not the state. There is no bulk-actions menu anywhere in the Groups band. |
+| Search + filter row (`72447`), four KPI tiles (`72428`-`72431`), a sixth card slot | Not built | All marked `hidden="true"` — discarded variants, not states. |
+| Badge "8 cohorts • 40 homegroups" over 6 cohort tabs and 5 cards | Counts the rendered rows, scoped to the selected tab | Lesson 38. The badge is also scoped so it cannot describe a wider set than the grid beneath it; on a cohort's own tab the cohort count is that one cohort, because "0 cohorts" while standing on a cohort tab reads like the cohort is missing. |
+| Pill "3/5 members" above 5 avatars | Avatars are drawn from membership, so the pill and the row cannot disagree | Lesson 38. |
+| Tabs read MB-1, BC-**1**, LC-**1**, RB-1, SB-1, **OF**-1 | Driven by the live cohort fixture: MB-1, BC-2, RB-1, LC-3, OS-1, SB-1 | The comp's tab numbering contradicts the cohort titles printed on its own cards, and its "OF" abbreviates the pathway the cohort fixture calls "OS". |
+| Discord handles off by one on cards D and E (`hgC`, `hgD`) | Channels are whatever the record holds | Lesson 38. |
+| `edit-3` / `edit-03` | `Edit02` reused | The precedent already recorded for `trash-04` → `Trash01`. |
+| Card width 523.5 | 522.5, measured | The containing `Card`'s 1px border sits outside its box, so the content column is 1109. Same correction as Session 7. |
+| Pill at 12/18, toggle 44×24, card header Semibold | `Badge` 12/16, `Toggle` 36×20, `CardHeader` Medium | Three shared primitives; forking them for one screen costs more than the difference. |
+| "Link Discord" drawn as an ordinary field | Optional, and the leading `#` is stripped on store | The card draws an *unlinked* variant, so a required field would make a drawn state unreachable. One canonical stored form, one render site. |
+| Banner: "This autofills learners to the group" | **Rendered as drawn; the autofill is NOT implemented** | Agreed with the user. Auto-generate is the surface that fills groups, and it is the next slice. Recorded plainly rather than quietly made true. **Raise with the designer.** |
+| Chips drawn as *Josh Joshua / joshj@gmail.com* and *Abdul Wahab / Developer Advocate* | Both show name + email | Learners have no role field, and both specimens are the Create **Cohort** faculty picker's people reused in a learner control. |
+| Learner photographs | `Avatar` initials | The standing rule in `components/ui/avatar.tsx`. |
+| Overflow disc | `+N` | There is no one person to take initials from. |
+| Auto-generate, Auto-assign, View, the card pencil, the Discord link / edit / unlink controls, the dashed add disc | Drawn and `disabled` | Each needs a modal, a page or a picker the next slice builds. Unlink in particular would be a one-way door without the edit dialog to undo it. |
+| — | A group with no members (SB - Cohort 1) and a cohort with no groups (OS - Cohort 1) | States the comp does not draw but the data makes reachable in one click. |
+| — | Duplicate group names blocked within a cohort | Justified by the slug, not by taste: a duplicate mints `…-homegroup-a-2`, a URL that reads like a different group. |
+
+## For the designer
+
+- **The autofill rule.** The banner states a behaviour but no selection rule — which learners,
+  in what order, up to what limit.
+- **What "Link Discord" means for Auto-generate**, which creates many groups from one field.
+- **Whether groups are unreachable for self-paced pathways.** The page is titled "Live Cohort
+  Groups" and the card "Live Cohort Homegroups", but the cohort tab bar lists cohorts without
+  indicating mode.

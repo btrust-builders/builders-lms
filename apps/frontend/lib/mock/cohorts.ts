@@ -174,6 +174,18 @@ export function cohortCounts() {
   };
 }
 
+/**
+ * A cohort's roster, for modules that join against it.
+ *
+ * `lib/mock/groups.ts` needs this to resolve membership ids back to learners
+ * and to write `homegroup` when a group claims someone. The dependency runs
+ * one way only — groups imports cohorts, never the reverse — which is what
+ * keeps `LearnerRow.homegroup` a plain string this module can own.
+ */
+export function cohortRoster(cohortId: string): LearnerRow[] {
+  return rosterFor(cohortId);
+}
+
 /** Matches on id or slug, as `getPathwayDetail` does. */
 export function getCohort(idOrSlug: string): CohortRow | null {
   const hit = cohorts.find((c) => c.id === idOrSlug || c.slug === idOrSlug);

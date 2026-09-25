@@ -666,3 +666,78 @@ into a shared component; two passes.
 - Archive, View History, Assign Learners, Add Faculty, the header pencil, Send Message and the
   faculty Bulk actions are all drawn and disabled. Each needs a screen or picker that does not
   exist; Archive additionally has no confirm dialog and no Archived pill.
+
+---
+
+# Groups (Pre-work + Pass 1 + Pass 2)
+
+Figma: the Groups band, caption `12489:92466`, x = 25369 → 28695. Seven nodes — index
+`12489:72409`, detail `12489:91120`, Create Group `74443`/`74577`, Auto-generate `74656`/`74790`,
+and the menu specimen `91778` (misnamed "Bulk action dropdown").
+
+User decisions: groups own membership via a map keyed by group id; do NOT extract a shared list
+card (the Roster is the third caller and the answer is still no); the roster kebab reuses
+`LearnerActionsMenu` with a disabled Bulk actions; two passes; build Auto-generate (additive only)
+and Delete (behind a confirm), but **not** autofill.
+
+## Pre-work
+
+- [x] **A live bug:** `revalidateCohort` revalidated `/admin/cohorts/${id}` while every link uses
+      the slug, so the busted path was one nobody visits. Now the route pattern. Verified against
+      the real failure: mutate, soft-navigate out and back, value persists.
+- [x] `CapacityInput` moved to `components/admin/`, gaining `label` / `min` / `max`
+- [x] `PickedPeopleGrid` extracted from `faculty-picker.tsx`
+- [x] `Stars02` added (24-grid on the base `Icon`; at `size-5` its stroke reads 1.67, matching
+      the `Icon20` glyphs beside it)
+- [x] `create-cohort-dialog.tsx`'s "no other form-action dialog contains a select" corrected
+- [x] Pixel-identical: Create Cohort, both toggle states, 0/2880x1602. The first attempt showed
+      4024 — fixture drift between captures, not a regression; the diff's bounding box sat
+      outside the modal. Retaken with fixtures reset on both sides.
+
+## Pass 1 — data layer, `/admin/groups`, Create Group
+
+- [x] `lib/types/groups.ts`, `lib/validation/group-options.ts` (zod-free) + `groups.ts`,
+      `lib/group-display.ts`
+- [x] `lib/mock/groups.ts` — 11 seeds across 5 cohorts, the membership engine, `cohortRoster`
+      exported from the cohorts fixture
+- [x] `app/actions/groups.ts` — `createGroup`, `cohortLearnerOptionsAction`
+- [x] `app/admin/groups/page.tsx`, `group-card.tsx`, `group-discord-slot.tsx`,
+      `group-member-avatars.tsx`
+- [x] `create-group-dialog.tsx` (trigger-only), `learner-picker.tsx`
+- [x] Sidebar href; `docs/routes.md`; `figma-mcp.md` session 8
+- [x] Verified: 11 cards at 522.5; both pill fills and the Discord box exact to the comp; tab
+      walk (MB → 5 named A–E, OS → its own empty state, `?cohort=bogus` → All); no focusable
+      dead ends; the `<select>` survives a rejected submit; the picker caps at 8 with "+4 more";
+      creating a group moves its members out of their old groups and rewrites the cohort
+      detail's Homegroup column
+
+### Found while building Pass 1 (all fixed, all measured)
+
+- [x] A temporal dead zone: slug minting consulted `groups` from inside its own initialiser.
+- [x] Seeded and created slugs used different derivations — `mastering-bitcoin-cohort-1-…` vs
+      `mb-cohort-1-…`. Unified.
+- [x] **The one that mattered.** `buildRoster` labels every learner "Homegroup A".."E", but only
+      some buckets are seeded as real groups — so the cohort detail showed learners in
+      "Homegroup D" when no such group existed. Unclaimed labels are cleared at seed time, and
+      because that happens lazily, the cohort detail calls `ensureGroupsSeeded()` before
+      rendering its roster. Verified from a cold start in both visit orders.
+- [x] `groupRows` did an N+1 cohort lookup; joins once now.
+- [x] The badge read "0 cohorts • 0 homegroups" while standing on a cohort's own tab.
+
+## Pass 2 — Auto-generate and `/admin/groups/[id]`
+
+- [ ] `auto-generate-menu.tsx` + the two modals; the menu→dialog top-layer handoff
+- [ ] The generator: additive only, `ceil(unassigned/capacity)`, letters continue, seeded shuffle
+      + round-robin deal, "everyone is already grouped" when there is nothing to do
+- [ ] `app/admin/groups/[id]/page.tsx` + header / roster card / members-table adapter
+- [ ] Delete, behind a confirm; `deleteGroup` clears `homegroup` so nobody is stranded
+- [ ] `ModalShell` gains optional `children` and `submitVariant`
+- [ ] Flip the card's "View" from disabled to a `Link`
+
+## Deliberately not done
+
+- **Autofill** when "manually assign" is off. The banner is drawn as the comp has it; the
+  behaviour is not implemented, and that is recorded rather than quietly made true.
+- **`lib/mock/pathways.ts`'s own `LEARNERS`** keep hardcoded homegroups that no `Group` backs, so
+  the pathway Learners tab can disagree with Groups. Pre-existing; made more visible by this
+  slice.

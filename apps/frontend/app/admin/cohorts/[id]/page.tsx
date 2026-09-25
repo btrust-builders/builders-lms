@@ -5,6 +5,7 @@ import { CohortHeader } from "@/components/admin/cohort/cohort-header";
 import { CohortLearnersCard } from "@/components/admin/cohort/cohort-learners-card";
 import { CohortStatsRow } from "@/components/admin/cohort/cohort-stats";
 import { cohortLearnerPages, getCohortDetail } from "@/lib/mock/cohorts";
+import { ensureGroupsSeeded } from "@/lib/mock/groups";
 import { asPage, one, type SearchParams } from "@/lib/search-params";
 import { requireAdmin } from "@/lib/session";
 
@@ -27,6 +28,9 @@ export default async function CohortDetailPage({
 }) {
   // The page guards itself — app/admin/layout.tsx is a backstop, not a gate.
   await requireAdmin();
+  // The roster's Homegroup column is owned by lib/mock/groups.ts; this makes
+  // sure it has decided who is in what before the column is read.
+  ensureGroupsSeeded();
 
   const { id } = await params;
   const query = await searchParams;
