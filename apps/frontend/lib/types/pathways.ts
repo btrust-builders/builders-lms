@@ -4,6 +4,7 @@
  * commit, matching lib/types/admin.ts.
  */
 
+import type { FacultyPerson } from "@/lib/types/faculty";
 import type { EngagementMode, PathwayLevel, PathwayStatus } from "@/lib/validation/pathway-options";
 
 export interface Pathway {
@@ -54,14 +55,12 @@ export interface ExternalLink {
   actionLabel: string;
 }
 
-export interface FacultyContact {
-  id: string;
-  name: string;
-  handle: string;
-  role: string;
-  addedOn: string;
-  status: string;
-}
+/**
+ * Kept as an alias so the overview tab's imports do not move. `status` used to
+ * be `string`, which let `overview-tab.tsx` hardcode a green badge for a value
+ * that could say "Inactive"; it is a union now, so both screens look it up.
+ */
+export type FacultyContact = FacultyPerson;
 
 export interface LiveSession {
   id: string;

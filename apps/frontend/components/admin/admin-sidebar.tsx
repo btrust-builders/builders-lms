@@ -54,7 +54,7 @@ const GROUPS: { heading: string; items: NavEntry[] }[] = [
       { label: "Dashboard", icon: BarChartSquare02, href: "/admin", match: "exact" },
       { label: "Users", icon: Users01, href: "/admin/users" },
       { label: "Pathways", icon: BookOpen01, href: "/admin/pathways" },
-      { label: "Cohorts", icon: Award01 },
+      { label: "Cohorts", icon: Award01, href: "/admin/cohorts" },
       { label: "Groups", icon: Folder },
     ],
   },

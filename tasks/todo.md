@@ -604,15 +604,30 @@ into a shared component; two passes.
 
 ## Pass 1 — data layer, index, Create Cohort modal
 
-- [ ] `lib/types/cohorts.ts`, `lib/types/faculty.ts`, `lib/data/faculty.ts`
-- [ ] `lib/validation/cohort-options.ts` (zod-free) + `lib/validation/cohorts.ts`
-- [ ] `lib/cohort-display.ts` — derived status, `dateRangeLabel` (UTC-pinned `Intl`)
-- [ ] `lib/mock/cohorts.ts` — six seeds, every drawn state reachable, dates straddling today
-- [ ] `app/actions/cohorts.ts` — `createCohort`
-- [ ] `app/admin/cohorts/page.tsx` + `cohort-card.tsx` + `cohort-faculty-group.tsx`
-- [ ] `create-cohort-dialog.tsx` (trigger-only export), `capacity-input.tsx`, `faculty-picker.tsx`
-- [ ] Verify popover-in-`<dialog>` **before** building the rest of the modal
-- [ ] Wiring: sidebar href, quick-link href + caption, two stat cards, `docs/routes.md`
+- [x] `lib/types/cohorts.ts`, `lib/types/faculty.ts`, `lib/data/faculty.ts`
+- [x] `lib/validation/cohort-options.ts` (zod-free) + `lib/validation/cohorts.ts`
+- [x] `lib/cohort-display.ts` — derived status, `dateRangeLabel` (UTC-pinned `Intl`)
+- [x] `lib/mock/cohorts.ts` — six seeds, every drawn state reachable, dates straddling today
+- [x] `app/actions/cohorts.ts` — `createCohort`
+- [x] `app/admin/cohorts/page.tsx` + `cohort-card.tsx` + `cohort-faculty-group.tsx`
+- [x] `create-cohort-dialog.tsx` (trigger-only export), `capacity-input.tsx`, `faculty-picker.tsx`
+- [x] Verify popover-in-`<dialog>` — stacks above, Escape and light-dismiss close only the popover
+- [x] Wiring: sidebar href, quick-link href + caption, two stat cards, `docs/routes.md`, `figma-mcp.md`
+
+### Found while building Pass 1 (all fixed, all measured)
+
+- [x] The capacity stepper read `value` from props, so three clicks batched into one tick
+      left it at 1 instead of 4 — lesson 17 exactly. Switched to the updater form.
+- [x] React resets a `<form action>`'s **uncontrolled** fields once the action completes,
+      including on validation failure. Every field in the dialog is controlled now, or a
+      rejected submit hands the admin an empty title box with "Give the cohort a title"
+      under it. **Pre-existing elsewhere:** `invite-users-dialog.tsx` loses the admin's
+      custom message the same way — measured, not fixed, out of scope.
+- [x] Worse version of the same thing for `<select>`: React renders no `selected`
+      attribute, so the reset drops it to the first *enabled* option and React never
+      re-syncs. The box read "Mastering Bitcoin" while the form held
+      "rust-for-bitcoiners" — correcting the date and resubmitting would have created the
+      cohort on the wrong pathway. Re-asserted from state after the action settles.
 
 ## Pass 2 — shared learners table, then the detail screen
 

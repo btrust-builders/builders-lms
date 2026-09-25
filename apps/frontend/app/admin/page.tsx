@@ -11,6 +11,7 @@ import {
   pendingActions,
   pendingActionsCount,
 } from "@/lib/mock/admin";
+import { cohortCounts } from "@/lib/mock/cohorts";
 import { pathwayCounts } from "@/lib/mock/pathways";
 import { firstName } from "@/lib/admin-display";
 import { requireAdmin } from "@/lib/session";
@@ -40,9 +41,8 @@ export default async function AdminDashboardPage() {
           />
           <StatCard
             label="Active Cohorts"
-            value="2"
-            change={{ value: "+326", direction: "up" }}
-            caption="Across 6 pathways"
+            value={String(cohortCounts().live)}
+            caption={`Across ${cohortCounts().pathways} pathways`}
             icon={UsersCheck}
             tone="green"
           />

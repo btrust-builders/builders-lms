@@ -10,6 +10,7 @@ import { Pagination } from "@/components/ui/pagination";
 import { StatCard } from "@/components/ui/stat-card";
 import { usersDirectory } from "@/lib/mock/admin";
 import { one, type SearchParams } from "@/lib/search-params";
+import { cohortCounts } from "@/lib/mock/cohorts";
 import { requireAdmin } from "@/lib/session";
 
 export const metadata = { title: "Manage Users" };
@@ -42,7 +43,7 @@ export default async function AdminUsersPage({ searchParams }: { searchParams: S
         />
         <StatCard
           label="Live Cohorts"
-          value="2"
+          value={String(cohortCounts().live)}
           caption="High-touch chaperoned"
           icon={UsersCheck}
           tone="green"

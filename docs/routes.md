@@ -64,10 +64,11 @@ Steps 2–4 redirect back to `/onboarding/profile` if the draft is incomplete (`
 | `/admin/pathways` | Academy Pathways — the pathway card grid. |
 | `/admin/pathways/[id]` | Pathway detail. `?mode=` picks Live Cohort or Self-paced, `?tab=` picks Overview / Curriculum / Learners; both fall back rather than erroring. `?mode=` is narrowed twice — against the vocabulary, then against the pathway's own `modes`, since a wizard-created pathway may not offer live cohort. |
 | `/admin/pathways/new/…` | The Create Pathway wizard — see below. |
+| `/admin/cohorts` | Cohorts — the cohort card grid. Create Cohort is a modal on this page, not a route. "View History" (archived cohorts) is drawn and disabled, and `history` is a reserved slug so a cohort cannot shadow that route later. A cohort's status is derived from its dates, never stored. |
 
 The two admin screens are built from Figma "Super Admin Dashboard" (`12489:71503` and
 `12489:72115`). Their content is mock data from `lib/mock/admin.ts` — see that file for what has to
-exist on the backend before it can be real. The ten other items in the admin sidebar are rendered
+exist on the backend before it can be real. The nine other items in the admin sidebar are rendered
 as the design draws them but are deliberately not links, because their pages do not exist yet.
 
 ### Create Pathway wizard
@@ -153,6 +154,15 @@ UPDATE users SET roles = '{student,admin}' WHERE email = '…';
 ```
 
 ## Known gaps
+
+### Cohorts
+
+Cohorts live in `lib/mock/cohorts.ts`, which is process memory: it resets on restart and an HMR
+reload drops anything just created. `Cohort.pathwaySlug` references `Pathway.slug` with nothing
+enforcing it — there is no FK because there are no tables. The seeded date ranges deliberately
+straddle the build date so both the Live and Upcoming pills are reachable in the browser; they
+have a shelf life, and the fix is a backend rather than cleverer fixtures.
+
 
 ### Security
 

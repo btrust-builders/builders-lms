@@ -393,3 +393,58 @@ says 16px and 12px. Fixed in the primitive.
 | "Bulk actions" trigger label | "Bulk actions (2)" when rows are ticked | Ours, not the comp's. Two of the four items are only meaningful with a selection, and a menu whose items are disabled for no visible reason is worse than one that says why. |
 | The segmented Live Cohort / Self-paced control has no borders | A border on the track and on the selected pill | Requested. On a gray-50 page a gray-50 track holding a white pill barely reads as buttons. Both states carry a 1px border — transparent when idle — so switching shifts nothing. |
 | "Assign pathway" and "Change role" are ordinary items | Drawn with their glyphs, disabled | Each needs a value, so each needs a picker dialog that does not exist. |
+
+---
+
+# Session 7 — Cohorts: index + Create Cohort (2026-09-25)
+
+Same file key. The board was surveyed in this session before implementation and **no new MCP
+calls were needed for Pass 1** — the index, the card and both modal states were built from that
+survey. Pass 2 (the detail screen) needs two `get_design_context` calls for the 16-grid
+`user-plus` / `user-edit` glyphs on `12489-91769`; session 6 recorded that `download_assets`
+truncates on these overlapping dropdown frames.
+
+The Cohorts band sits at x = 21173 → 24569, captioned by `12489:92465`. Nine frames:
+
+| Node | Frame | Built in Pass 1? |
+|---|---|---|
+| `12489:72349` | Cohorts index | yes |
+| `12489:74924` | Create Cohort, no faculty | yes |
+| `12489:75054` | Create Cohort, add faculty | yes |
+| `12489:75184` | Faculty dropdown | yes |
+| `12489:92490` | Calendar Range Selection | **no — deviation below** |
+| `12489:90473` | Cohort Details | Pass 2 |
+| `12489:91788` · `91769` · `91824` | Learner / bulk / faculty menus | Pass 2 |
+
+This is NOT the "Live Cohort" engagement mode on the pathway detail screens. That is a property
+of a pathway and an in-page switch; this is a separate entity with its own section.
+
+## Deviations added this session
+
+| Design | Implementation | Reason |
+|---|---|---|
+| One "Start & End Date" field opening a two-month range calendar (`12489:92490`) | Two native `<input type="date">`, labelled Start Date and End Date | **User decision.** That calendar is month grids, range state, hover preview and a keyboard grid, with no primitive here to build it on. The native inputs give the platform picker, keyboard entry and locale formatting for nothing; `end >= start` is validated server-side either way. |
+| "Landuage Clubs", "Open Source Felowship" | "Language Clubs", "Open Source Fellowship" | These are *pathway* names, not cohort data — they come from `lib/data/pathways.ts`, the one vocabulary every other screen reads. Reproducing the typos would mean forking that list. |
+| "SB- Cohort 1" | "SB - Cohort 1" | A cohort title *is* ours, unlike the pathway names above. The other five cards use " - ". |
+| Header badge "8 cohorts • 6 pathways" over six drawn cards | The badge counts the rendered list | Lesson 38: where a comp's annotation disagrees with the data drawn beside it, implement the data. |
+| Only Live and Upcoming pills exist | A gray "Completed" pill as well | Status is derived from the dates, so the interval after `endDate` is reachable the moment a cohort ends. **Raise with the designer.** |
+| Dates "May 6 - Aug 6, 2026" | Fixture dates shifted to straddle the build date | That range is already past, so every seeded card would read Completed and neither drawn pill would be reachable. Literal dates, not arithmetic on `Date.now()`, so the fixtures are reproducible across HMR reloads. |
+| Capacity's stacked chevrons | Native spinner suppressed, two chevron buttons in the trailing slot | No browser's `type="number"` spinner is the drawn control — Chrome's and Safari's appear only on hover and cannot be restyled. `type="number"` kept for the mobile keypad. The up arrow is `ChevronDown` rotated 180°, per `accordion.tsx`, because `components/icons/index.tsx`'s rule is that nothing in it is redrawn. |
+| Faculty multi-select popover | Bespoke popover of real checkboxes on the native Popover API, **not** the `DropdownMenu` primitive | That primitive is a `role="menu"`: it closes on select, focuses the first item on open, and closes on focusout — and a search field above the list trips the last one immediately. Bending it would mean four changes to a primitive every row menu in the admin shares. |
+| Faculty photographs | `Avatar` initials | The standing rule in `components/ui/avatar.tsx`: there is no avatar column and nothing uploads one, so committing the designer's stock portraits would dress mock rows up as real people. |
+| Modal has a supporting line under every title | `ModalShell.description` made optional | Create Cohort draws none. |
+| "View History", "Reassign", the card pencil, the dashed `+` faculty disc | Drawn, `disabled` | Each needs a screen or picker Pass 1 does not build. Per the rule in `admin-topbar.tsx`, they are rendered as drawn rather than omitted, and disabled rather than left as focusable dead ends. |
+| "View" on a cohort card | Disabled until `/admin/cohorts/[id]` lands in Pass 2 | A 404 reached from a card's primary action is worse than a greyed control. One line to flip. |
+| Card width 523.5 | 522.5 | Lesson 12 again: the containing `Card` has a 1px CSS border outside its box, so the content column is 1109 rather than the comp's 1111. Measured, not estimated. |
+
+Two tokens added to `@theme`: **Yellow/600 `#CA8A04`** (the capacity bar at 100%) and **Red/300
+`#FCA5A5`**. Red/300 was already *referenced* by `Button`'s `danger` variant while undeclared, so
+it had been resolving to Tailwind v4's oklch; declaring it is a fix, but it repaints the wizard's
+remove buttons and was pixel-checked rather than assumed.
+
+## Two for the designer
+
+1. **An Archived state.** The index draws "View History" and the detail screen draws "Archive",
+   but there is no Archived pill and no confirmation dialog. As drawn, a successful archive would
+   leave the cohort rendering as "Live" with no way to find it again.
+2. **A third status.** Live and Upcoming do not cover a cohort whose end date has passed.

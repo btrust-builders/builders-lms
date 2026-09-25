@@ -1,15 +1,16 @@
 import Link from "next/link";
 import { Award01, BookOpen01, PieChart02, UserPlus02, type IconProps } from "@/components/icons";
 import { Card, CardHeader } from "@/components/ui/card";
+import { cohortCounts } from "@/lib/mock/cohorts";
 import { TONES } from "@/components/ui/stat-card";
 import { cn } from "@/lib/utils";
 
 /**
  * "Quick Links" — Figma 12489:71738, a 2x2 grid of shortcut tiles.
  *
- * Only "Manage Users" has a destination; the other three point at pages that
- * do not exist yet, so they render as tiles rather than links for the same
- * reason the unbuilt sidebar items do.
+ * "Manage Users" and "Manage Cohort" have destinations; the other two point at
+ * pages that do not exist yet, so they render as tiles rather than links for
+ * the same reason the unbuilt sidebar items do.
  */
 interface QuickLink {
   title: string;
@@ -19,33 +20,42 @@ interface QuickLink {
   href?: string;
 }
 
-const LINKS: QuickLink[] = [
-  {
-    title: "Manage Users",
-    caption: "1,700 learners • 7 staff",
-    icon: UserPlus02,
-    tone: "blue",
-    href: "/admin/users",
-  },
-  {
-    title: "Manage Cohort",
-    caption: "2 cohorts • 6 pathways",
-    icon: Award01,
-    tone: "teal",
-  },
-  {
-    title: "Edit Pathways",
-    caption: "6 programs • 34 modules",
-    icon: BookOpen01,
-    tone: "blue",
-  },
-  {
-    title: "View Analytics",
-    caption: "Cohort & completion reports",
-    icon: PieChart02,
-    tone: "teal",
-  },
-];
+/**
+ * A function, not a module const: the cohort caption counts a fixture array
+ * that `addCohort` mutates, and a const evaluated at import would report the
+ * seed count forever. Same reason as `pathwayCounts()`.
+ */
+function links(): QuickLink[] {
+  const cohorts = cohortCounts();
+  return [
+    {
+      title: "Manage Users",
+      caption: "1,700 learners • 7 staff",
+      icon: UserPlus02,
+      tone: "blue",
+      href: "/admin/users",
+    },
+    {
+      title: "Manage Cohort",
+      caption: `${cohorts.cohorts} cohorts • ${cohorts.pathways} pathways`,
+      icon: Award01,
+      tone: "teal",
+      href: "/admin/cohorts",
+    },
+    {
+      title: "Edit Pathways",
+      caption: "6 programs • 34 modules",
+      icon: BookOpen01,
+      tone: "blue",
+    },
+    {
+      title: "View Analytics",
+      caption: "Cohort & completion reports",
+      icon: PieChart02,
+      tone: "teal",
+    },
+  ];
+}
 
 function Tile({ link }: { link: QuickLink }) {
   const { title, caption, icon: Icon, tone } = link;
@@ -86,7 +96,7 @@ export function QuickLinksCard() {
     <Card className="flex flex-col gap-4 p-6">
       <CardHeader title="Quick Links" />
       <div className="grid grid-cols-2 gap-4">
-        {LINKS.map((link) => (
+        {links().map((link) => (
           <Tile key={link.title} link={link} />
         ))}
       </div>
