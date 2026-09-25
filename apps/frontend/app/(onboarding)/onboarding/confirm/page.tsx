@@ -40,8 +40,8 @@ export default function OnboardingConfirmPage() {
       ),
     },
     { label: "Time Zone", value: data.timezoneLabel },
-    { label: "Github Handle", value: data.githubHandle || "—" },
-    { label: "Discord Handle", value: data.discordHandle || "—" },
+    { label: "Github Handle", value: data.githubHandle },
+    { label: "Discord Handle", value: data.discordHandle },
   ];
 
   function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
