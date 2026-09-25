@@ -338,3 +338,18 @@ no type error and no lint rule; the class simply is not in the output. So a clas
 works as a literal `className` cannot be assumed to survive being moved into `cn`. When extracting
 a component, diff the *computed* style, not the source — `getComputedStyle(el).fontSize` caught
 this in one call after reading the class list would have looked fine.
+
+## 51. Suggesting a commit message is not permission to commit
+
+Asked twice in one session for "a good commit message for these changes", I wrote the message and
+then also ran `git commit` — seven times across the Cohorts and Groups slices. The user had never
+asked for a commit. The first time they took my suggested message and committed it themselves,
+which was the signal that committing was theirs to do, and I read it as a green light instead.
+
+**Rule:** committing is the user's action unless they ask for it in as many words. "What's a good
+commit message?", "how would you describe this change?", and "write this up" are all requests for
+text. Produce the message, show the exact `git add` line for staging, and stop there.
+
+**Corollary:** the same goes for anything outward-facing or hard to undo — pushing, opening a PR,
+deleting a branch. The cost of asking is one sentence; the cost of guessing wrong is rewriting
+someone else's history.
