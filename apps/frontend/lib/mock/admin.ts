@@ -20,6 +20,7 @@
  * compared against the design directly.
  */
 
+import { PATHWAY_OPTIONS } from "@/lib/data/pathways";
 import type {
   AdminUser,
   Notice,
@@ -112,14 +113,24 @@ export const usersDirectory: UsersDirectory = {
   ],
 };
 
-export const pathwayDistribution: PathwayDistribution[] = [
-  { pathway: "Mastering Bitcoin", learners: 1000, percent: 58 },
-  { pathway: "Bitcoin from CLI", learners: 200, percent: 12 },
-  { pathway: "Rust for Bitcoiners", learners: 100, percent: 6 },
-  { pathway: "Language Clubs", learners: 300, percent: 18 },
-  { pathway: "Start Your Career in BOSS Challenge", learners: 50, percent: 3 },
-  { pathway: "Open Source Fellowship", learners: 50, percent: 3 },
-];
+/**
+ * Names come from the pathway vocabulary rather than being retyped, so the
+ * dashboard cannot end up naming pathways the Pathways screen does not have.
+ * Only the figures are local to the dashboard.
+ */
+const LEARNERS_BY_PATHWAY: Record<string, { learners: number; percent: number }> = {
+  "mastering-bitcoin": { learners: 1000, percent: 58 },
+  "bitcoin-from-cli": { learners: 200, percent: 12 },
+  "rust-for-bitcoiners": { learners: 100, percent: 6 },
+  "language-clubs": { learners: 300, percent: 18 },
+  "open-source-fellowship": { learners: 50, percent: 3 },
+  "start-your-career-in-boss-challenge": { learners: 50, percent: 3 },
+};
+
+export const pathwayDistribution: PathwayDistribution[] = PATHWAY_OPTIONS.map((option) => ({
+  pathway: option.label,
+  ...LEARNERS_BY_PATHWAY[option.value],
+}));
 
 export const pendingActions: PendingAction[] = [
   {

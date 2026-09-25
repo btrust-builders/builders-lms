@@ -1,30 +1,37 @@
 import Link from "next/link";
 import { cn } from "@/lib/utils";
 
-export type ButtonVariant = "primary" | "secondary";
+export type ButtonVariant = "primary" | "secondary" | "ghost";
 
 const VARIANTS: Record<ButtonVariant, string> = {
   primary:
     "border-primary-600 bg-primary-600 text-white shadow-xs hover:border-primary-700 hover:bg-primary-700",
   secondary: "border-gray-300 bg-white text-gray-700 shadow-xs hover:bg-gray-50",
+  // Borderless row/card actions — the kebabs, edit and delete glyphs. Goes
+  // through Button rather than a bare <button> so they keep the focus ring and
+  // the disabled dimming every other control has.
+  ghost: "border-transparent bg-transparent text-gray-400 hover:bg-gray-50 hover:text-gray-600",
 };
 
 /**
  * Three heights, all straight off Figma: `sm` 40px is the admin toolbar,
  * `md` 44px is the modal footer, `lg` 48px is the auth and onboarding CTA and
- * the default. `icon` is `sm` squared off for a single glyph, as in the
- * topbar's notification bell.
+ * the default. The two icon sizes are both squares: `icon` is `sm` squared off
+ * for a standalone glyph (the topbar bell, the pathway header's Edit), and
+ * `icon-sm` is the 32px borderless glyph the design uses inside table rows and
+ * card action bars, where a 40px hit area would push the row taller.
  *
  * As with the border note below, each height is explicit rather than derived
  * from padding.
  */
-export type ButtonSize = "sm" | "md" | "lg" | "icon";
+export type ButtonSize = "sm" | "md" | "lg" | "icon" | "icon-sm";
 
 const SIZES: Record<ButtonSize, string> = {
   sm: "h-10 px-4 text-sm leading-5",
   md: "h-11 px-[18px] text-base leading-6",
   lg: "h-12 px-5 text-base leading-6",
   icon: "size-10 text-sm leading-5",
+  "icon-sm": "size-8 text-sm leading-5",
 };
 
 export function buttonClasses({

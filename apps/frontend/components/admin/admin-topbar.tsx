@@ -1,16 +1,29 @@
 import { PostNoticeButton } from "@/components/admin/post-notice-dialog";
 import { Bell01, SearchLg } from "@/components/icons";
 import { Badge } from "@/components/ui/badge";
+import { BackLink } from "@/components/ui/back-link";
 import { buttonClasses } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
-export interface AdminTopbarProps {
-  title: string;
+/**
+ * The left-hand side is one or the other, never both, so the two are written as
+ * a union: passing a title alongside a back link used to typecheck and then be
+ * silently dropped, which is how the pathway detail page came to pass one.
+ *
+ * `description` replaces the date and pill with a sentence. The Pathways index
+ * is drawn that way — "Create, edit, and publish learning pathways" — where the
+ * dashboard and users screens show the date and what needs attention.
+ */
+export type AdminHeading =
+  | { title: string; description?: string; back?: never }
+  | { back: { href: string; label: string }; title?: never; description?: never };
+
+export type AdminTopbarProps = AdminHeading & {
   /** Rendered under the title, e.g. "Monday, 22 June." */
   date: string;
   /** The yellow attention pill. Omitted when there is nothing pending. */
   attention?: string;
-}
+};
 
 /**
  * The 64px header both admin screens share — Figma 12489:71753 (dashboard) and
@@ -26,20 +39,28 @@ export interface AdminTopbarProps {
  * the one exception — they are not controls, so they are inert spans instead
  * (see admin-sidebar.tsx).
  */
-export function AdminTopbar({ title, date, attention }: AdminTopbarProps) {
+export function AdminTopbar({ title, date, attention, description, back }: AdminTopbarProps) {
   return (
     <header className="flex items-center justify-between">
-      <div className="flex flex-col gap-1">
-        <h1 className="font-display text-display-sm text-gray-900">{title}</h1>
-        <div className="flex items-center gap-4">
-          <p className="text-sm text-gray-900">{date}</p>
-          {attention ? (
-            <Badge tone="yellow" dot>
-              {attention}
-            </Badge>
-          ) : null}
+      {back ? (
+        <BackLink href={back.href}>{back.label}</BackLink>
+      ) : (
+        <div className="flex flex-col gap-1">
+          <h1 className="font-display text-display-sm text-gray-900">{title}</h1>
+          {description ? (
+            <p className="text-sm text-gray-500">{description}</p>
+          ) : (
+            <div className="flex items-center gap-4">
+              <p className="text-sm text-gray-900">{date}</p>
+              {attention ? (
+                <Badge tone="yellow" dot>
+                  {attention}
+                </Badge>
+              ) : null}
+            </div>
+          )}
         </div>
-      </div>
+      )}
 
       <div className="flex items-center gap-2">
         <Input

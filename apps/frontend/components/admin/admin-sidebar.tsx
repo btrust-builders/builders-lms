@@ -38,6 +38,12 @@ interface NavEntry {
   label: string;
   icon: React.ComponentType<IconProps>;
   href?: string;
+  /**
+   * How `href` decides the active state. Sections default to `prefix` so they
+   * stay lit on their own sub-routes; `exact` is for an href that is a prefix of
+   * its siblings, which is only ever the section root.
+   */
+  match?: "exact" | "prefix";
   badge?: { text: string; tone: "gray" | "dark" };
 }
 
@@ -45,9 +51,9 @@ const GROUPS: { heading: string; items: NavEntry[] }[] = [
   {
     heading: "CORE",
     items: [
-      { label: "Dashboard", icon: BarChartSquare02, href: "/admin" },
+      { label: "Dashboard", icon: BarChartSquare02, href: "/admin", match: "exact" },
       { label: "Users", icon: Users01, href: "/admin/users" },
-      { label: "Pathways", icon: BookOpen01 },
+      { label: "Pathways", icon: BookOpen01, href: "/admin/pathways" },
       { label: "Cohorts", icon: Award01 },
       { label: "Groups", icon: Folder },
     ],
@@ -86,6 +92,18 @@ const GROUPS: { heading: string; items: NavEntry[] }[] = [
 ];
 
 const ITEM_BASE = "flex w-full items-center gap-2 rounded-md px-3 py-2 text-left";
+
+/**
+ * A section stays lit on its own sub-routes — `/admin/pathways/[id]` must keep
+ * Pathways highlighted — so `prefix` is the default. Dashboard opts out, since
+ * `/admin` prefixes every other route and would otherwise never go dark.
+ */
+function isActive(entry: NavEntry, pathname: string) {
+  const { href, match = "prefix" } = entry;
+  if (!href) return false;
+  if (match === "exact") return pathname === href;
+  return pathname === href || pathname.startsWith(`${href}/`);
+}
 
 function NavItem({ entry, active }: { entry: NavEntry; active: boolean }) {
   const { label, icon: Icon, href, badge } = entry;
@@ -156,12 +174,7 @@ export function AdminSidebar({ pathname, user }: AdminSidebarProps) {
             <div key={group.heading} className="flex flex-col gap-2">
               <h2 className="text-xs text-gray-300">{group.heading}</h2>
               {group.items.map((entry) => (
-                <NavItem
-                  key={entry.label}
-                  entry={entry}
-                  // Exact match only: /admin must not light up on /admin/users.
-                  active={entry.href === pathname}
-                />
+                <NavItem key={entry.label} entry={entry} active={isActive(entry, pathname)} />
               ))}
             </div>
           ))}

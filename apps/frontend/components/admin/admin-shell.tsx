@@ -1,14 +1,13 @@
 import { AdminSidebar } from "@/components/admin/admin-sidebar";
-import { AdminTopbar } from "@/components/admin/admin-topbar";
+import { AdminTopbar, type AdminHeading } from "@/components/admin/admin-topbar";
 import { adminDisplayRole, todayLabel } from "@/lib/admin-display";
 import { pendingActionsCount } from "@/lib/mock/admin";
 import { requireAdmin } from "@/lib/session";
 
-export interface AdminShellProps {
+export type AdminShellProps = AdminHeading & {
   pathname: string;
-  title: string;
   children: React.ReactNode;
-}
+};
 
 /**
  * Frame for every admin screen — the 265px sidebar beside a 1175px body padded
@@ -36,7 +35,7 @@ export interface AdminShellProps {
  * it would trade the document scroll for an inner one, which is the case
  * mobile browsers handle worst against a collapsing URL bar.
  */
-export async function AdminShell({ pathname, title, children }: AdminShellProps) {
+export async function AdminShell({ pathname, children, ...heading }: AdminShellProps) {
   const user = await requireAdmin();
   return (
     <div className="flex min-h-screen bg-gray-50 lg:h-screen lg:overflow-hidden">
@@ -49,7 +48,7 @@ export async function AdminShell({ pathname, title, children }: AdminShellProps)
       <div className="min-w-0 flex-1 lg:overflow-y-auto">
         <div className="flex flex-col gap-8 p-8">
           <AdminTopbar
-            title={title}
+            {...heading}
             date={todayLabel()}
             attention={`${pendingActionsCount} items need your attention`}
           />

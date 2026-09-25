@@ -1,7 +1,8 @@
 "use client";
 
-import { useState } from "react";
 import { DotsVertical } from "@/components/icons";
+import { Button } from "@/components/ui/button";
+import { useRowSelection } from "@/components/admin/use-row-selection";
 import { Avatar } from "@/components/ui/avatar";
 import { Badge, type BadgeTone } from "@/components/ui/badge";
 import { Flag } from "@/components/ui/flag";
@@ -11,10 +12,9 @@ import type { AdminUser, UserStatus } from "@/lib/types/admin";
 /**
  * The user directory table — Figma 12489:72144.
  *
- * `"use client"` only because of row selection; everything else on the page is
- * a server component. Selection is local state rather than a URL param: it is
- * transient, and putting seven checkbox ids in the query string would make the
- * page's own links unshareable.
+ * `"use client"` only because of row selection, which it shares with the
+ * pathway learners table through `useRowSelection`; everything else on the page
+ * is a server component.
  *
  * Figma lays this out as seven vertical "Column" frames because that is how its
  * auto-layout works. It is a real `<table>` here — it is tabular data, and the
@@ -34,16 +34,7 @@ function roleTone(label: string): BadgeTone {
 }
 
 export function UsersTable({ users }: { users: AdminUser[] }) {
-  const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
-
-  const allSelected = users.length > 0 && selected.size === users.length;
-  const toggleAll = () => setSelected(allSelected ? new Set() : new Set(users.map((u) => u.id)));
-  const toggleOne = (id: string) =>
-    setSelected((prev) => {
-      const next = new Set(prev);
-      if (!next.delete(id)) next.add(id);
-      return next;
-    });
+  const { selected, allSelected, toggleAll, toggleOne } = useRowSelection(users.map((u) => u.id));
 
   return (
     <Table>
@@ -116,14 +107,14 @@ export function UsersTable({ users }: { users: AdminUser[] }) {
                 <Badge tone={status.tone}>{status.label}</Badge>
               </TableCell>
               <TableCell>
-                <button
-                  type="button"
+                <Button
+                  variant="ghost"
+                  size="icon-sm"
                   disabled
                   aria-label={`Actions for ${user.name}`}
-                  className="flex size-8 items-center justify-center rounded-md text-gray-400 disabled:pointer-events-none"
                 >
                   <DotsVertical />
-                </button>
+                </Button>
               </TableCell>
             </TableRow>
           );

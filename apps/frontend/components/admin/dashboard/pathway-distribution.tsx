@@ -1,5 +1,6 @@
 import { Badge } from "@/components/ui/badge";
 import { Card, CardHeader } from "@/components/ui/card";
+import { ProgressBar } from "@/components/ui/progress-bar";
 import type { PathwayDistribution } from "@/lib/types/admin";
 
 /**
@@ -27,19 +28,7 @@ export function PathwayDistributionCard({ items }: { items: PathwayDistribution[
                 <Badge>{item.percent}%</Badge>
               </div>
             </div>
-            <div
-              role="progressbar"
-              aria-label={item.pathway}
-              aria-valuenow={item.percent}
-              aria-valuemin={0}
-              aria-valuemax={100}
-              className="h-2 w-full overflow-hidden rounded bg-gray-100"
-            >
-              <div
-                className="h-full rounded bg-secondary-500"
-                style={{ width: `${item.percent}%` }}
-              />
-            </div>
+            <ProgressBar value={item.percent} label={item.pathway} />
           </div>
         ))}
       </div>

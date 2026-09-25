@@ -1,18 +1,11 @@
 import { AdminShell } from "@/components/admin/admin-shell";
+import { SearchFilterRow } from "@/components/admin/search-filter-row";
 import { UsersTable } from "@/components/admin/users-table";
 import { InviteUsersButton } from "@/components/admin/invite-users-dialog";
-import {
-  Award01,
-  BookOpen01,
-  ChevronDown,
-  SearchLg,
-  Users01,
-  UsersCheck,
-} from "@/components/icons";
+import { Award01, BookOpen01, ChevronDown, Users01, UsersCheck } from "@/components/icons";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardHeader } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
 import { Pagination } from "@/components/ui/pagination";
 import { StatCard } from "@/components/ui/stat-card";
 import { usersDirectory } from "@/lib/mock/admin";
@@ -87,24 +80,7 @@ export default async function AdminUsersPage({ searchParams }: { searchParams: S
             }
             divider
           />
-          <div className="flex items-center gap-2 pb-4">
-            <Input
-              type="search"
-              id="user-directory-search"
-              name="q"
-              disabled
-              aria-label="Search users"
-              placeholder="Search users, country, pathways, ..."
-              leadingIcon={<SearchLg className="text-gray-400" />}
-              containerClassName="min-w-0 flex-1"
-              controlClassName="h-10 shadow-none"
-              className="text-sm placeholder:text-gray-400"
-            />
-            <Button variant="secondary" size="sm" disabled>
-              Filter
-              <ChevronDown className="size-5" />
-            </Button>
-          </div>
+          <SearchFilterRow id="user-directory-search" label="Search users" className="pb-4" />
         </div>
 
         <UsersTable users={users} />
