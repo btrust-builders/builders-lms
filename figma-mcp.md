@@ -517,3 +517,31 @@ lesson 50's `extendTailwindMerge` step is genuinely a no-op rather than merely f
 - **Whether groups are unreachable for self-paced pathways.** The page is titled "Live Cohort
   Groups" and the card "Live Cohort Homegroups", but the cohort tab bar lists cohorts without
   indicating mode.
+
+## Session 8, Pass 2 — Auto-generate + Group Details
+
+No new MCP calls; the band was surveyed in Pass 1 and `stars-02` was already lifted.
+
+| Design | Implementation | Reason |
+|---|---|---|
+| "Mastering Botcoin" in the detail's supporting line | "Mastering Bitcoin" | A *pathway* name, from the one vocabulary. The same call as "Landuage Clubs". |
+| "Auto-generate group for all cohort", "accross all cohorts" | "…for all cohorts", "across" | Misspelling and noun agreement. Verb agreement and sentence structure left alone. |
+| Detail contradicts itself four ways — header badge "3/5 members", card badge "33", 3 rows drawn, 10 pages offered | One number, from membership, in all four places | Lesson 38. |
+| Table columns 286/128/125/252/139/113/68 | The repo's 280/130/140/220/160/120/61 kept | Tuned so the longest fixture email does not ellipsise; re-tuning would repaint the pathway and cohort screens for the same table. |
+| `trash-03` | `Trash01` | The precedent recorded for `trash-04`. |
+| The all-cohorts modal's featured disc carries `stars-02` where the rest of the band carries `folder` | Implemented as drawn | Deliberate, not a slip. Recorded so nobody normalises it later. |
+| One "Link Discord" field for a run that creates many groups | Treated as a base; group *n* gets `base-<letter>` | The comp's own placeholder ends in the first group's letter, and there is no per-group edit surface, so a value landing only on the first would be a dead end. **Raise with the designer.** |
+| "Capacity (Optional)" | Always submits a number, defaulted to 5 | `CapacityInput` floors an empty box to its minimum by design, so optional-as-blank is unrepresentable. |
+| No Title field and no group-count field on Auto-generate | Names generated (Homegroup A, B, C…), count = `ceil(unassigned / capacity)` | As the modal's own copy says. |
+| No error state for "this cohort already has groups" | Additive top-up, with a message under Select Cohort when there is nothing to place | The comp draws no error state at all. Wipe-and-regroup and filling existing groups' spare seats were both rejected: each mutates curated data with no confirmation, and neither is drawn. |
+| No result state for either run | The index behind the modal is the result | Why the menu lives on the index, and why revalidating `/admin/groups` is load-bearing. **Raise with the designer.** |
+| Roster header draws two buttons | A third, disabled **Bulk actions**, added | The table draws checkboxes and a select-all with nothing to act on them — the inverse of the cohort faculty card's call. |
+| No empty state drawn for the Roster | `EmptyState` | A group with no members is one click away. |
+| "Delete" drawn with no confirmation | **Wired**, behind a confirm with no Figma node | Unlike the cohort's Archive there is a correct place to land and nothing is stranded: `deleteGroup` clears each member's `homegroup` first. It is also the only undo for an all-cohorts run. **Raise with the designer.** |
+| Menu panel drawn 8px below its trigger | Flush, as `DropdownMenu` places every other menu in the admin | Consistency with the eleven menus already shipped beats the 8px. |
+| Auto-assign learners / Assign Learners / the header pencil / Filter / Search | Drawn, `disabled` | Each needs a picker or an edit surface that does not exist. Auto-assign in particular has a *plausible* wiring, which is the problem — the comp gives it no modal and no copy, so which learners and from where are unspecified. |
+
+**One a11y fix that is ours, not the design's:** closing either Auto-generate dialog left focus on
+`<body>`. `<dialog>` restores focus to whatever held it when `showModal()` ran, and that was a menu
+item inside a popover which had since closed. The menu now returns focus to its trigger. No other
+dialog in the admin needs this, because the others open straight from a button.

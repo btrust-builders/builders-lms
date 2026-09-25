@@ -1,3 +1,5 @@
+import type { LearnerRow } from "@/lib/types/learners";
+
 /**
  * Shapes for the Groups admin screens, written as the API responses they will
  * become. Kept out of lib/mock/groups.ts so the fixtures stay deletable in one
@@ -59,4 +61,13 @@ export interface GroupRow extends Group {
   pathwayTitle: string;
   memberCount: number;
   members: GroupMemberRef[];
+}
+
+/** What the detail endpoint returns. Counts derive from membership, as above. */
+export interface GroupDetail {
+  group: GroupRow;
+  /** The current page of the roster. */
+  members: LearnerRow[];
+  memberTotal: number;
+  memberPages: number;
 }

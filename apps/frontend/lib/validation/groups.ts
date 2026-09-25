@@ -70,3 +70,20 @@ export const createGroupSchema = z
   });
 
 export type CreateGroupInput = z.infer<typeof createGroupSchema>;
+
+/**
+ * Auto-generate, specific cohort — Figma 12489:74656.
+ *
+ * Both optional fields are optional in the comp's own labels. Capacity always
+ * submits a number because `CapacityInput` floors an empty box to its minimum
+ * by design, so "optional" means "defaulted" rather than "may be blank".
+ */
+export const autoGenerateSchema = z.object({
+  cohortId: z.string().trim().min(1, "Choose a cohort"),
+  discordChannel: discordChannel.default(""),
+  capacity: z.coerce
+    .number()
+    .int("Capacity must be a whole number")
+    .min(MIN_GROUP_CAPACITY, `Capacity must be at least ${MIN_GROUP_CAPACITY}`)
+    .max(MAX_GROUP_CAPACITY, `Capacity cannot exceed ${MAX_GROUP_CAPACITY}`),
+});

@@ -1,9 +1,9 @@
 import { AdminShell } from "@/components/admin/admin-shell";
+import { AutoGenerateMenu } from "@/components/admin/group/auto-generate-menu";
 import { CreateGroupButton } from "@/components/admin/group/create-group-dialog";
 import { GroupCard } from "@/components/admin/group/group-card";
-import { Folder, Stars02 } from "@/components/icons";
+import { Folder } from "@/components/icons";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
 import { Card, CardHeader } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Tabs, type TabItem } from "@/components/ui/tabs";
@@ -43,6 +43,7 @@ export default async function AdminGroupsPage({ searchParams }: { searchParams: 
   const rows = groupRows(cohort?.id);
   const counts = groupCounts(rows);
   const cohortCount = cohort ? 1 : counts.cohorts;
+  const cohortOptions = cohortRows().map((c) => ({ value: c.id, label: c.title }));
 
   const tabs: TabItem[] = [
     { key: "", label: "All", href: "/admin/groups" },
@@ -76,15 +77,11 @@ export default async function AdminGroupsPage({ searchParams }: { searchParams: 
             }
             actions={
               <>
-                {/* Both Auto-generate modals are the next slice. */}
-                <Button variant="secondary" size="sm" disabled>
-                  <Stars02 className="size-5" />
-                  Auto-generate
-                </Button>
-                <CreateGroupButton
-                  size="sm"
-                  cohortOptions={cohortRows().map((c) => ({ value: c.id, label: c.title }))}
+                <AutoGenerateMenu
+                  cohortOptions={cohortOptions}
+                  defaultCohortId={cohort?.id}
                 />
+                <CreateGroupButton size="sm" cohortOptions={cohortOptions} />
               </>
             }
             divider

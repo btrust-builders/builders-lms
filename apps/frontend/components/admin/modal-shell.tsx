@@ -1,5 +1,5 @@
 import type { IconProps } from "@/components/icons";
-import { Button } from "@/components/ui/button";
+import { Button, type ButtonVariant } from "@/components/ui/button";
 
 export interface ModalShellProps {
   /** Id of the heading, matching the Dialog's `labelledBy`. */
@@ -9,9 +9,15 @@ export interface ModalShellProps {
   /** Optional: Create Cohort draws no supporting line under its title. */
   description?: string;
   submitLabel: string;
+  /**
+   * `danger` for a destructive confirm. A near-black primary button labelled
+   * "Delete" beside a white "Cancel" is a real misread risk.
+   */
+  submitVariant?: ButtonVariant;
   pending?: boolean;
   onCancel: () => void;
-  children: React.ReactNode;
+  /** Optional: a confirmation dialog has no fields, only a question. */
+  children?: React.ReactNode;
 }
 
 /**
@@ -26,6 +32,7 @@ export function ModalShell({
   title,
   description,
   submitLabel,
+  submitVariant = "primary",
   pending = false,
   onCancel,
   children,
@@ -47,16 +54,22 @@ export function ModalShell({
           </div>
         </div>
 
+        {/* One rule when there are no fields — two of them 0px apart would
+            draw as a 2px double line across a confirmation panel. */}
         <hr className="border-gray-200" />
-        <div className="flex flex-col gap-4">{children}</div>
-        <hr className="border-gray-200" />
+        {children ? (
+          <>
+            <div className="flex flex-col gap-4">{children}</div>
+            <hr className="border-gray-200" />
+          </>
+        ) : null}
       </div>
 
       <div className="flex justify-end gap-3">
         <Button variant="secondary" size="md" onClick={onCancel} disabled={pending}>
           Cancel
         </Button>
-        <Button type="submit" size="md" loading={pending}>
+        <Button type="submit" size="md" variant={submitVariant} loading={pending}>
           {submitLabel}
         </Button>
       </div>

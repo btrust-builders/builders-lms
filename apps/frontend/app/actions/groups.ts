@@ -1,12 +1,22 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
 import { cohortRoster, getCohort } from "@/lib/mock/cohorts";
-import { addGroup, groups } from "@/lib/mock/groups";
+import {
+  addGroup,
+  autoGenerateForAllCohorts,
+  autoGenerateForCohort,
+  deleteGroup,
+  groups,
+  removeGroupMember,
+  setGroupMemberStatus,
+} from "@/lib/mock/groups";
 import { requireAdmin } from "@/lib/session";
 import type { ActionState } from "@/lib/types/action-state";
 import { formText, invalid } from "@/lib/validation/form-errors";
-import { createGroupSchema } from "@/lib/validation/groups";
+import { DEFAULT_GROUP_CAPACITY } from "@/lib/validation/group-options";
+import { autoGenerateSchema, createGroupSchema } from "@/lib/validation/groups";
 
 /** What the Create Group picker renders. Not a `LearnerRow` — it needs three fields. */
 export interface LearnerOption {
@@ -79,4 +89,93 @@ export async function createGroup(
   revalidatePath("/admin/groups");
   if (learnerIds.length > 0) revalidatePath("/admin/cohorts/[id]", "page");
   return null;
+}
+
+/* ------------------------------ Auto-generate ----------------------------- */
+
+/**
+ * Every one of these writes `LearnerRow.homegroup`, so they revalidate the
+ * cohort detail as the ROUTE pattern: it resolves by id or slug, and a single
+ * concrete path would miss half the URLs it renders under.
+ */
+function revalidateGroupsAndCohorts() {
+  revalidatePath("/admin/groups");
+  revalidatePath("/admin/cohorts/[id]", "page");
+}
+
+export async function autoGenerateForCohortAction(
+  _prevState: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  await requireAdmin();
+
+  const parsed = autoGenerateSchema.safeParse({
+    cohortId: formText(formData, "cohortId"),
+    discordChannel: formText(formData, "discordChannel"),
+    capacity: formText(formData, "capacity"),
+  });
+  if (!parsed.success) return invalid(parsed.error);
+  const { cohortId, discordChannel, capacity } = parsed.data;
+
+  const cohort = getCohort(cohortId);
+  if (!cohort) {
+    const message = "That cohort no longer exists";
+    return { error: message, fieldErrors: { cohortId: [message] } };
+  }
+
+  const result = autoGenerateForCohort(cohort.id, capacity, discordChannel);
+  if (result.created.length === 0) {
+    // The comp draws no error state at all, so this says what happened rather
+    // than closing on a run that did nothing.
+    const message =
+      result.reason === "at-capacity"
+        ? "There is no room for more groups"
+        : `Every learner in ${cohort.title} is already in a group`;
+    return { error: message, fieldErrors: { cohortId: [message] } };
+  }
+
+  revalidateGroupsAndCohorts();
+  return null;
+}
+
+/**
+ * The all-cohorts run. Takes no input — the comp draws a confirmation, not a
+ * form — but keeps the `(prevState, formData)` shape so `ModalShell`'s pending
+ * state and disabled Cancel work with no special casing.
+ */
+export async function autoGenerateForAllCohortsAction(): Promise<ActionState> {
+  await requireAdmin();
+  const result = autoGenerateForAllCohorts(DEFAULT_GROUP_CAPACITY);
+  if (result.created.length === 0) {
+    return { error: "Every learner is already in a group" };
+  }
+  revalidateGroupsAndCohorts();
+  return null;
+}
+
+/* -------------------------------- Detail ---------------------------------- */
+
+export async function suspendGroupMemberAction(groupId: string, learnerId: string) {
+  await requireAdmin();
+  setGroupMemberStatus(groupId, learnerId, "suspended");
+  revalidateGroupsAndCohorts();
+  revalidatePath("/admin/groups/[id]", "page");
+}
+
+/** "Delete user" on this screen means "remove from this group" — see the adapter. */
+export async function removeGroupMemberAction(groupId: string, learnerId: string) {
+  await requireAdmin();
+  removeGroupMember(groupId, learnerId);
+  revalidateGroupsAndCohorts();
+  revalidatePath("/admin/groups/[id]", "page");
+}
+
+export async function deleteGroupAction(groupId: string) {
+  await requireAdmin();
+  deleteGroup(groupId);
+  revalidateGroupsAndCohorts();
+  // Deliberately NOT revalidating /admin/groups/[id] first — that would render
+  // a notFound() frame on the way out. `redirect` throws, so the caller must
+  // not wrap this in try/catch or it swallows NEXT_REDIRECT.
+  redirect("/admin/groups");
 }

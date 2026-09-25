@@ -652,6 +652,18 @@ into a shared component; two passes.
       every pathway, so its `deleteLearner` removes a person everywhere; repeating that here
       would have made "remove from this cohort" mean "remove from all of them".
 
+### Found while building Pass 2
+
+- [x] **A name collision in the generator.** Naming from the *count* of existing groups is only
+      safe while the letters are contiguous: delete C from A–E and four groups remain, so the
+      next name computes to "E" — which already exists. Two groups with one name is unfixable
+      downstream, because `homegroup` IS that name. It picks the first unused letter now, which
+      also fills gaps left by a delete. Verified against exactly that sequence.
+- [x] **Focus was lost on closing an Auto-generate dialog.** `<dialog>` restores focus to
+      whatever held it when `showModal()` ran, and that was a menu item inside a popover that had
+      since closed — so it landed on `<body>`. The menu returns focus to its trigger now.
+      Measured, not assumed; no other dialog needs it because the others open from a button.
+
 ## Deliberately not done
 
 - The pathway overview's faculty kebab stays disabled. The specimens match the cohort one, but
@@ -726,13 +738,15 @@ and Delete (behind a confirm), but **not** autofill.
 
 ## Pass 2 — Auto-generate and `/admin/groups/[id]`
 
-- [ ] `auto-generate-menu.tsx` + the two modals; the menu→dialog top-layer handoff
-- [ ] The generator: additive only, `ceil(unassigned/capacity)`, letters continue, seeded shuffle
-      + round-robin deal, "everyone is already grouped" when there is nothing to do
-- [ ] `app/admin/groups/[id]/page.tsx` + header / roster card / members-table adapter
-- [ ] Delete, behind a confirm; `deleteGroup` clears `homegroup` so nobody is stranded
-- [ ] `ModalShell` gains optional `children` and `submitVariant`
-- [ ] Flip the card's "View" from disabled to a `Link`
+- [x] `auto-generate-menu.tsx` + the two modals; the handoff verified — popover fully gone,
+      dialog `:modal`, focus inside it
+- [x] The generator: additive only, `ceil(unassigned/capacity)`, seeded shuffle + round-robin
+      deal, "everyone is already grouped" when there is nothing to do
+- [x] `app/admin/groups/[id]/page.tsx` + header / roster card / members-table adapter
+- [x] Delete, behind a confirm; verified end to end — redirects to the index and the
+      ex-members' Homegroup cells clear on the cohort detail
+- [x] `ModalShell` gains optional `children` and `submitVariant`; Create Cohort pixel-identical
+- [x] Flip the card's "View" from disabled to a `Link`
 
 ## Deliberately not done
 

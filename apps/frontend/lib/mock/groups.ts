@@ -1,8 +1,9 @@
 import { pathwayLabel } from "@/lib/data/pathways";
 import { cohortRoster, cohorts, getCohort } from "@/lib/mock/cohorts";
 import { uniqueSlug } from "@/lib/mock/slug";
-import type { Group, GroupMemberRef, GroupRow } from "@/lib/types/groups";
+import type { Group, GroupDetail, GroupMemberRef, GroupRow } from "@/lib/types/groups";
 import type { LearnerRow } from "@/lib/types/learners";
+import { groupName } from "@/lib/group-display";
 import { MAX_GROUP_AVATARS, NEW_SEGMENT } from "@/lib/validation/group-options";
 
 /**
@@ -305,4 +306,189 @@ export function addGroup(input: NewGroup): Group | null {
   MEMBERS.set(group.id, []);
   if (input.learnerIds.length > 0) assignMembers(group, input.learnerIds);
   return group;
+}
+
+/* ------------------------------ Detail screen ----------------------------- */
+
+const PAGE_SIZE = 10;
+
+export function groupMemberPages(idOrSlug: string) {
+  const group = groups.find((g) => g.id === idOrSlug || g.slug === idOrSlug);
+  if (!group) return 1;
+  return Math.max(1, Math.ceil(groupMemberCount(group.id) / PAGE_SIZE));
+}
+
+export function getGroupDetail(idOrSlug: string, page = 1): GroupDetail | null {
+  const row = getGroup(idOrSlug);
+  if (!row) return null;
+  const members = groupMembers(row.id);
+  const memberPages = Math.max(1, Math.ceil(members.length / PAGE_SIZE));
+  const safePage = Math.min(Math.max(1, page), memberPages);
+  return {
+    group: row,
+    members: members.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE),
+    memberTotal: members.length,
+    memberPages,
+  };
+}
+
+export function setGroupMemberStatus(
+  groupId: string,
+  learnerId: string,
+  status: LearnerRow["status"],
+) {
+  const learner = groupMembers(groupId).find((l) => l.id === learnerId);
+  if (learner) learner.status = status;
+}
+
+/** Removing from a group leaves the learner enrolled in their cohort. */
+export function removeGroupMember(groupId: string, learnerId: string) {
+  const group = groups.find((g) => g.id === groupId);
+  if (!group) return;
+  MEMBERS.set(group.id, groupMemberIds(group.id).filter((id) => id !== learnerId));
+  const learner = cohortRoster(group.cohortId).find((l) => l.id === learnerId);
+  if (learner) learner.homegroup = "";
+}
+
+/**
+ * Deletes the group and hands its members back to the cohort, ungrouped.
+ *
+ * Clearing `homegroup` first is what makes Delete safe to wire at all: without
+ * it every member would be left labelled for a group that no longer exists,
+ * which is the stranding that keeps the cohort's Archive button disabled.
+ */
+export function deleteGroup(idOrSlug: string) {
+  const index = groups.findIndex((g) => g.id === idOrSlug || g.slug === idOrSlug);
+  if (index === -1) return false;
+  const [group] = groups.splice(index, 1);
+  const ids = new Set(MEMBERS.get(group.id) ?? []);
+  MEMBERS.delete(group.id);
+  for (const learner of cohortRoster(group.cohortId)) {
+    if (ids.has(learner.id)) learner.homegroup = "";
+  }
+  return true;
+}
+
+/**
+ * Deterministic shuffle. `Math.random()` would make the page unscreenshottable
+ * twice and every diff meaningless; mulberry32 seeded from the cohort gives the
+ * same deal every time for the same inputs.
+ */
+function shuffled<T>(items: readonly T[], seed: number): T[] {
+  let a = seed >>> 0;
+  const rand = () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+  const out = [...items];
+  for (let i = out.length - 1; i > 0; i--) {
+    const j = Math.floor(rand() * (i + 1));
+    [out[i], out[j]] = [out[j], out[i]];
+  }
+  return out;
+}
+
+const hash = (s: string) => {
+  let h = 2166136261;
+  for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619);
+  return h >>> 0;
+};
+
+export interface AutoGenerateResult {
+  created: Group[];
+  assigned: number;
+  /** Set when there was nothing to place. */
+  reason?: "no-cohort" | "all-assigned" | "at-capacity";
+}
+
+/**
+ * ADDITIVE ONLY, and that is what makes an unbounded bulk write acceptable.
+ *
+ * It groups the learners who are not in a group yet and never touches one that
+ * exists, so the worst outcome is some new records — each individually
+ * deletable, and deleting one hands its members back. Wipe-and-regroup and
+ * "fill the spare seats in existing groups" were both considered and rejected:
+ * each mutates curated data with no confirmation, and neither is drawn.
+ *
+ * Names continue from the cohort's existing groups — A..E present means the
+ * next is F — so a letter is never reused and nothing is renumbered.
+ *
+ * Learners are dealt round-robin rather than chunked. Chunking 41 at capacity 5
+ * gives eight groups of five and one of one; dealing gives five of five and
+ * four of four, and a group of one is not a group.
+ */
+export function autoGenerateForCohort(
+  cohortId: string,
+  capacity: number,
+  discordBase: string | null,
+): AutoGenerateResult {
+  const cohort = getCohort(cohortId);
+  if (!cohort) return { created: [], assigned: 0, reason: "no-cohort" };
+
+  const pending = unassignedLearners(cohort.id);
+  if (pending.length === 0) return { created: [], assigned: 0, reason: "all-assigned" };
+
+  const taken = new Set(
+    groups.filter((g) => g.cohortId === cohort.id).map((g) => g.name.toLowerCase()),
+  );
+  const room = Math.max(0, MAX_FIXTURES - groups.length);
+  const wanted = Math.ceil(pending.length / capacity);
+  const count = Math.min(wanted, room);
+  if (count === 0) return { created: [], assigned: 0, reason: "at-capacity" };
+
+  // The first UNUSED name, not the nth. Counting works only while the letters
+  // are contiguous: delete C from A-E and four groups remain, so the count
+  // would name the next one "Homegroup E" — which already exists. Two groups
+  // with one name is unfixable downstream, because `homegroup` is that name.
+  // Filling a gap left by a delete is fine; the group is gone.
+  let next = 0;
+  const created: Group[] = [];
+  for (let i = 0; i < count; i++) {
+    while (taken.has(groupName(next).toLowerCase())) next += 1;
+    const name = groupName(next);
+    taken.add(name.toLowerCase());
+    const group = addGroup({
+      name,
+      cohortId: cohort.id,
+      capacity,
+      // One field, many groups: the channel is treated as a base and each
+      // group takes its own letter. The comp's own placeholder ends in the
+      // first group's letter, and there is no per-group edit surface, so a
+      // value landing only on the first would be a dead end.
+      discordChannel: discordBase ? `${discordBase}-${name.split(" ")[1].toLowerCase()}` : null,
+      learnerIds: [],
+    });
+    if (group) created.push(group);
+  }
+  if (created.length === 0) return { created: [], assigned: 0, reason: "at-capacity" };
+
+  const deal: string[][] = created.map(() => []);
+  shuffled(pending, hash(cohort.id) ^ taken.size).forEach((learner, i) => {
+    if (i < created.length * capacity) deal[i % created.length].push(learner.id);
+  });
+  created.forEach((group, i) => assignMembers(group, deal[i]));
+
+  return { created, assigned: deal.reduce((n, ids) => n + ids.length, 0) };
+}
+
+/** The same run across every cohort that has anyone waiting. */
+export function autoGenerateForAllCohorts(capacity: number): AutoGenerateResult & { cohorts: number } {
+  const created: Group[] = [];
+  let assigned = 0;
+  let touched = 0;
+  for (const cohort of cohorts) {
+    const result = autoGenerateForCohort(cohort.id, capacity, null);
+    if (result.created.length === 0) continue;
+    touched += 1;
+    created.push(...result.created);
+    assigned += result.assigned;
+  }
+  return {
+    created,
+    assigned,
+    cohorts: touched,
+    reason: created.length === 0 ? "all-assigned" : undefined,
+  };
 }
