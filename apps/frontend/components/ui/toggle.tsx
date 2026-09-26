@@ -1,7 +1,17 @@
+"use client";
+
+import { useEffect, useRef } from "react";
 import { cn } from "@/lib/utils";
 
 export interface ToggleProps {
   checked: boolean;
+  /**
+   * Makes the switch a real form field. A checked box submits `"on"`, which is
+   * what a server action reading `formData.get(name) !== null` expects — so a
+   * caller inside a `<form action>` should pass this rather than mirroring the
+   * value into a hidden input beside it.
+   */
+  name?: string;
   onChange: (checked: boolean) => void;
   /** Visible text beside the switch, e.g. "Published". */
   label: string;
@@ -16,11 +26,29 @@ export interface ToggleProps {
 }
 
 /**
- * The Published / Unpublished switch in the pathway detail header
- * (Figma 12489:80605).
+ * The switch used by the pathway and cohort publish headers, the Create
+ * Cohort and Create Group dialogs, the wizard's curriculum step and the
+ * Integrations connect dialog (first drawn as Figma 12489:80605).
  *
  * A real checkbox under a drawn track, so it is keyboard operable and announced
  * as a switch without reimplementing any of that.
+ *
+ * THE RE-ASSERT, and why it is here rather than at a call site: React resets a
+ * `<form action>`'s fields once the action settles, INCLUDING on a validation
+ * failure. For this checkbox the reset restores the `checked` attribute it was
+ * mounted with, and React does not write the property back because its own
+ * value has not changed between the pre-submit and post-settle renders — so
+ * there is no diff to flush. The drawn track still reads from `checked` and is
+ * correct, and the submitted value is correct, but the real `<input>`
+ * underneath is stale: **a screen reader announces the opposite of what is on
+ * screen.**
+ *
+ * Measured in the Integrations connect dialog — track `gray-300` and knob left
+ * while `input.checked === true`. It was already live in Create Cohort's "Add
+ * Faculty" switch, which sits in a `<form action>` too. This is the same
+ * mechanism as the `<select>` re-assert in `create-cohort-dialog.tsx`: React
+ * renders no `checked`/`selected` attribute for a controlled field, so after a
+ * reset there is nothing to restore from and nothing to trigger a write.
  */
 export function Toggle({
   checked,
@@ -28,7 +56,19 @@ export function Toggle({
   label,
   disabled = false,
   bordered = true,
+  name,
 }: ToggleProps) {
+  const ref = useRef<HTMLInputElement>(null);
+  // No dependency array on purpose, and `[checked]` would NOT work: the reset
+  // is precisely the case where `checked` did not change, so an effect keyed on
+  // it would skip the one render that needs it. The reset happens outside
+  // React's knowledge, so the check runs after every render — one comparison,
+  // and a write only when they have diverged.
+  useEffect(() => {
+    const input = ref.current;
+    if (input && input.checked !== checked) input.checked = checked;
+  });
+
   return (
     <label
       className={cn(
@@ -41,6 +81,8 @@ export function Toggle({
     >
       <span className="text-sm font-medium text-gray-700">{label}</span>
       <input
+        ref={ref}
+        name={name}
         type="checkbox"
         role="switch"
         checked={checked}
