@@ -12,9 +12,8 @@
  * replacing them is one `serverFetch` per section and no change to any
  * component:
  *
- *     const notices = latestNotices;                       // today
- *     const notices = await serverFetch<Notice[]>(         // later
- *       "/admin/notices", { token });
+ * Notices used to live here too; they moved to `lib/mock/notices.ts` when they
+ * got their own page.
  *
  * Content is copied from the Figma frames so the implementation can be
  * compared against the design directly.
@@ -23,7 +22,6 @@
 import { PATHWAY_OPTIONS } from "@/lib/data/pathways";
 import type {
   AdminUser,
-  Notice,
   PathwayDistribution,
   PendingAction,
   UsersDirectory,
@@ -185,30 +183,6 @@ export const pendingActions: PendingAction[] = [
 
 export const pendingActionsCount = 24;
 
-export const latestNotices: Notice[] = [
-  {
-    id: "1",
-    kind: "Announcement",
-    age: "2 days ago",
-    title: "Bitcoin Seminar #24 Scheduled",
-    body: "Join us this Friday as we review recent PRs in Bitcoin Core and discuss BIP324 updates. Prepare your questions!",
-  },
-  {
-    id: "2",
-    kind: "Deadline",
-    age: "7 days ago",
-    title: "Week 4 Exercise Submission Due",
-    body: "A reminder for the Live Cohort students: your raw transaction scripting scripts must be submitted by Monday 12:00 UTC.",
-  },
-  {
-    id: "3",
-    kind: "Resources",
-    age: "2026-06-12",
-    title: "Updated bitcoin-cli Reference Guide",
-    body: "We've added a cheat sheet for transaction encoding commands to the CLI resources page.",
-  },
-];
-
 /* ------------------------------------------------------------------------- *
  * Mutators
  *
@@ -223,21 +197,11 @@ export const latestNotices: Notice[] = [
  * ------------------------------------------------------------------------- */
 
 /**
- * How many fixtures each list keeps. Without a cap these module-scope arrays
- * grow for the life of the process, so every notice posted and every address
- * invited would be added to every later response, for every user.
+ * How many fixtures the list keeps. Without a cap this module-scope array grows
+ * for the life of the process, so every address invited would be added to every
+ * later response, for every user.
  */
 const MAX_FIXTURES = 20;
-
-/** Newest first, matching how the panel reads. */
-export function addNotice(notice: Omit<Notice, "id" | "age">) {
-  latestNotices.unshift({
-    ...notice,
-    id: crypto.randomUUID(),
-    age: "just now",
-  });
-  latestNotices.length = Math.min(latestNotices.length, MAX_FIXTURES);
-}
 
 /**
  * An invite is not a user, but the directory is the only place the design gives

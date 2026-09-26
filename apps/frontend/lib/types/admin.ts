@@ -45,12 +45,8 @@ export interface PendingAction {
   actionLabel: string;
 }
 
-export type NoticeKind = "Announcement" | "Deadline" | "Resources";
-
-export interface Notice {
-  id: string;
-  kind: NoticeKind;
-  age: string;
-  title: string;
-  body: string;
-}
+/**
+ * `Notice` moved to `lib/types/notices.ts` when notices got their own page,
+ * and `NoticeKind` is now derived from `NOTICE_TYPES` in
+ * `lib/validation/admin-options.ts` rather than written out a second time.
+ */

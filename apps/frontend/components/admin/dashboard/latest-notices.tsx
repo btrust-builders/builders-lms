@@ -1,13 +1,9 @@
 import { PostNoticeButton } from "@/components/admin/post-notice-dialog";
-import { Badge, type BadgeTone } from "@/components/ui/badge";
+import { Badge } from "@/components/ui/badge";
 import { Card, CardHeader } from "@/components/ui/card";
-import type { Notice, NoticeKind } from "@/lib/types/admin";
-
-const KIND_TONE: Record<NoticeKind, BadgeTone> = {
-  Announcement: "green",
-  Deadline: "red",
-  Resources: "gray",
-};
+import { relativeAge } from "@/lib/admin-display";
+import type { Notice } from "@/lib/types/notices";
+import { NOTICE_KIND_TONES } from "@/lib/validation/admin-options";
 
 /**
  * "Latest Notices" — Figma 12489:71705, the 360px right-hand panel.
@@ -25,16 +21,15 @@ export function LatestNoticesCard({ notices }: { notices: Notice[] }) {
           with a scrollbar, i.e. a window onto a longer list; 461px is what is
           left of 626 after the padding (48), heading and rule (45), two 16px
           gaps and the 40px button. Fixing it keeps the panel the designed
-          height and lands Quick Links at y=1076 as drawn. With only three
-          fixture notices there is slack at the bottom that real data fills. */}
+          height and lands Quick Links at y=1076 as drawn. */}
       <ul className="flex h-[461px] flex-col gap-4 overflow-y-auto pr-1">
         {notices.map((notice) => (
           <li key={notice.id} className="flex flex-col gap-2">
             <div className="flex items-center justify-between gap-2">
-              <Badge tone={KIND_TONE[notice.kind]} dot>
+              <Badge tone={NOTICE_KIND_TONES[notice.kind]} dot>
                 {notice.kind}
               </Badge>
-              <span className="text-xs whitespace-nowrap text-gray-500">{notice.age}</span>
+              <span className="text-xs whitespace-nowrap text-gray-500">{relativeAge(notice.createdAt)}</span>
             </div>
             <p className="text-sm font-semibold text-gray-900">{notice.title}</p>
             <p className="text-sm text-gray-600">{notice.body}</p>

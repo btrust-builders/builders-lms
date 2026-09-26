@@ -70,6 +70,19 @@
      ramp stepped sideways in the middle. */
   --color-red-600: #dc2626;
   --color-red-700: #b91c1c;
+  /* Calendar event chips (Figma "Calendar Event Badge" 12381:60786) and the
+     Zoom platform pill. Tailwind v3's stock sRGB, the same provenance as the
+     ramps above — and note NONE of these four pairs carries a Figma variable
+     name, so they are declared from literal fills. Only the shades in use. */
+  --color-sky-50: #f0f9ff;
+  --color-sky-700: #0369a1;
+  --color-orange-50: #fff7ed;
+  --color-orange-700: #c2410c;
+  --color-pink-50: #fdf2f8;
+  --color-pink-700: #be185d;
+  /* Not `Badge`'s `blue` tone, which is secondary-25/secondary-500. */
+  --color-blue-50: #eff6ff;
+  --color-blue-700: #1d4ed8;
   --color-yellow-50: #fefce8;
   --color-yellow-500: #eab308;
   --color-yellow-600: #ca8a04; /* cohort capacity bar at 100% */

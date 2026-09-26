@@ -1,16 +1,24 @@
 import { z } from "zod";
 import { INVITE_ROLES, NOTICE_TYPES } from "@/lib/validation/admin-options";
+import { audienceSchema } from "@/lib/validation/audience";
 
-export { INVITE_ROLES, NOTICE_TYPES } from "@/lib/validation/admin-options";
+export { AUDIENCE_LABELS, INVITE_ROLES, NOTICE_TYPES } from "@/lib/validation/admin-options";
 
 /** Post a notice — Figma 12489:72080. */
 export const postNoticeSchema = z.object({
   title: z.string().trim().min(1, "Enter a title"),
   type: z.enum(NOTICE_TYPES, { message: "Choose a notice type" }),
   message: z.string().trim().min(1, "Write a message"),
-  // Audience is not wired to anything yet — see the dialog's JSDoc — so it is
-  // accepted and ignored rather than made required.
-  audience: z.string().trim().optional(),
+  /**
+   * Wired, as of the Notices & Events section. It used to be accepted and
+   * discarded, on the belief that the audience control needed a list of
+   * cohorts, pathways and roles that did not exist — see the dialog's
+   * docblock. The frame behind it (12489:92444) is six fixed role labels and
+   * needs no data source at all.
+   *
+   * Repeated fields, one per checked box, read with `getAll`.
+   */
+  audience: audienceSchema,
 });
 
 /** Invite users — Figma 12489:92062. */

@@ -12,7 +12,16 @@ import { cn } from "@/lib/utils";
  * It is a filled circle with no detail to lose, and as a span it takes its
  * colour from the variant instead of needing one asset per colour.
  */
-export type BadgeTone = "gray" | "green" | "red" | "yellow" | "blue" | "teal" | "purple" | "dark";
+export type BadgeTone =
+  | "gray"
+  | "green"
+  | "red"
+  | "yellow"
+  | "blue"
+  | "teal"
+  | "purple"
+  | "primary"
+  | "dark";
 
 const TONES: Record<BadgeTone, { pill: string; dot: string }> = {
   gray: { pill: "bg-gray-100 text-gray-700", dot: "bg-gray-500" },
@@ -22,6 +31,7 @@ const TONES: Record<BadgeTone, { pill: string; dot: string }> = {
   blue: { pill: "bg-secondary-25 text-secondary-500", dot: "bg-secondary-500" },
   teal: { pill: "bg-accent-25 text-accent-700", dot: "bg-accent-500" },
   purple: { pill: "bg-purple-50 text-purple-700", dot: "bg-purple-700" },
+  primary: { pill: "bg-primary-25 text-primary-700", dot: "bg-primary-600" },
   // The sidebar sits on #171717, so its badges invert: a dark fill with a
   // bright label rather than a tint with a dark label.
   dark: { pill: "bg-green-950 text-green-400", dot: "bg-green-400" },

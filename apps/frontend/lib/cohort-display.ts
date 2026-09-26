@@ -1,3 +1,4 @@
+import { isoToday, utc } from "@/lib/date";
 import type { Cohort } from "@/lib/types/cohorts";
 import type { CohortStatus } from "@/lib/validation/cohort-options";
 
@@ -7,9 +8,6 @@ import type { CohortStatus } from "@/lib/validation/cohort-options";
  * Separate from the type and from the fixtures because both are pure functions
  * of two ISO strings, and because a client component renders them.
  */
-
-/** Today as yyyy-mm-dd, in UTC, so it compares against the stored dates. */
-export const isoToday = () => new Date().toISOString().slice(0, 10);
 
 /**
  * Derived, not stored. A stored status would have no writer — the Create
@@ -29,19 +27,13 @@ export function cohortStatus(
   return "live";
 }
 
-/**
- * `timeZone: "UTC"` is load-bearing, not tidiness: `new Date("2026-05-06")` is
- * parsed as UTC midnight, and formatting that in any negative-offset zone
- * prints the previous day. A cohort starting "May 6" would read "May 5" for
- * every admin west of Greenwich.
- */
+/** Hoisted and UTC-pinned — see the rule in `lib/date.ts`. */
 const MONTH_DAY = new Intl.DateTimeFormat("en-US", {
   month: "short",
   day: "numeric",
   timeZone: "UTC",
 });
 
-const utc = (iso: string) => new Date(`${iso}T00:00:00Z`);
 const yearOf = (iso: string) => iso.slice(0, 4);
 
 /**

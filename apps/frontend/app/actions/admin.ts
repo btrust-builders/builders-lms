@@ -1,7 +1,8 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { addInvitedUsers, addNotice } from "@/lib/mock/admin";
+import { addInvitedUsers } from "@/lib/mock/admin";
+import { addNotice } from "@/lib/mock/notices";
 import { requireAdmin } from "@/lib/session";
 import type { ActionState } from "@/lib/types/action-state";
 import { inviteUsersSchema, postNoticeSchema } from "@/lib/validation/admin";
@@ -25,14 +26,15 @@ export async function postNotice(_prev: ActionState, formData: FormData): Promis
     title: formText(formData, "title"),
     type: formText(formData, "type"),
     message: formText(formData, "message"),
-    audience: formText(formData, "audience"),
+    audience: formData.getAll("audience").map(String).filter(Boolean),
   });
   if (!parsed.success) return invalid(parsed.error);
 
-  const { title, type, message } = parsed.data;
-  addNotice({ kind: type, title, body: message });
+  const { title, type, message, audience } = parsed.data;
+  addNotice({ kind: type, title, body: message, audience });
 
   revalidatePath("/admin");
+  revalidatePath("/admin/notices");
   return null;
 }
 

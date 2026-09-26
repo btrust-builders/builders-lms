@@ -6,12 +6,12 @@ import { QuickLinksCard } from "@/components/admin/dashboard/quick-links";
 import { AlertTriangle, Award01, BookOpen01, Users01, UsersCheck } from "@/components/icons";
 import { AlertCard, StatCard } from "@/components/ui/stat-card";
 import {
-  latestNotices,
   pathwayDistribution,
   pendingActions,
   pendingActionsCount,
 } from "@/lib/mock/admin";
 import { cohortCounts } from "@/lib/mock/cohorts";
+import { latestNotices } from "@/lib/mock/notices";
 import { pathwayCounts } from "@/lib/mock/pathways";
 import { firstName } from "@/lib/admin-display";
 import { requireAdmin } from "@/lib/session";

@@ -48,49 +48,62 @@ interface NavEntry {
   badge?: { text: string; tone: "gray" | "dark" };
 }
 
-const GROUPS: { heading: string; items: NavEntry[] }[] = [
-  {
-    heading: "CORE",
-    items: [
-      { label: "Dashboard", icon: BarChartSquare02, href: "/admin", match: "exact" },
-      { label: "Users", icon: Users01, href: "/admin/users" },
-      { label: "Pathways", icon: BookOpen01, href: "/admin/pathways" },
-      { label: "Cohorts", icon: Award01, href: "/admin/cohorts" },
-      { label: "Groups", icon: Folder, href: "/admin/groups" },
-    ],
-  },
-  {
-    heading: "ENGAGEMENT",
-    items: [
-      {
-        label: "Notices & Events",
-        icon: Announcement02,
-        badge: { text: "5", tone: "gray" },
+/**
+ * A function, not a const, because one badge counts a fixture array that
+ * `addNotice` mutates — a const evaluated at import would report the seed
+ * count forever. The `links()` / `pathwayCounts()` rule.
+ */
+function groups(noticeCount: number): { heading: string; items: NavEntry[] }[] {
+  return [
+    {
+      heading: "CORE",
+      items: [
+        { label: "Dashboard", icon: BarChartSquare02, href: "/admin", match: "exact" },
+        { label: "Users", icon: Users01, href: "/admin/users" },
+        { label: "Pathways", icon: BookOpen01, href: "/admin/pathways" },
+        { label: "Cohorts", icon: Award01, href: "/admin/cohorts" },
+        { label: "Groups", icon: Folder, href: "/admin/groups" },
+      ],
+    },
+    {
+      heading: "ENGAGEMENT",
+      items: [
+        {
+          label: "Notices & Events",
+          icon: Announcement02,
+          href: "/admin/notices",
+          // The comp draws 5; there are three seeded notices, and nothing on
+          // the Notices & Events page is 5 either. Derived rather than frozen,
+          // because the item is a live link now and a badge that never moves
+          // while the page behind it changes is a visible lie. Raised with the
+          // designer: 5 of what?
+          badge: { text: String(noticeCount), tone: "gray" },
+        },
+        {
+          label: "Community",
+          icon: CoinsHand,
+          badge: { text: "Upcoming", tone: "dark" },
+        },
+        {
+          label: "Resources",
+          icon: BookClosed,
+          badge: { text: "Upcoming", tone: "dark" },
+        },
+      ],
+    },
+    {
+      heading: "INSIGHTS & TOOLS",
+      items: [
+        { label: "Analytics", icon: PieChart02 },
+        {
+          label: "Integrations",
+          icon: PuzzlePiece01,
+          badge: { text: "Upcoming", tone: "dark" },
+        },
+        ],
       },
-      {
-        label: "Community",
-        icon: CoinsHand,
-        badge: { text: "Upcoming", tone: "dark" },
-      },
-      {
-        label: "Resources",
-        icon: BookClosed,
-        badge: { text: "Upcoming", tone: "dark" },
-      },
-    ],
-  },
-  {
-    heading: "INSIGHTS & TOOLS",
-    items: [
-      { label: "Analytics", icon: PieChart02 },
-      {
-        label: "Integrations",
-        icon: PuzzlePiece01,
-        badge: { text: "Upcoming", tone: "dark" },
-      },
-    ],
-  },
-];
+  ];
+}
 
 const ITEM_BASE = "flex w-full items-center gap-2 rounded-md px-3 py-2 text-left";
 
@@ -152,12 +165,14 @@ function NavItem({ entry, active }: { entry: NavEntry; active: boolean }) {
 }
 
 export interface AdminSidebarProps {
+  /** Drives the Notices & Events badge. Derived by AdminShell, like `attention`. */
+  noticeCount: number;
   /** Pathname of the current page, for the active state. */
   pathname: string;
   user: { name: string; role: string };
 }
 
-export function AdminSidebar({ pathname, user }: AdminSidebarProps) {
+export function AdminSidebar({ pathname, user, noticeCount }: AdminSidebarProps) {
   return (
     /* `overflow-y-auto` because AdminShell caps this at viewport height: on a
        short window the three groups, the footer links and the account block
@@ -171,7 +186,7 @@ export function AdminSidebar({ pathname, user }: AdminSidebarProps) {
           <Logo tone="light" />
         </div>
         <div className="flex flex-col gap-6 px-4">
-          {GROUPS.map((group) => (
+          {groups(noticeCount).map((group) => (
             <div key={group.heading} className="flex flex-col gap-2">
               <h2 className="text-xs text-gray-300">{group.heading}</h2>
               {group.items.map((entry) => (
