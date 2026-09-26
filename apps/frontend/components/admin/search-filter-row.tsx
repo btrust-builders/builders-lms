@@ -8,6 +8,16 @@ export interface SearchFilterRowProps {
   id: string;
   /** The field's accessible name: "Search users", "Search learners". */
   label: string;
+  /** Analytics narrows the copy to "Search learners...". */
+  placeholder?: string;
+  /**
+   * What sits to the right of the field. Defaults to the one Filter button
+   * every other list draws; Analytics draws two named selects instead. A slot
+   * rather than a fork, because the duplicated part was the FIELD — including
+   * the `controlClassName` override lesson 41 records as fragile — not the
+   * buttons.
+   */
+  actions?: React.ReactNode;
   className?: string;
 }
 
@@ -21,7 +31,13 @@ export interface SearchFilterRowProps {
  * control the design draws but nothing implements is rendered as drawn and
  * marked `disabled`, so it never becomes a focusable dead end.
  */
-export function SearchFilterRow({ id, label, className }: SearchFilterRowProps) {
+export function SearchFilterRow({
+  id,
+  label,
+  placeholder = "Search users, country, pathways, ...",
+  actions,
+  className,
+}: SearchFilterRowProps) {
   return (
     <div className={cn("flex items-center gap-2", className)}>
       <Input
@@ -30,16 +46,18 @@ export function SearchFilterRow({ id, label, className }: SearchFilterRowProps) 
         name="q"
         disabled
         aria-label={label}
-        placeholder="Search users, country, pathways, ..."
+        placeholder={placeholder}
         leadingIcon={<SearchLg className="text-gray-400" />}
         containerClassName="min-w-0 flex-1"
         controlClassName="h-10 shadow-none"
         className="text-sm placeholder:text-gray-400"
       />
-      <Button variant="secondary" size="sm" disabled>
-        Filter
-        <ChevronDown className="size-5" />
-      </Button>
+      {actions ?? (
+        <Button variant="secondary" size="sm" disabled>
+          Filter
+          <ChevronDown className="size-5" />
+        </Button>
+      )}
     </div>
   );
 }

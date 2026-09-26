@@ -30,6 +30,12 @@
   --color-secondary-800: #243256; /* active sidebar nav item */
   --color-accent-25: #f1feff;
   --color-accent-500: #4ec3ce;
+  /* Figma "Brand/Accent/600". The Grade Distribution "Outstanding" bar and the
+     Office Hour Attendance bars. Undeclared until now, and `accent` is our
+     ramp rather than a Tailwind one, so `bg-accent-600` emitted NO rule at all
+     and the bar rendered transparent — caught by computed style, not by
+     reading the class list (lesson 50). */
+  --color-accent-600: #41a2ac;
   --color-accent-700: #348289; /* "Learner - Self-paced" pill label */
 
   /* Neutral Gray */

@@ -131,15 +131,15 @@ export function pathwayCounts() {
 const LEARNERS: PathwayLearner[] = [
   {
     id: "1",
-    name: "Gloria Yususf",
+    name: "Gloria Yusuf",
     email: "gloria@gmail.com",
     countryCode: "NG",
     countryName: "Nigeria",
     enrolledOn: "24-6-2024",
     progress: 70,
     homegroup: "Homegroup A",
-    githubHandle: "gloriayususf",
-    discordHandle: "gloriayususf",
+    githubHandle: "gloriayusuf",
+    discordHandle: "gloriayusuf",
     status: "on-track",
   },
   {

@@ -94,7 +94,7 @@ function groups(noticeCount: number): { heading: string; items: NavEntry[] }[] {
     {
       heading: "INSIGHTS & TOOLS",
       items: [
-        { label: "Analytics", icon: PieChart02 },
+        { label: "Analytics", icon: PieChart02, href: "/admin/analytics" },
         {
           label: "Integrations",
           icon: PuzzlePiece01,

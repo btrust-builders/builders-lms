@@ -7,6 +7,8 @@ import { requireAdmin } from "@/lib/session";
 
 export type AdminShellProps = AdminHeading & {
   pathname: string;
+  /** Forwarded to the topbar's primary slot; see `AdminTopbarProps.action`. */
+  action?: React.ReactNode;
   children: React.ReactNode;
 };
 
@@ -36,7 +38,7 @@ export type AdminShellProps = AdminHeading & {
  * it would trade the document scroll for an inner one, which is the case
  * mobile browsers handle worst against a collapsing URL bar.
  */
-export async function AdminShell({ pathname, children, ...heading }: AdminShellProps) {
+export async function AdminShell({ pathname, action, children, ...heading }: AdminShellProps) {
   const user = await requireAdmin();
   return (
     <div className="flex min-h-screen bg-gray-50 lg:h-screen lg:overflow-hidden">
@@ -51,6 +53,7 @@ export async function AdminShell({ pathname, children, ...heading }: AdminShellP
         <div className="flex flex-col gap-8 p-8">
           <AdminTopbar
             {...heading}
+            action={action}
             date={todayLabel()}
             attention={`${pendingActionsCount} items need your attention`}
           />

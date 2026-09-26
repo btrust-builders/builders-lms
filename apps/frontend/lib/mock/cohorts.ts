@@ -1,6 +1,6 @@
 import { pathwayLabel, type PathwaySlug } from "@/lib/data/pathways";
 import { facultyOptionsByIds } from "@/lib/data/faculty";
-import { uniqueSlug } from "@/lib/mock/slug";
+import { handleOf, uniqueSlug } from "@/lib/mock/slug";
 import { cohortStatus } from "@/lib/cohort-display";
 import type { Cohort, CohortDetail, CohortRow, CohortStats } from "@/lib/types/cohorts";
 import type { LearnerProgressStatus, LearnerRow } from "@/lib/types/learners";
@@ -44,7 +44,7 @@ function seedFaculty(ids: string[], addedOn: string): FacultyPerson[] {
   return facultyOptionsByIds(ids).map((f) => ({
     id: f.id,
     name: f.name,
-    handle: f.name.toLowerCase().replace(/\s+/g, ""),
+    handle: handleOf(f.name),
     role: f.role,
     addedOn,
     status: "Active",
@@ -241,7 +241,7 @@ const COUNTRIES = [
 ] as const;
 
 const ROSTER_NAMES = [
-  "Gloria Yususf", "Abubakar Yusuf", "Eliah Kiprop", "Amaka Obi", "Tunde Bakare",
+  "Gloria Yusuf", "Abubakar Yusuf", "Eliah Kiprop", "Amaka Obi", "Tunde Bakare",
   "Zanele Dlamini", "Kwame Mensah", "Fatima Bello", "Joseph Mwangi", "Chiamaka Eze",
   "Samuel Otieno", "Ngozi Adeyemi", "David Kamau", "Aisha Sow", "Peter Nkosi",
   "Blessing Okafor", "Ibrahim Diallo", "Grace Wanjiru", "Yusuf Sani", "Lerato Molefe",
@@ -266,7 +266,7 @@ function buildRoster(cohortId: string, count: number): LearnerRow[] {
   return Array.from({ length: count }, (_, i) => {
     const name = ROSTER_NAMES[i % ROSTER_NAMES.length];
     const [countryCode, countryName] = COUNTRIES[i % COUNTRIES.length];
-    const handle = name.toLowerCase().replace(/\s+/g, "");
+    const handle = handleOf(name);
     return {
       id: `${cohortId}-L${i + 1}`,
       name,

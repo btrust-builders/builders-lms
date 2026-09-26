@@ -36,3 +36,13 @@ export function uniqueSlug(title: string, taken: (slug: string) => boolean, fall
   }
   return `${base}-${crypto.randomUUID().slice(0, 8)}`;
 }
+
+/**
+ * A fixture person's handle and email, derived from their name.
+ *
+ * Third copy of `name.toLowerCase().replace(/\s+/g, "")` — the cohort roster,
+ * the cohort faculty seed and now the self-paced roster — which is the trigger
+ * this module's own docblock names.
+ */
+export const handleOf = (name: string) => name.toLowerCase().replace(/\s+/g, "");
+export const fixtureEmail = (name: string) => `${handleOf(name)}@gmail.com`;

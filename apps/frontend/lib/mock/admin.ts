@@ -33,7 +33,7 @@ export const usersDirectory: UsersDirectory = {
   users: [
     {
       id: "1",
-      name: "Gloria Yususf",
+      name: "Gloria Yusuf",
       email: "gloria@gmail.com",
       countryCode: "NG",
       countryName: "Nigeria",

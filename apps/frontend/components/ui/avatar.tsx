@@ -16,7 +16,7 @@ export interface AvatarProps {
   className?: string;
 }
 
-/** "Gloria Yususf" -> "GY"; a single name gives a single letter. */
+/** "Gloria Yusuf" -> "GY"; a single name gives a single letter. */
 function initialsOf(name: string) {
   const parts = name.trim().split(/\s+/).filter(Boolean);
   if (parts.length === 0) return "?";

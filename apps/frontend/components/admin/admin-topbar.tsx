@@ -23,6 +23,14 @@ export type AdminTopbarProps = AdminHeading & {
   date: string;
   /** The yellow attention pill. Omitted when there is nothing pending. */
   attention?: string;
+  /**
+   * The primary button at the end of the row. Defaults to Post Notice, which is
+   * what every frame draws except Analytics, whose frames draw Export Reports
+   * in the same slot. A slot rather than a `hidePostNotice` flag: a boolean
+   * that suppresses one button and offers no way to draw the other is the dead
+   * prop lesson 47 is about.
+   */
+  action?: React.ReactNode;
 };
 
 /**
@@ -39,7 +47,14 @@ export type AdminTopbarProps = AdminHeading & {
  * the one exception — they are not controls, so they are inert spans instead
  * (see admin-sidebar.tsx).
  */
-export function AdminTopbar({ title, date, attention, description, back }: AdminTopbarProps) {
+export function AdminTopbar({
+  title,
+  date,
+  attention,
+  description,
+  back,
+  action = <PostNoticeButton size="sm" />,
+}: AdminTopbarProps) {
   return (
     <header className="flex items-center justify-between">
       {back ? (
@@ -89,7 +104,7 @@ export function AdminTopbar({ title, date, attention, description, back }: Admin
         >
           <Bell01 />
         </button>
-        <PostNoticeButton size="sm" />
+        {action}
       </div>
     </header>
   );
