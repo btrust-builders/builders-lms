@@ -4,6 +4,7 @@ pub mod handlers;
 pub mod middleware;
 pub mod models;
 pub mod routes;
+pub mod seed;
 pub mod services;
 
 use jsonwebtoken::{DecodingKey, EncodingKey, Validation};

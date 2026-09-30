@@ -54,6 +54,19 @@ async fn main() {
         }
     };
 
+    // The first point at which anything can be said out loud: `parse_env` runs
+    // inside `Config::from_env`, before the subscriber exists. An unrecognised
+    // value falls back to `Local`, which quietly drops `Secure` from the OAuth
+    // cookies and opens `is_seedable()` — so it is worth a line in the log
+    // rather than silence.
+    if !AppEnv::is_recognised(&cfg.app_env_raw) {
+        tracing::warn!(
+            raw = %cfg.app_env_raw,
+            parsed = %cfg.app_env,
+            "APP_ENV is not a recognised value and was treated as local"
+        );
+    }
+
     let pool = api::db::create_pool(&cfg.database_url, cfg.db_max_connections).await;
 
     tracing::info!("Running database migrations...");
@@ -62,6 +75,10 @@ async fn main() {
         .await
         .expect("Failed to run database migrations");
     tracing::info!("Migrations complete");
+
+    // Dev and staging only, and a no-op once the users exist. Cannot fail the
+    // boot — see the module docs.
+    api::seed::run(&pool, &cfg).await;
 
     let encoding_key = EncodingKey::from_secret(cfg.jwt_secret.as_bytes());
     let decoding_key = DecodingKey::from_secret(cfg.jwt_secret.as_bytes());

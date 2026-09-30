@@ -203,7 +203,16 @@ fn is_valid_code_format(code: &str) -> bool {
     code.len() == 6 && code.chars().all(|c| c.is_ascii_digit())
 }
 
-async fn argon2_hash(secret: String) -> Result<String, StatusCode> {
+/// `pub(crate)` for `crate::seed`, which needs the same hash the login path
+/// will verify against — one function is what guarantees the `Argon2::default()`
+/// parameters cannot drift between the two.
+///
+/// The `StatusCode` error type is an HTTP artefact that reads oddly from
+/// startup code, and it costs the seeder a cause to log. The right shape is a
+/// `services::password` module beside `services::email` holding this and
+/// `argon2_verify` with an honest error, with the handlers mapping to
+/// `StatusCode` at the boundary. Separate change.
+pub(crate) async fn argon2_hash(secret: String) -> Result<String, StatusCode> {
     tokio::task::spawn_blocking(move || {
         let salt = SaltString::generate(&mut OsRng);
         Argon2::default()
