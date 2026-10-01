@@ -10,7 +10,7 @@ import {
   setCohortPublished,
 } from "@/lib/mock/cohorts";
 import { learnerCsv } from "@/lib/csv";
-import { pathways } from "@/lib/mock/pathways";
+import { listPathways } from "@/lib/api/pathways";
 import { requireAdmin } from "@/lib/session";
 import type { ActionState } from "@/lib/types/action-state";
 import { formText, invalid } from "@/lib/validation/form-errors";
@@ -42,16 +42,23 @@ export async function createCohort(
   });
   if (!parsed.success) return invalid(parsed.error);
 
-  // Deliberately not in the schema: the pathway list grows at runtime through
-  // the Create Pathway wizard, so the check has to run against the live
-  // fixture, and a schema must not import process state.
-  if (!pathways.some((p) => p.slug === parsed.data.pathwaySlug)) {
+  // Deliberately not in the schema: the catalogue is a table, so the check has
+  // to run against it, and a schema must not import server state. A failed
+  // fetch is not an absent pathway, so it is a 500 rather than a field error
+  // blaming the admin's selection.
+  const catalogue = await listPathways();
+  const pathway = catalogue.find((p) => p.slug === parsed.data.pathwaySlug);
+  if (!pathway) {
     const message = "That pathway no longer exists";
     return { error: message, fieldErrors: { pathwaySlug: [message] } };
   }
 
   addCohort({
-    pathwaySlug: parsed.data.pathwaySlug,
+    pathwaySlug: pathway.slug,
+    // Passed along rather than looked up later: `lib/data/pathways.ts` is a
+    // frozen `as const` and does not know the newer pathways, so the card
+    // would print a raw slug.
+    pathwayTitle: pathway.title,
     title: parsed.data.title,
     startDate: parsed.data.startDate,
     endDate: parsed.data.endDate,

@@ -12,8 +12,8 @@ import { AlertCard } from "@/components/ui/stat-card";
 import { Tabs } from "@/components/ui/tabs";
 import { getCurriculum } from "@/lib/api/curriculum";
 import { listPathwayLearners } from "@/lib/api/learners";
-import { getPathway } from "@/lib/api/pathways";
-import { fixtureCompletionRate, modeStatsFor, overviewFor } from "@/lib/mock/pathways";
+import { getOverview } from "@/lib/api/overview";
+import { getPathway, modeStatsOf } from "@/lib/api/pathways";
 import { asPageNumber, one, type SearchParams } from "@/lib/search-params";
 import { requireAdmin } from "@/lib/session";
 import {
@@ -60,11 +60,18 @@ export default async function PathwayDetailPage({
   // three. Each has its own `.catch`, which is what makes `Promise.all` safe
   // here — without it a rejected fetch would race `requireAdmin`'s redirect
   // and reject with an ApiError instead of NEXT_REDIRECT.
-  const [, detail, curriculum, roster] = await Promise.all([
+  //
+  // The Overview fetch sends the REQUESTED mode; the backend resolves it
+  // against the pathway's own `modes` by the same rule as below, so it can
+  // run concurrently with `getPathway` instead of waiting on it.
+  const requested = asEngagementMode(one(query, "mode"));
+
+  const [, detail, curriculum, roster, overview] = await Promise.all([
     requireAdmin(),
     getPathway(id).catch(() => undefined),
     tab === "curriculum" ? getCurriculum(id).catch(() => null) : null,
     tab === "learners" ? listPathwayLearners(id, requestedPage).catch(() => null) : null,
+    tab === "overview" ? getOverview(id, requested).catch(() => null) : null,
   ]);
 
   // Three states, kept apart on purpose: a row, no such row, and could not
@@ -87,20 +94,19 @@ export default async function PathwayDetailPage({
     totalLearners: detail.totalLearners,
     liveCohortLearners: detail.liveCohortLearners,
     selfPacedLearners: detail.selfPacedLearners,
-    // The one header figure still invented: nothing records a completion.
-    completionRate: fixtureCompletionRate(pathway.slug),
+    completionRate: detail.completionRate,
   };
-  // Narrowed twice, because there are two questions and the shared helper can
-  // only answer the first. `asEngagementMode` checks the value is a real mode;
-  // only the record can say whether THIS pathway offers it. A pathway created
-  // self-paced-only would otherwise fall back to live-cohort and render
-  // Breakout Groups, Faculty and Live Sessions with no tab selected.
-  const requested = asEngagementMode(one(query, "mode"));
+  // The second half of the narrowing begun above: `asEngagementMode` checked
+  // the value is a real mode, but only the record can say whether THIS
+  // pathway offers it. A pathway created self-paced-only would otherwise fall
+  // back to live-cohort and render Breakout Groups, Faculty and Live Sessions
+  // with no tab selected.
   const mode = pathway.modes.includes(requested) ? requested : pathway.modes[0];
 
-  // Still fixtures: the Overview tab and the three alert tiles have no tables.
-  const overview = overviewFor(pathway.slug, mode);
-  const modeStats = modeStatsFor(pathway.slug, mode);
+  // From the same response as the header figures: the tiles sit above the tab
+  // strip and render on all three tabs, so they cannot hang off the Overview
+  // payload.
+  const modeStats = modeStatsOf(detail, mode);
 
   /**
    * Every link carries both selections, so changing one keeps the other. `page`
@@ -147,9 +153,11 @@ export default async function PathwayDetailPage({
           icon={AlertTriangle}
           tone="red"
         />
+        {/* An em dash, not 0: nobody having completed is not the same claim
+            as everybody completing on their first day. */}
         <AlertCard
           label="Avg Completion Time"
-          value={String(modeStats.avgCompletionDays)}
+          value={modeStats.avgCompletionDays === null ? "—" : String(modeStats.avgCompletionDays)}
           caption="days (median)"
           icon={AlertTriangle}
           tone="yellow"
@@ -180,7 +188,16 @@ export default async function PathwayDetailPage({
           one component had to tell apart, and "no curriculum yet" over a
           failed fetch is a claim about the pathway we do not have. */}
       {tab === "overview" ? (
-        <OverviewTab overview={overview} mode={mode} pathwayId={pathway.slug} />
+        overview === null ? (
+          <Card className="p-6">
+            <EmptyState
+              icon={AlertTriangle}
+              message="Could not load the overview. Refresh to try again."
+            />
+          </Card>
+        ) : (
+          <OverviewTab overview={overview} mode={mode} pathwayId={pathway.slug} />
+        )
       ) : tab === "curriculum" ? (
         curriculum === null ? (
           <Card className="p-6">

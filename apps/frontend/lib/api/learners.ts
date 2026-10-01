@@ -4,7 +4,7 @@ import { narrowed } from "@/lib/api/narrowed";
 import { serverFetch } from "@/lib/api-client";
 import { getAuthCookie } from "@/lib/auth";
 import { countryLabel } from "@/lib/data/countries";
-import { enrolledOnLabel } from "@/lib/pathway-display";
+import { shortDateLabel } from "@/lib/pathway-display";
 import type { LearnerRow } from "@/lib/types/learners";
 import { LEARNER_PROGRESS_STATUSES } from "@/lib/validation/learner-options";
 import type { LearnerPageResponse, LearnerResponse } from "@builders-lms/api-types";
@@ -42,7 +42,7 @@ function toLearnerRow(dto: LearnerResponse): LearnerRow {
     // No column, by design: the database stores the ISO code and the display
     // name is looked up, the same rule `users.country` follows.
     countryName: countryLabel(dto.countryCode),
-    enrolledOn: enrolledOnLabel(dto.enrolledOn),
+    enrolledOn: shortDateLabel(dto.enrolledOn),
     progress: dto.progress,
     homegroup: dto.homegroup,
     status: narrowed(

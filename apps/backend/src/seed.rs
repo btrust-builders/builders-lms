@@ -185,8 +185,12 @@ async fn seed(pool: &PgPool, cfg: &Config) -> Result<(), sqlx::Error> {
     // both their learner and their pathway.
     seed_pathways(&mut tx).await?;
     seed_curriculum(&mut tx).await?;
+    seed_faculty_users(&mut tx).await?;
     seed_learners(&mut tx).await?;
     seed_enrolments(&mut tx).await?;
+    // After the enrolments, not before: breakout groups are derived from the
+    // homegroups those rows carry.
+    seed_overview(&mut tx).await?;
 
     // Guard 2 covers accounts only — see the module docs.
     match cfg.seed_password.as_deref() {
@@ -642,6 +646,23 @@ struct SeedLearner {
     status: &'static str,
 }
 
+/// How long each `completed` learner took, in days, in roster order.
+///
+/// `enrolments_completed_at_valid` requires a `completed` row to carry an
+/// instant, so these are not optional. They are offsets from `enrolled_on`
+/// rather than absolute dates because the figure they feed is a DURATION —
+/// "Avg Completion Time", median — and an absolute date would make that
+/// duration grow as the fixed `enrolled_on` recedes.
+///
+/// 38 / 41 / 45 gives a median of 41, which is the comp's number. That is a
+/// chosen fixture, not a coincidence, and unlike the comp it is computed from
+/// rows that exist.
+///
+/// Consequence worth knowing: "Total Learners Graduated **this quarter**"
+/// therefore reads 0, because `enrolled_on` is anchored in June 2024 and these
+/// completions land weeks later. The comp says 320. 0 is what the rows say.
+const SEED_COMPLETION_DAYS: [i32; 3] = [38, 41, 45];
+
 /// Twenty learners: the seven the roster drew, transcribed from the fixture
 /// with their email domains rewritten, plus thirteen more.
 ///
@@ -947,10 +968,22 @@ async fn seed_enrolments(tx: &mut sqlx::PgTransaction<'_>) -> Result<(), sqlx::E
     let by_email: HashMap<String, Uuid> = rows.into_iter().map(|row| (row.email, row.id)).collect();
 
     let mut created = 0usize;
+    let mut completions = 0usize;
 
     for (index, learner) in SEED_LEARNERS.iter().enumerate() {
         let Some(user_id) = by_email.get(learner.email) else {
             continue;
+        };
+
+        // Required, not optional: `enrolments_completed_at_valid` makes
+        // "completed with no instant" unrepresentable. Taken in roster order
+        // so the median is the one `SEED_COMPLETION_DAYS` documents.
+        let completed_days = if learner.status == "completed" {
+            let days = SEED_COMPLETION_DAYS[completions % SEED_COMPLETION_DAYS.len()];
+            completions += 1;
+            Some(days)
+        } else {
+            None
         };
 
         // Each row a second older than the one above, so `ORDER BY enrolled_on
@@ -965,10 +998,15 @@ async fn seed_enrolments(tx: &mut sqlx::PgTransaction<'_>) -> Result<(), sqlx::E
         // draws, and the header reads live 7 / self 0 / total 7 from real rows.
         let inserted = sqlx::query_scalar!(
             r#"INSERT INTO enrolments (user_id, pathway_slug, mode, status, progress,
-                                       homegroup, enrolled_on)
+                                       homegroup, enrolled_on, completed_at)
                     VALUES ($1, $2, $3, $4, $5, $6,
                             TIMESTAMPTZ '2024-06-24 12:00:00+00'
-                              - make_interval(secs => $7))
+                              - make_interval(secs => $7),
+                            -- `make_interval` is STRICT, so a NULL $8 makes the
+                            -- whole sum NULL: not-completed needs no CASE.
+                            TIMESTAMPTZ '2024-06-24 12:00:00+00'
+                              - make_interval(secs => $7)
+                              + make_interval(days => $8::int))
                ON CONFLICT (user_id, pathway_slug) DO NOTHING
                  RETURNING id"#,
             user_id,
@@ -978,6 +1016,7 @@ async fn seed_enrolments(tx: &mut sqlx::PgTransaction<'_>) -> Result<(), sqlx::E
             learner.progress,
             learner.homegroup,
             index as f64,
+            completed_days,
         )
         .fetch_optional(&mut **tx)
         .await?;
@@ -995,5 +1034,347 @@ async fn seed_enrolments(tx: &mut sqlx::PgTransaction<'_>) -> Result<(), sqlx::E
         );
     }
 
+    Ok(())
+}
+
+/* -------------------------------------------------------------------------- *
+ * Overview tab
+ * -------------------------------------------------------------------------- */
+
+/// The five people `apps/frontend/lib/data/faculty.ts` hardcoded, as real
+/// accounts with the `instructor` role.
+///
+/// `@example.com` for the same reason the learners are: `forgot_password`
+/// resolves by email alone, so seeding a real-looking address would let
+/// whoever owns that inbox claim the account.
+///
+/// Passwordless, also like the learners. They are content — the Faculty card
+/// needs someone to render — not test logins, and `SEED_USERS` is the
+/// password-gated list.
+struct SeedFaculty {
+    email: &'static str,
+    name: &'static str,
+    /// The job title the card prints. Free text, per assignment; see the
+    /// migration for why it cannot be `users.roles`.
+    role: &'static str,
+}
+
+const SEED_FACULTY: &[SeedFaculty] = &[
+    SeedFaculty {
+        email: "joshjoshua@example.com",
+        name: "Josh Joshua",
+        role: "Faculty",
+    },
+    SeedFaculty {
+        email: "mathewanders@example.com",
+        name: "Mathew Anders",
+        role: "Developer Advocate",
+    },
+    SeedFaculty {
+        email: "conorstraff@example.com",
+        name: "Conor Straff",
+        role: "Bitcoin Developer",
+    },
+    SeedFaculty {
+        email: "abdulwahab@example.com",
+        name: "Abdul Wahab",
+        role: "Developer Advocate",
+    },
+    SeedFaculty {
+        email: "umarkol@example.com",
+        name: "Umar Kol",
+        role: "Bitcoin Developer",
+    },
+];
+
+/// The pathway's learning objectives — per pathway, shown in both modes.
+const SEED_OBJECTIVES: [&str; 4] = [
+    // The typo is the comp's. Copied rather than corrected so the seed can be
+    // diffed against the fixture it replaces; fix it in the UI, not here.
+    "Expore how blockchain consensus and proof of work secure the network",
+    "Manage keys, wallets, and transactions with sound custody practices",
+    "Evaluate scaling solutions including the Lightning network",
+    "Reason critically about Bitcoin's economics, risks, and security tradeoffs",
+];
+
+/// What the pathway asks of a self-paced learner moving up into its live
+/// cohort. Drawn on the self-paced tab; a property of the pathway.
+const SEED_ELIGIBILITY: [&str; 4] = [
+    "Complete at least 80% of self-paced weekly assignments",
+    "Maintain an average score of 75% or higher",
+    "Submit an application with faculty endorsement",
+    "Available live cohort seats for your pathway",
+];
+
+/// The six topics, once. Live cohort renders them as dated sessions, self-paced
+/// as a weekly ladder — see `pathway_sessions` in the migration for why that is
+/// one table.
+///
+/// `live_day` is a June/July THURSDAY, which the comp names in every session
+/// line and in the self-paced "Office hours: Thursdays" link. The comp also
+/// writes Jun 14, 21, 28 / Jul 5, 12 — correctly spaced a week apart, but
+/// Sundays in 2026, the year the rest of the fixture dates use. The weekday is
+/// derived at render, so one of the two had to give: the weekday is what the
+/// design states and what a recurring class is actually pinned to, so these
+/// are the real 2026 Thursdays and the day-of-month shifts by three.
+///
+/// Sessions 1 and 2 share a day, as the comp has them, so six sessions span
+/// five Thursdays.
+struct SeedSession {
+    title: &'static str,
+    live_day: &'static str,
+    week: i32,
+}
+
+const SEED_SESSIONS: &[SeedSession] = &[
+    SeedSession {
+        title: "Intro to Bitcoin & Blockchain Fundamentals",
+        live_day: "2026-06-11",
+        week: 1,
+    },
+    SeedSession {
+        title: "Wallets, Keys & Transactions",
+        live_day: "2026-06-11",
+        week: 2,
+    },
+    SeedSession {
+        title: "Mining & Proof of Work Consensus",
+        live_day: "2026-06-18",
+        week: 3,
+    },
+    SeedSession {
+        title: "The Lightning Network & Scaling",
+        live_day: "2026-06-25",
+        week: 4,
+    },
+    SeedSession {
+        title: "Bitcoin Economics & Security Practices",
+        live_day: "2026-07-02",
+        week: 5,
+    },
+    SeedSession {
+        title: "Capstone: Building on Bitcoin",
+        live_day: "2026-07-09",
+        week: 6,
+    },
+];
+
+/// The live cohort's one community channel, and self-paced's three.
+struct SeedLink {
+    mode: &'static str,
+    kind: &'static str,
+    title: &'static str,
+    handle: &'static str,
+}
+
+const SEED_LINKS: &[SeedLink] = &[
+    SeedLink {
+        mode: MODE_LIVE_COHORT,
+        kind: "discord",
+        title: "Live cohort community channel",
+        handle: "Nostrdev-team-cohort",
+    },
+    SeedLink {
+        mode: MODE_SELF_PACED,
+        kind: "discord",
+        title: "Pathway discord channel",
+        handle: "Nostrdev-team",
+    },
+    SeedLink {
+        mode: MODE_SELF_PACED,
+        kind: "discord",
+        title: "Self-paced community channel",
+        handle: "Nostrdev-self-paced",
+    },
+    SeedLink {
+        mode: MODE_SELF_PACED,
+        kind: "video-call",
+        title: "Office hours",
+        handle: "Thursdays, 4:00-5:00 PM GMT • Details",
+    },
+];
+
+/// The hour the design gives every live session and every breakout group.
+const SESSION_STARTS_AT: &str = "16:00:00";
+const SESSION_ENDS_AT: &str = "17:00:00";
+const SESSION_TIMEZONE: &str = "Etc/GMT";
+const SESSION_TIMEZONE_LABEL: &str = "GMT";
+
+/// Faculty accounts, in ONE statement.
+///
+/// `unnest` over the two columns rather than an INSERT per person: this runs
+/// on every boot, including every `cargo watch` rebuild, and five no-op
+/// round trips per rebuild is what `seed_learners`' pre-SELECT exists to avoid.
+/// One `ON CONFLICT DO NOTHING ... RETURNING` is one round trip warm or cold,
+/// and the RETURNING says which were new.
+async fn seed_faculty_users(tx: &mut sqlx::PgTransaction<'_>) -> Result<(), sqlx::Error> {
+    let emails: Vec<&str> = SEED_FACULTY.iter().map(|f| f.email).collect();
+    let names: Vec<&str> = SEED_FACULTY.iter().map(|f| f.name).collect();
+    let roles = vec![ROLE_INSTRUCTOR.to_string()];
+
+    let created = sqlx::query_scalar!(
+        r#"INSERT INTO users (email, name, roles)
+                SELECT email, name, $3 FROM unnest($1::text[], $2::text[]) AS f(email, name)
+           ON CONFLICT (email) DO NOTHING
+             RETURNING email"#,
+        &emails as &[&str],
+        &names as &[&str],
+        &roles as &[String],
+    )
+    .fetch_all(&mut **tx)
+    .await?;
+
+    if !created.is_empty() {
+        tracing::info!(faculty = %created.join(", "), "Seeded faculty accounts");
+    }
+
+    Ok(())
+}
+
+/// The Overview tab's content for the fixture pathway.
+///
+/// All-or-nothing per pathway, like `seed_curriculum` and for the same reason:
+/// none of these rows has a natural key, so "insert what is missing" is not
+/// defined for them, and an admin who has since edited the tab must not be
+/// fought on the next boot.
+///
+/// `objectives` and `eligibility` are columns, so they get their own guard —
+/// an empty array is the "not seeded" signal, and `coalesce` would be wrong:
+/// an admin who deletes every objective means it.
+async fn seed_overview(tx: &mut sqlx::PgTransaction<'_>) -> Result<(), sqlx::Error> {
+    let objectives: Vec<String> = SEED_OBJECTIVES.iter().map(|s| s.to_string()).collect();
+    let eligibility: Vec<String> = SEED_ELIGIBILITY.iter().map(|s| s.to_string()).collect();
+
+    // `WHERE cardinality(objectives) = 0` is the idempotency guard: it writes
+    // once and never again, without a separate round trip to ask.
+    let filled = sqlx::query_scalar!(
+        r#"UPDATE pathways SET objectives = $2, eligibility = $3, updated_at = NOW()
+            WHERE slug = $1
+              AND cardinality(objectives) = 0
+              AND cardinality(eligibility) = 0
+        RETURNING slug"#,
+        SEED_CURRICULUM_SLUG,
+        &objectives as &[String],
+        &eligibility as &[String],
+    )
+    .fetch_optional(&mut **tx)
+    .await?;
+
+    if filled.is_some() {
+        tracing::info!(
+            pathway = SEED_CURRICULUM_SLUG,
+            "Seeded objectives and eligibility"
+        );
+    }
+
+    let seeded: bool = sqlx::query_scalar!(
+        "SELECT EXISTS(SELECT 1 FROM pathway_sessions WHERE pathway_slug = $1)",
+        SEED_CURRICULUM_SLUG
+    )
+    .fetch_one(&mut **tx)
+    .await?
+    .unwrap_or(false);
+
+    // Asked only on the cold path. Sessions cannot exist without their
+    // pathway — the FK — so a seeded pathway never pays for this, and the
+    // objectives UPDATE above already touches nothing for a missing slug.
+    if seeded || !pathway_exists(tx, SEED_CURRICULUM_SLUG).await? {
+        return Ok(());
+    }
+
+    for (index, session) in SEED_SESSIONS.iter().enumerate() {
+        // Live cohort: an absolute Thursday with a start and an end.
+        sqlx::query!(
+            r#"INSERT INTO pathway_sessions
+                   (pathway_slug, mode, position, title, publish_by,
+                    starts_on, starts_at, ends_at, timezone, timezone_label)
+               VALUES ($1, $2, $3, $4, 'date',
+                       $5::text::date, $6::text::time, $7::text::time, $8, $9)"#,
+            SEED_CURRICULUM_SLUG,
+            MODE_LIVE_COHORT,
+            index as i32,
+            format!("Session {}: {}", index + 1, session.title),
+            session.live_day,
+            SESSION_STARTS_AT,
+            SESSION_ENDS_AT,
+            SESSION_TIMEZONE,
+            SESSION_TIMEZONE_LABEL,
+        )
+        .execute(&mut **tx)
+        .await?;
+
+        // Self-paced: the same topic as an offset from the start date. The
+        // title loses its "Session N: " prefix, which is what the Pacing card
+        // draws.
+        sqlx::query!(
+            r#"INSERT INTO pathway_sessions
+                   (pathway_slug, mode, position, title, publish_by, days_after_start)
+               VALUES ($1, $2, $3, $4, 'days', $5)"#,
+            SEED_CURRICULUM_SLUG,
+            MODE_SELF_PACED,
+            index as i32,
+            session.title,
+            session.week * 7,
+        )
+        .execute(&mut **tx)
+        .await?;
+    }
+
+    for (index, link) in SEED_LINKS.iter().enumerate() {
+        sqlx::query!(
+            r#"INSERT INTO pathway_external_links
+                   (pathway_slug, mode, position, kind, title, handle)
+               VALUES ($1, $2, $3, $4, $5, $6)"#,
+            SEED_CURRICULUM_SLUG,
+            link.mode,
+            index as i32,
+            link.kind,
+            link.title,
+            link.handle,
+        )
+        .execute(&mut **tx)
+        .await?;
+    }
+
+    // Groups come FROM the roster rather than from a list here: `seed_learners`
+    // already assigns every learner a homegroup, and a second hardcoded list
+    // would be a chance to name a group nobody is in. The comp draws three;
+    // the roster has five, and five is the truth.
+    sqlx::query!(
+        r#"INSERT INTO pathway_groups
+               (pathway_slug, mode, name, meets_on, starts_at, ends_at, timezone_label)
+            SELECT DISTINCT e.pathway_slug, e.mode, e.homegroup,
+                   DATE '2026-06-11', $2::text::time, $3::text::time, $4
+              FROM enrolments e
+             WHERE e.pathway_slug = $1 AND e.homegroup <> ''
+        ON CONFLICT (pathway_slug, mode, name) DO NOTHING"#,
+        SEED_CURRICULUM_SLUG,
+        SESSION_STARTS_AT,
+        SESSION_ENDS_AT,
+        SESSION_TIMEZONE_LABEL,
+    )
+    .execute(&mut **tx)
+    .await?;
+
+    // One faculty assignment, as the comp draws: Josh Joshua on the live
+    // cohort. The other four are accounts without an assignment, which is the
+    // state the "Add" picker will work against.
+    sqlx::query!(
+        r#"INSERT INTO pathway_faculty (user_id, pathway_slug, mode, role, added_on)
+                SELECT u.id, $1, $2, $3, DATE '2026-06-24'
+                  FROM users u WHERE u.email = $4
+           ON CONFLICT (user_id, pathway_slug) DO NOTHING"#,
+        SEED_CURRICULUM_SLUG,
+        MODE_LIVE_COHORT,
+        SEED_FACULTY[0].role,
+        SEED_FACULTY[0].email,
+    )
+    .execute(&mut **tx)
+    .await?;
+
+    tracing::info!(
+        pathway = SEED_CURRICULUM_SLUG,
+        "Seeded overview: sessions, links, groups, faculty"
+    );
     Ok(())
 }

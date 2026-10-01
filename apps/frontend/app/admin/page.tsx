@@ -12,7 +12,8 @@ import {
 } from "@/lib/mock/admin";
 import { cohortCounts } from "@/lib/mock/cohorts";
 import { latestNotices } from "@/lib/mock/notices";
-import { pathwayCounts } from "@/lib/mock/pathways";
+import { listPathways } from "@/lib/api/pathways";
+import { countPathways } from "@/lib/types/pathways";
 import { firstName } from "@/lib/admin-display";
 import { requireAdmin } from "@/lib/session";
 
@@ -21,11 +22,18 @@ export const metadata = { title: "Dashboard" };
 /**
  * Admin dashboard — Figma "Admin Dashboard > Dashboard" (12489:71503).
  *
- * Everything below the greeting is mock data; see lib/mock/admin.ts for why and
- * for what replaces it. The signed-in user is real.
+ * The signed-in user and the Total Pathways tile are real. Everything else
+ * below the greeting is mock data; see lib/mock/admin.ts for why and for what
+ * replaces it.
  */
 export default async function AdminDashboardPage() {
-  const user = await requireAdmin();
+  // Concurrent for the same reason /admin/pathways is: the two calls are
+  // independent, and `listPathways` carries its own `.catch` so a non-admin's
+  // rejected fetch cannot race the redirect out of `requireAdmin`.
+  const [user, pathways] = await Promise.all([
+    requireAdmin(),
+    listPathways().catch(() => null),
+  ]);
 
   return (
     <AdminShell pathname="/admin" title={`Welcome back, ${firstName(user.name)} 👋🏽`}>
@@ -46,9 +54,14 @@ export default async function AdminDashboardPage() {
             icon={UsersCheck}
             tone="green"
           />
+          {/*
+            An em dash rather than 0 when the fetch failed, matching the
+            omitted badge on /admin/pathways: "0 pathways" is a claim about the
+            catalogue, and a failed fetch is not one.
+          */}
           <StatCard
             label="Total Pathways"
-            value={String(pathwayCounts().pathways)}
+            value={pathways ? String(countPathways(pathways).pathways) : "—"}
             change={{ value: "+2", direction: "up" }}
             caption="+2 new pathways added this year"
             icon={BookOpen01}

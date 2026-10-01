@@ -1,0 +1,17 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO pathway_faculty (user_id, pathway_slug, mode, role, added_on)\n                SELECT u.id, $1, $2, $3, DATE '2026-06-24'\n                  FROM users u WHERE u.email = $4\n           ON CONFLICT (user_id, pathway_slug) DO NOTHING",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Varchar",
+        "Varchar",
+        "Varchar",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "ffd601c5bb241568eca54d877e8e242fe6abbcb7135dacb2a4f2b77a73f2d24e"
+}

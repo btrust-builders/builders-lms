@@ -134,8 +134,22 @@ pub async fn update_enrolment(
     }
 
     let row = sqlx::query!(
+        // `completed_at` moves WITH `status`, in one statement, because
+        // `enrolments_completed_at_valid` makes the half-state illegal — and
+        // because that is the whole reason the column exists rather than
+        // deriving the figure from `updated_at`.
+        //
+        // Re-completing keeps the ORIGINAL instant via COALESCE: setting a
+        // completed learner to completed again is a no-op, not a new
+        // graduation, and overwriting would quietly move them into this
+        // quarter's count.
         r#"UPDATE enrolments e
-              SET status = $3, updated_at = NOW()
+              SET status = $3,
+                  completed_at = CASE
+                      WHEN $3 = 'completed' THEN COALESCE(e.completed_at, NOW())
+                      ELSE NULL
+                  END,
+                  updated_at = NOW()
              FROM users u
             WHERE e.id = $2 AND e.pathway_slug = $1 AND u.id = e.user_id
         RETURNING e.id, e.user_id, e.progress, e.homegroup, e.status, e.mode,

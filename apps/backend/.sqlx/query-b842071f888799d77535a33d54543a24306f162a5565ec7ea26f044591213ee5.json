@@ -1,0 +1,34 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT objectives, eligibility, modes FROM pathways WHERE slug = $1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "objectives",
+        "type_info": "TextArray"
+      },
+      {
+        "ordinal": 1,
+        "name": "eligibility",
+        "type_info": "TextArray"
+      },
+      {
+        "ordinal": 2,
+        "name": "modes",
+        "type_info": "TextArray"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "b842071f888799d77535a33d54543a24306f162a5565ec7ea26f044591213ee5"
+}

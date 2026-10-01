@@ -1,0 +1,59 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT g.id, g.name, g.meets_on, g.starts_at, g.ends_at,\n                  g.timezone_label,\n                  count(e.id)::int AS \"learners!\"\n             FROM pathway_groups g\n             LEFT JOIN enrolments e\n               ON e.pathway_slug = g.pathway_slug\n              AND e.mode = g.mode\n              AND e.homegroup = g.name\n            WHERE g.pathway_slug = $1 AND g.mode = $2\n         GROUP BY g.id, g.name, g.meets_on, g.starts_at, g.ends_at,\n                  g.timezone_label, g.created_at\n         ORDER BY g.name, g.created_at, g.id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "name",
+        "type_info": "Varchar"
+      },
+      {
+        "ordinal": 2,
+        "name": "meets_on",
+        "type_info": "Date"
+      },
+      {
+        "ordinal": 3,
+        "name": "starts_at",
+        "type_info": "Time"
+      },
+      {
+        "ordinal": 4,
+        "name": "ends_at",
+        "type_info": "Time"
+      },
+      {
+        "ordinal": 5,
+        "name": "timezone_label",
+        "type_info": "Varchar"
+      },
+      {
+        "ordinal": 6,
+        "name": "learners!",
+        "type_info": "Int4"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      true,
+      true,
+      true,
+      false,
+      null
+    ]
+  },
+  "hash": "5980ce63686c7fa1851b084fd1996dc73f6150711fb2b9dfc58b55004697e448"
+}

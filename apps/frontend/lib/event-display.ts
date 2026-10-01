@@ -1,4 +1,4 @@
-import { utc } from "@/lib/date";
+import { clock12, utc } from "@/lib/date";
 import type { Event } from "@/lib/types/events";
 import type { EventPlatform } from "@/lib/validation/event-options";
 
@@ -42,12 +42,10 @@ export const eventFullDateLabel = (date: string) => FULL_DATE.format(utc(date));
 /** "2026-07" -> "July 2026". */
 export const monthLabel = (ym: string) => MONTH_YEAR.format(utc(`${ym}-01`));
 
-/** "09:00" -> "9:00AM". Pure string work; no Date, so no timezone. */
+/** "09:00" -> "9:00AM". */
 export function eventTimeLabel(hhmm: string) {
-  const [h, m] = hhmm.split(":").map(Number);
-  const suffix = h < 12 ? "AM" : "PM";
-  const hour = h % 12 === 0 ? 12 : h % 12;
-  return `${hour}:${String(m).padStart(2, "0")}${suffix}`;
+  const { time, meridiem } = clock12(hhmm);
+  return `${time}${meridiem}`;
 }
 
 export const eventTimeRangeLabel = (start: string, end: string) =>

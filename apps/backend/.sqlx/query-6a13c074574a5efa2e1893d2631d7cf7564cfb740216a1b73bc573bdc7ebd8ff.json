@@ -1,0 +1,18 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO pathway_sessions\n                   (pathway_slug, mode, position, title, publish_by, days_after_start)\n               VALUES ($1, $2, $3, $4, 'days', $5)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Varchar",
+        "Varchar",
+        "Int4",
+        "Varchar",
+        "Int4"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "6a13c074574a5efa2e1893d2631d7cf7564cfb740216a1b73bc573bdc7ebd8ff"
+}

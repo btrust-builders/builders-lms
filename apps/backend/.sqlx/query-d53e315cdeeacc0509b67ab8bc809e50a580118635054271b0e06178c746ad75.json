@@ -1,0 +1,24 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE pathways SET objectives = $2, eligibility = $3, updated_at = NOW()\n            WHERE slug = $1\n              AND cardinality(objectives) = 0\n              AND cardinality(eligibility) = 0\n        RETURNING slug",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "slug",
+        "type_info": "Varchar"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "TextArray",
+        "TextArray"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "d53e315cdeeacc0509b67ab8bc809e50a580118635054271b0e06178c746ad75"
+}

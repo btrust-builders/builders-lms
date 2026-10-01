@@ -1,0 +1,65 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE pathways SET status = $2, updated_at = NOW()\n            WHERE slug = $1\n        RETURNING slug, title, description, level, status,\n                  duration_weeks AS weeks, modes, cover_url",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "slug",
+        "type_info": "Varchar"
+      },
+      {
+        "ordinal": 1,
+        "name": "title",
+        "type_info": "Varchar"
+      },
+      {
+        "ordinal": 2,
+        "name": "description",
+        "type_info": "Varchar"
+      },
+      {
+        "ordinal": 3,
+        "name": "level",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 4,
+        "name": "status",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 5,
+        "name": "weeks",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 6,
+        "name": "modes",
+        "type_info": "TextArray"
+      },
+      {
+        "ordinal": 7,
+        "name": "cover_url",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      true
+    ]
+  },
+  "hash": "27c8568b1d79c7a391ed73646597a9b7341c0c7b057e0ba168c76d42fbdfa077"
+}

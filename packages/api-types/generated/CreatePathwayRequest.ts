@@ -3,11 +3,12 @@
 /**
  * What the Create Pathway wizard sends.
  *
- * The COLUMNS ONLY — deliberately not the whole draft. The wizard also
- * collects `objectives` and a `weeks[]` curriculum, and this slice has no
- * table for either. Accepting them here and dropping them would be a lying
- * contract, so the frontend action goes on writing them to its fixture and
- * says so.
+ * `objectives` is accepted now that `pathways.objectives` exists; the weeks
+ * are not, because the wizard POSTs each one to `/weeks` after this returns —
+ * it needs the slug, which only this response carries.
+ *
+ * `#[serde(default)]` on `objectives` so a caller that sends none gets an
+ * empty array rather than axum's 422, matching `description`.
  *
  * No `slug`: the server mints it, because only the database knows what is
  * taken. No `status`: always Draft — the wizard's button says "Create
@@ -17,4 +18,4 @@
  * Description is optional; without both, axum's `Json` extractor rejects a
  * payload missing the key with a 422 before the handler's 400 can run.
  */
-export type CreatePathwayRequest = { title: string, description: string | null, level: string, durationWeeks: number, modes: Array<string>, };
+export type CreatePathwayRequest = { title: string, description: string | null, level: string, durationWeeks: number, modes: Array<string>, objectives: Array<string>, };

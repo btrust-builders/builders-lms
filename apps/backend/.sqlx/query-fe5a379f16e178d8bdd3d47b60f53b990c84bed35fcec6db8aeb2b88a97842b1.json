@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "UPDATE enrolments e\n              SET status = $3, updated_at = NOW()\n             FROM users u\n            WHERE e.id = $2 AND e.pathway_slug = $1 AND u.id = e.user_id\n        RETURNING e.id, e.user_id, e.progress, e.homegroup, e.status, e.mode,\n                  e.enrolled_on, u.name, u.email,\n                  COALESCE(u.country, '')        AS \"country_code!\",\n                  COALESCE(u.github_handle, '')  AS \"github_handle!\",\n                  COALESCE(u.discord_handle, '') AS \"discord_handle!\"",
+  "query": "UPDATE enrolments e\n              SET status = $3,\n                  completed_at = CASE\n                      WHEN $3 = 'completed' THEN COALESCE(e.completed_at, NOW())\n                      ELSE NULL\n                  END,\n                  updated_at = NOW()\n             FROM users u\n            WHERE e.id = $2 AND e.pathway_slug = $1 AND u.id = e.user_id\n        RETURNING e.id, e.user_id, e.progress, e.homegroup, e.status, e.mode,\n                  e.enrolled_on, u.name, u.email,\n                  COALESCE(u.country, '')        AS \"country_code!\",\n                  COALESCE(u.github_handle, '')  AS \"github_handle!\",\n                  COALESCE(u.discord_handle, '') AS \"discord_handle!\"",
   "describe": {
     "columns": [
       {
@@ -86,5 +86,5 @@
       null
     ]
   },
-  "hash": "d0cc1787f0e829e77ae316f3a947fa52c15c9902ecda919e59e79dfe9c2aaf7f"
+  "hash": "fe5a379f16e178d8bdd3d47b60f53b990c84bed35fcec6db8aeb2b88a97842b1"
 }

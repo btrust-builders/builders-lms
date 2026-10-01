@@ -1,0 +1,17 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO pathway_groups\n               (pathway_slug, mode, name, meets_on, starts_at, ends_at, timezone_label)\n            SELECT DISTINCT e.pathway_slug, e.mode, e.homegroup,\n                   DATE '2026-06-11', $2::text::time, $3::text::time, $4\n              FROM enrolments e\n             WHERE e.pathway_slug = $1 AND e.homegroup <> ''\n        ON CONFLICT (pathway_slug, mode, name) DO NOTHING",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "9f9854b08834c63722ed220f9189a8b1de5ec5990441e831ac017590c350f7bf"
+}

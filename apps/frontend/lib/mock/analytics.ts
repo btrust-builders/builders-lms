@@ -2,7 +2,6 @@ import { PATHWAY_OPTIONS } from "@/lib/data/pathways";
 import { meanPercent, shareOf } from "@/lib/analytics-display";
 import { cohortRoster, cohortRows } from "@/lib/mock/cohorts";
 import { fixtureEmail, handleOf } from "@/lib/mock/slug";
-import { pathways } from "@/lib/mock/pathways";
 import type {
   EngagementMonth,
   GradeBucket,
@@ -98,9 +97,16 @@ const SELF_PACED_NAMES = [
 ];
 
 /**
- * How many self-paced learners each pathway carries. Only the pathways whose
- * `modes` include "self-paced" appear, so turning a pathway live-only in the
- * fixtures removes its learners rather than orphaning them.
+ * How many self-paced learners each pathway carries, and — by being the only
+ * list of them — WHICH pathways offer self-paced at all. A slug absent from
+ * here gets no rows.
+ *
+ * This used to cross-check `modes` against the pathway fixtures before falling
+ * back to 0, which was the same answer twice: every slug here offers
+ * self-paced, and one that does not would score 0 either way. The fixtures are
+ * a Postgres table now, and `lib/api` is async while every export below is
+ * sync, so the redundant half went rather than turning four call chains
+ * async to re-derive a fact this map already states.
  */
 const SELF_PACED_ENROLMENT: Record<string, number> = {
   "mastering-bitcoin": 24,
@@ -144,8 +150,7 @@ const SELF_PACED = new Map<string, LearnerRow[]>();
 function selfPacedFor(pathwaySlug: string): LearnerRow[] {
   const cached = SELF_PACED.get(pathwaySlug);
   if (cached) return cached;
-  const offered = pathways.find((p) => p.slug === pathwaySlug)?.modes.includes("self-paced");
-  const rows = offered ? buildSelfPaced(pathwaySlug, SELF_PACED_ENROLMENT[pathwaySlug] ?? 0) : [];
+  const rows = buildSelfPaced(pathwaySlug, SELF_PACED_ENROLMENT[pathwaySlug] ?? 0);
   SELF_PACED.set(pathwaySlug, rows);
   return rows;
 }

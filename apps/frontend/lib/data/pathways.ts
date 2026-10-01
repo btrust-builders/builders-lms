@@ -1,14 +1,21 @@
 /**
  * The pathway vocabulary — slug and display label, and nothing else.
  *
- * This is the one list. The onboarding form renders it as a `<Select>`, and
- * `lib/mock/pathways.ts` builds the admin fixtures on top of it, adding the
- * level, duration and description that only the admin screens care about. The
- * dependency runs that way round deliberately: this file is imported by a
- * client component, so it must stay tiny and free of the fixtures.
+ * The onboarding form renders it as a `<Select>`. It is imported by CLIENT
+ * components, so it must stay tiny, zod-free and fixture-free.
  *
- * Hardcoded for now: the backend has no pathways table, so there is nothing to
- * fetch. Move these behind an API call once it does.
+ * STALE BY CONSTRUCTION, and knowingly so. `pathways` is a table now and the
+ * admin screens read it through `lib/api/pathways.ts`; this list is frozen at
+ * the six that existed when it was written, so a newer pathway is invisible to
+ * the onboarding picker and to the dashboard's distribution chart, and
+ * `pathwayLabel` cannot name it — which is why `createCohort` passes the
+ * catalogue's title through to `addCohort` rather than letting the cohort card
+ * resolve it.
+ *
+ * Replacing it needs a PUBLIC catalogue endpoint: `lib/api/pathways.ts` is
+ * `import "server-only"` and `GET /pathways` takes an `AdminUser`, while
+ * onboarding runs pre-auth. It also widens `PathwaySlug` from a derived union
+ * to `string`. Both are decisions of their own, not a tidy-up.
  */
 export const PATHWAY_OPTIONS = [
   { value: "mastering-bitcoin", label: "Mastering Bitcoin" },

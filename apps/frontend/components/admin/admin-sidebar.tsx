@@ -51,7 +51,7 @@ interface NavEntry {
 /**
  * A function, not a const, because one badge counts a fixture array that
  * `addNotice` mutates — a const evaluated at import would report the seed
- * count forever. The `links()` / `pathwayCounts()` rule.
+ * count forever. The `links()` / `cohortCounts()` rule.
  */
 function groups(noticeCount: number): { heading: string; items: NavEntry[] }[] {
   return [

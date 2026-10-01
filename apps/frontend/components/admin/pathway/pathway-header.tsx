@@ -43,7 +43,7 @@ export function PathwayHeader({ pathway, stats }: { pathway: Pathway; stats: Pat
         </div>
 
         <div className="flex shrink-0 items-center gap-2">
-          <PublishToggle published={pathway.status === "Published"} />
+          <PublishToggle pathwayId={pathway.slug} published={pathway.status === "Published"} />
           {/* A sibling, not the toggle itself: a control cannot be both a
               switch and a menu button — the roles are mutually exclusive. */}
           <PublishMenu pathwayId={pathway.id} />

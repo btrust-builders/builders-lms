@@ -1,0 +1,49 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO pathway_external_links\n                       (pathway_slug, mode, position, kind, title, handle)\n                SELECT $1::varchar, $2::varchar,\n                       coalesce(max(position) + 1, 0),\n                       $3::varchar, $4::varchar, 'Not set'\n                  FROM pathway_external_links\n                 WHERE pathway_slug = $1::varchar AND mode = $2::varchar\n             RETURNING id, kind, title, handle, url",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "kind",
+        "type_info": "Varchar"
+      },
+      {
+        "ordinal": 2,
+        "name": "title",
+        "type_info": "Varchar"
+      },
+      {
+        "ordinal": 3,
+        "name": "handle",
+        "type_info": "Varchar"
+      },
+      {
+        "ordinal": 4,
+        "name": "url",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Varchar",
+        "Varchar",
+        "Varchar",
+        "Varchar"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      true
+    ]
+  },
+  "hash": "1298b7d6e5eb13edfb2e8629eb399ae28d5ca22c84e304019e3c2e81880ff763"
+}

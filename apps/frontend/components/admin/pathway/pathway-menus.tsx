@@ -12,7 +12,7 @@ import {
   deleteWeekItemAction,
   duplicateWeekAction,
   duplicateWeekItemAction,
-  publishPathwayAction,
+  setPathwayStatusAction,
 } from "@/app/actions/pathways";
 import {
   AnnotationQuestion,
@@ -39,7 +39,7 @@ import {
   type MenuTriggerProps,
 } from "@/components/ui/dropdown-menu";
 import { downloadText } from "@/lib/download";
-import type { ExternalLinkKind } from "@/lib/mock/pathways";
+import type { ExternalLinkKind } from "@/lib/validation/pathway-options";
 import type { EngagementMode } from "@/lib/validation/pathway-options";
 
 /**
@@ -56,10 +56,10 @@ import type { EngagementMode } from "@/lib/validation/pathway-options";
  * layout, no styling and no `className`. That is what keeps seven menus from
  * becoming seven components; anything visual belongs in the primitive.
  *
- * Items that mutate go through the server actions in `app/actions/pathways.ts`,
- * which write to the fixtures exactly as `addNotice` and `addPathway` do. The
- * handful that stay disabled are the ones nothing can express yet — each needs
- * either a route, a picker dialog or a file that does not exist.
+ * Items that mutate go through the server actions in `app/actions/pathways.ts`.
+ * Every one is a real endpoint. The handful that stay disabled are the ones
+ * nothing can express yet — each needs either a route, a picker dialog or a
+ * file that does not exist.
  */
 
 /**
@@ -279,7 +279,7 @@ export function PublishMenu({ pathwayId }: { pathwayId: string }) {
             label: "Instant publish",
             icon: Send01,
             disabled: pending,
-            onSelect: run(() => publishPathwayAction(pathwayId)),
+            onSelect: run(() => setPathwayStatusAction(pathwayId, "Published")),
           },
           // Drawn with its glyph, as the comp has it. Disabled because choosing a
           // date needs a picker dialog that does not exist yet.

@@ -1,5 +1,11 @@
 import { relativeAge } from "@/lib/admin-display";
-import type { CurriculumWeekResponse } from "@builders-lms/api-types";
+import { clock12, utc } from "@/lib/date";
+import type { ExternalLinkKind } from "@/lib/validation/pathway-options";
+import type {
+  CurriculumWeekResponse,
+  GroupResponse,
+  SessionResponse,
+} from "@builders-lms/api-types";
 
 /**
  * Presentation for the pathway screens, matching `cohort-display.ts`,
@@ -12,13 +18,16 @@ import type { CurriculumWeekResponse } from "@builders-lms/api-types";
  */
 
 /**
- * `LearnerRow.enrolledOn` — "24-6-2024", exactly as the comp prints it.
+ * "24-6-2024", exactly as the comps print it — unpadded day and month.
+ *
+ * Two callers with one format: `LearnerRow.enrolledOn` and
+ * `FacultyPerson.addedOn`. It was `enrolledOnLabel` while there was one.
  *
  * Pinned to UTC, matching the rule `lib/date.ts` states: the wire carries an
- * instant, and rendering it in the viewer's zone would move the date for
- * anyone west of Greenwich.
+ * instant (or a bare DATE, which parses as UTC midnight), and rendering it in
+ * the viewer's zone would move the date for anyone west of Greenwich.
  */
-export function enrolledOnLabel(iso: string): string {
+export function shortDateLabel(iso: string): string {
   const d = new Date(iso);
   return `${d.getUTCDate()}-${d.getUTCMonth() + 1}-${d.getUTCFullYear()}`;
 }
@@ -75,4 +84,95 @@ export function weekTimingLabel(
   const time = week.publishTime?.slice(0, 5);
   const when = [week.publishDate, time].filter(Boolean).join(" ");
   return `To be published on ${when}${week.timezoneLabel ? ` ${week.timezoneLabel}` : ""}`;
+}
+
+/* ------------------------------- Overview tab ------------------------------ */
+
+/**
+ * The caption on an external link's action button.
+ *
+ * A pure function of `kind`, which is why only `kind` is stored. The fixture
+ * kept the caption beside the link, so a new kind meant remembering to write
+ * one — and a wrong one was a row nothing would ever correct.
+ */
+const EXTERNAL_LINK_ACTIONS: Record<ExternalLinkKind, string> = {
+  discord: "Open channel",
+  "video-call": "Join call",
+  other: "Open link",
+};
+
+/** Keyed on the vocabulary, so a new kind does not compile until it has a caption. */
+export const externalLinkActionLabel = (kind: ExternalLinkKind) => EXTERNAL_LINK_ACTIONS[kind];
+
+/** Hoisted and UTC-pinned — see the rule in `lib/date.ts`. */
+const WEEKDAY_DATE = new Intl.DateTimeFormat("en-US", {
+  weekday: "short",
+  month: "short",
+  day: "numeric",
+  timeZone: "UTC",
+});
+
+/**
+ * "Thu, Jun 11 • 4:00-5:00 PM" — the shape a live session and a breakout group
+ * share. The meridiem is printed once when both ends share it, as the comps
+ * draw it; a range across noon or midnight prints both, because one would be
+ * wrong (the same call `dateRangeLabel` makes about the year). A missing end
+ * drops the time clause rather than rendering half a range.
+ */
+function dayAndTime(date: string, startsAt: string | null, endsAt: string | null): string {
+  const day = WEEKDAY_DATE.format(utc(date));
+  if (!startsAt || !endsAt) return day;
+  const start = clock12(startsAt);
+  const end = clock12(endsAt);
+  const range =
+    start.meridiem === end.meridiem
+      ? `${start.time}-${end.time} ${end.meridiem}`
+      : `${start.time} ${start.meridiem}-${end.time} ${end.meridiem}`;
+  return `${day} • ${range}`;
+}
+
+/**
+ * The line under a Live Session — "Thu, Jun 14 • 4:00-5:00 PM GMT" — or the
+ * offset under a Pacing row — "3 weeks after start date".
+ *
+ * One function over one table, because the two cards render the same six rows:
+ * `publishBy` says which form the row carries, exactly as it does for a week.
+ *
+ * The comp writes "2 week after start date" for every row including the
+ * plural ones. That is a typo rather than a style, and this pluralises —
+ * `weekTimingLabel` already does the same for days. A span that is not a whole
+ * number of weeks falls back to days rather than rounding, which would move a
+ * deadline.
+ */
+export function sessionTimingLabel(
+  session: Pick<
+    SessionResponse,
+    "publishBy" | "startsOn" | "startsAt" | "endsAt" | "timezoneLabel" | "daysAfterStart"
+  >,
+): string {
+  if (session.publishBy === "days") {
+    const days = session.daysAfterStart ?? 0;
+    if (days % 7 === 0 && days > 0) {
+      const weeks = days / 7;
+      return `${weeks} ${weeks === 1 ? "week" : "weeks"} after start date`;
+    }
+    return `${days} ${days === 1 ? "day" : "days"} after start date`;
+  }
+
+  if (!session.startsOn) return "Not scheduled";
+
+  const when = dayAndTime(session.startsOn, session.startsAt, session.endsAt);
+  return session.timezoneLabel ? `${when} ${session.timezoneLabel}` : when;
+}
+
+/**
+ * "Thu, Jun 14 • 4:00-5:00 PM" under a breakout group.
+ *
+ * No timezone suffix: the comp does not draw one here, unlike the live
+ * sessions above it.
+ */
+export function groupScheduleLabel(
+  group: Pick<GroupResponse, "meetsOn" | "startsAt" | "endsAt">,
+): string {
+  return group.meetsOn ? dayAndTime(group.meetsOn, group.startsAt, group.endsAt) : "Not scheduled";
 }

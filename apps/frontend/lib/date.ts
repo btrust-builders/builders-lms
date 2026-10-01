@@ -31,3 +31,20 @@ export function shiftMonth(ym: string, by: number) {
   const d = new Date(Date.UTC(y, m - 1 + by, 1));
   return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}`;
 }
+
+/**
+ * "16:00" or "16:00:00" -> `{ time: "4:00", meridiem: "PM" }`. Pure string
+ * work; no Date, so no timezone.
+ *
+ * The 12-hour split, once. Events print "4:00PM" and the pathway overview
+ * prints "4:00-5:00 PM" with the meridiem collapsed, so the two FORMATS stay
+ * with their screens — but noon and midnight (both display as 12) are an edge
+ * case to get right in one place, not two.
+ */
+export function clock12(hhmm: string): { time: string; meridiem: "AM" | "PM" } {
+  const [h, m] = hhmm.split(":").map(Number);
+  return {
+    time: `${h % 12 || 12}:${String(m).padStart(2, "0")}`,
+    meridiem: h < 12 ? "AM" : "PM",
+  };
+}

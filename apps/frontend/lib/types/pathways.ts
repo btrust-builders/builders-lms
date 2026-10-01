@@ -1,7 +1,7 @@
 /**
- * Shapes for the Pathways admin screens, written as the API responses they will
- * become. Kept out of lib/mock/pathways.ts so the fixtures stay deletable in one
- * commit, matching lib/types/admin.ts.
+ * Shapes for the Pathways admin screens. Every one of them IS an API response
+ * now, mapped in `lib/api/*`; they were written this way so the fixtures stayed
+ * deletable in one commit, and that is what happened.
  */
 
 import type { FacultyPerson } from "@/lib/types/faculty";
@@ -30,10 +30,9 @@ export interface Pathway {
 /**
  * The index badge's two numbers.
  *
- * Here rather than in `lib/mock/pathways.ts` because both the fixture-backed
- * dashboard tile and the API-backed grid now need them, and counting the same
- * thing two ways is how they come to disagree. The fixture's `pathwayCounts()`
- * delegates to this.
+ * Here rather than beside either caller because the grid badge and the
+ * dashboard tile both need them, and counting the same thing two ways is how
+ * they come to disagree.
  */
 export function countPathways(list: readonly Pathway[]) {
   return {
@@ -53,7 +52,12 @@ export interface PathwayStats {
 /** The three alert tiles, which change with the selected mode. */
 export interface ModeStats {
   dropoutRisk: number;
-  avgCompletionDays: number;
+  /**
+   * A MEDIAN, as the tile's own caption says. `null` when nobody on this
+   * pathway has completed it — distinct from 0, which would claim they
+   * finished the same day they enrolled.
+   */
+  avgCompletionDays: number | null;
   graduated: number;
 }
 
@@ -78,17 +82,17 @@ export interface ExternalLink {
  */
 export type FacultyContact = FacultyPerson;
 
-export interface LiveSession {
+/**
+ * One row of the Live Sessions card OR the Pacing guide — the same table,
+ * drawn by whichever card the mode shows. `timing` is the rendered line:
+ * "Thu, Jun 11 • 4:00-5:00 PM GMT" for a dated session, "3 weeks after start
+ * date" for an offset. These were two types with two field names for one
+ * value, and the mapper filled exactly one of them.
+ */
+export interface Session {
   id: string;
   title: string;
-  scheduledFor: string;
-}
-
-/** A row of the self-paced Pacing guide. */
-export interface PacingEntry {
-  id: string;
-  title: string;
-  offset: string;
+  timing: string;
 }
 
 export interface PathwayOverview {
@@ -98,12 +102,10 @@ export interface PathwayOverview {
   externalLinks: ExternalLink[];
   /** Live Cohort only. */
   faculty: FacultyContact[];
-  /** Live Cohort only. */
-  liveSessions: LiveSession[];
-  /** Self-paced only — the green requirements card. */
+  /** Live Sessions on the live-cohort tab, the Pacing guide on self-paced. */
+  sessions: Session[];
+  /** Drawn on the self-paced tab only — the green requirements card. */
   eligibility: string[];
-  /** Self-paced only. */
-  pacing: PacingEntry[];
 }
 
 /**
@@ -148,10 +150,9 @@ export interface WeekItem {
    * Lecture content. Empty until someone opens the Content Editor.
    *
    * On the list row for now because there is one consumer and the cost is a few
-   * `blocks: []` initialisers. It belongs in its own keyed store — beside
-   * `CREATED_OBJECTIVES` in lib/mock/pathways.ts — once content grows a
-   * draft/published split or a revision, or once it is fetched separately from
-   * the curriculum list. Read the current shape as convenience, not a decision.
+   * `blocks: []` initialisers. It belongs in its own fetch once content grows a
+   * draft/published split or a revision. Read the current shape as convenience,
+   * not a decision.
    */
   blocks: Block[];
 }

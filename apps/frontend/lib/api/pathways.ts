@@ -3,13 +3,18 @@ import { cache } from "react";
 import { ApiError, serverFetch } from "@/lib/api-client";
 import { narrowed } from "@/lib/api/narrowed";
 import { getAuthCookie } from "@/lib/auth";
-import type { Pathway } from "@/lib/types/pathways";
+import type { ModeStats, Pathway } from "@/lib/types/pathways";
 import {
   ENGAGEMENT_MODES,
   PATHWAY_LEVELS,
   PATHWAY_STATUSES,
+  type EngagementMode,
 } from "@/lib/validation/pathway-options";
-import type { PathwayDetailResponse, PathwayResponse } from "@builders-lms/api-types";
+import type {
+  ModeStatsResponse,
+  PathwayDetailResponse,
+  PathwayResponse,
+} from "@builders-lms/api-types";
 
 /**
  * The pathway list, from the backend.
@@ -68,12 +73,32 @@ export const listPathways = cache(async function listPathways(): Promise<Pathway
   return list.map(toPathway);
 });
 
-/** A pathway plus the figures its detail header renders, all from real rows. */
+/** A pathway plus every figure its detail page renders, all from real rows. */
 export interface PathwayWithCounts {
   pathway: Pathway;
   totalLearners: number;
   liveCohortLearners: number;
   selfPacedLearners: number;
+  completionRate: number;
+  /** One per mode the pathway offers, zero-filled by the backend. */
+  statsByMode: ModeStatsResponse[];
+}
+
+/**
+ * The three alert tiles for one mode.
+ *
+ * The backend sends a row for every mode the pathway offers, so this is a
+ * lookup. The fallback is only for type totality — the page resolves `mode`
+ * against `pathway.modes` before asking.
+ */
+export function modeStatsOf(detail: PathwayWithCounts, mode: EngagementMode): ModeStats {
+  return (
+    detail.statsByMode.find((stats) => stats.mode === mode) ?? {
+      dropoutRisk: 0,
+      avgCompletionDays: null,
+      graduated: 0,
+    }
+  );
 }
 
 /**
@@ -97,6 +122,8 @@ export const getPathway = cache(async function getPathway(
       totalLearners: dto.totalLearners,
       liveCohortLearners: dto.liveCohortLearners,
       selfPacedLearners: dto.selfPacedLearners,
+      completionRate: dto.completionRate,
+      statsByMode: dto.statsByMode,
     };
   } catch (error) {
     if (error instanceof ApiError && error.status === 404) return null;

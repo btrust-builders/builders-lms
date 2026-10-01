@@ -23,7 +23,7 @@ interface QuickLink {
 /**
  * A function, not a module const: the cohort caption counts a fixture array
  * that `addCohort` mutates, and a const evaluated at import would report the
- * seed count forever. Same reason as `pathwayCounts()`.
+ * seed count forever. Same reason as `cohortCounts()`.
  */
 function links(): QuickLink[] {
   const cohorts = cohortCounts();

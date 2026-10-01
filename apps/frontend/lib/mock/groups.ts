@@ -1,4 +1,3 @@
-import { pathwayLabel } from "@/lib/data/pathways";
 import { cohortRoster, cohorts, getCohort } from "@/lib/mock/cohorts";
 import { uniqueSlug } from "@/lib/mock/slug";
 import type { Group, GroupDetail, GroupMemberRef, GroupRow } from "@/lib/types/groups";
@@ -230,7 +229,7 @@ function toRow(group: Group, cohort: JoinedCohort): GroupRow {
     ...group,
     cohortTitle: cohort.title,
     cohortSlug: cohort.slug,
-    pathwayTitle: pathwayLabel(cohort.pathwaySlug),
+    pathwayTitle: cohort.pathwayTitle,
     memberCount: members.length,
     members: members
       .slice(0, MAX_GROUP_AVATARS)
@@ -255,7 +254,7 @@ export function groupRows(cohortId?: string): GroupRow[] {
 /**
  * Takes the rows so the header badge scopes to the selected tab — a global
  * count sitting over a filtered grid is its own small lie. A function, not a
- * const, because `groups` is mutated; the `pathwayCounts()` lesson.
+ * const, because `groups` is mutated; the `cohortCounts()` lesson.
  */
 export function groupCounts(rows: GroupRow[] = groupRows()) {
   return { groups: rows.length, cohorts: new Set(rows.map((r) => r.cohortId)).size };

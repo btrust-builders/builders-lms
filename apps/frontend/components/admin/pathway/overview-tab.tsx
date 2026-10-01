@@ -84,7 +84,7 @@ function LiveCohortOverview({ overview, pathwayId, mode }: ModeProps) {
         <FacultyCard faculty={overview.faculty} />
       </div>
 
-      <LiveSessionsCard sessions={overview.liveSessions} />
+      <LiveSessionsCard sessions={overview.sessions} />
     </div>
   );
 }
@@ -100,7 +100,7 @@ function SelfPacedOverview({ overview, pathwayId, mode }: ModeProps) {
       {/* Full width, with no Faculty card beside it. */}
       <ExternalLinksCard links={overview.externalLinks} pathwayId={pathwayId} mode={mode} />
 
-      <PacingCard entries={overview.pacing} />
+      <PacingCard entries={overview.sessions} />
     </div>
   );
 }
@@ -283,7 +283,7 @@ function FacultyCard({ faculty }: { faculty: PathwayOverview["faculty"] }) {
   );
 }
 
-function LiveSessionsCard({ sessions }: { sessions: PathwayOverview["liveSessions"] }) {
+function LiveSessionsCard({ sessions }: { sessions: PathwayOverview["sessions"] }) {
   return (
     <Card className="flex flex-col gap-4 p-6">
       <CardHeader
@@ -309,7 +309,7 @@ function LiveSessionsCard({ sessions }: { sessions: PathwayOverview["liveSession
                 </span>
                 <div className="min-w-0">
                   <p className="text-sm font-medium text-gray-900">{session.title}</p>
-                  <p className="text-xs text-gray-400">{session.scheduledFor}</p>
+                  <p className="text-xs text-gray-400">{session.timing}</p>
                 </div>
               </div>
               <div className="flex items-center gap-2">
@@ -355,7 +355,7 @@ function EligibilityCard({ requirements }: { requirements: readonly string[] }) 
   );
 }
 
-function PacingCard({ entries }: { entries: PathwayOverview["pacing"] }) {
+function PacingCard({ entries }: { entries: PathwayOverview["sessions"] }) {
   return (
     <Card className="flex flex-col gap-4 p-6">
       <CardHeader title="Pacing guide" actions={<CardAction icon={Edit02} label="Edit" />} />
@@ -369,7 +369,7 @@ function PacingCard({ entries }: { entries: PathwayOverview["pacing"] }) {
               <Calendar className="size-4 text-gray-400" />
               {entry.title}
             </span>
-            <span className="text-xs text-gray-400">{entry.offset}</span>
+            <span className="text-xs text-gray-400">{entry.timing}</span>
           </li>
         ))}
       </ul>

@@ -4,17 +4,10 @@ import { revalidatePath } from "next/cache";
 import { ApiError, serverFetch } from "@/lib/api-client";
 import logger from "@/lib/logger";
 import type { CurriculumWeekResponse } from "@builders-lms/api-types";
-import { toPathway } from "@/lib/api/pathways";
 import { learnersForExport } from "@/lib/api/learners";
 import type { ActionState } from "@/lib/types/action-state";
 import { getAuthCookie } from "@/lib/auth";
 import type { PathwayResponse } from "@builders-lms/api-types";
-import {
-  addExternalLink,
-  addPathway,
-  publishPathway,
-  type ExternalLinkKind,
-} from "@/lib/mock/pathways";
 import { learnerCsv } from "@/lib/csv";
 import { requireAdmin } from "@/lib/session";
 import type { Block } from "@/lib/types/pathways";
@@ -22,6 +15,8 @@ import {
   MODES_FOR_CHOICE,
   asEngagementMode,
   type EngagementChoice,
+  type ExternalLinkKind,
+  type PathwayStatus,
 } from "@/lib/validation/pathway-options";
 import { createPathwaySchema } from "@/lib/validation/pathways";
 
@@ -55,8 +50,8 @@ export type CreatePathwayState =
  * its own entry point, reachable by POST without ever rendering the form.
  *
  * The payload is sessionStorage the client handed back, so it is re-validated
- * in full and every id is regenerated here — `getPathwayDetail` matches on id,
- * and ids a client minted are not ours to trust.
+ * in full, and no id it carries reaches the database: the backend mints every
+ * week and lecture id, because ids a client minted are not ours to trust.
  */
 export async function createPathway(
   _prev: CreatePathwayState,
@@ -88,6 +83,7 @@ export async function createPathway(
         level: values.level,
         durationWeeks: values.durationWeeks,
         modes,
+        objectives: values.objectives,
       }),
     });
   } catch (error) {
@@ -160,9 +156,6 @@ export async function createPathway(
       );
     }
   }
-
-  // Objectives are the one thing the wizard collects that still has no table.
-  addPathway(toPathway(created), { objectives: values.objectives });
 
   revalidatePath("/admin/pathways");
   return { ok: true, slug: created.slug };
@@ -273,16 +266,29 @@ export async function duplicateWeekItemAction(pathwayId: string, itemId: string)
   );
 }
 
-/** Still the fixture: the Overview tab has no tables behind it. */
+/**
+ * Add an external link to this pathway, in this mode.
+ *
+ * `pathwayId` used to be passed only to `revalidatePath` while the mutator
+ * wrote to a global per-mode object — so adding a link from any pathway other
+ * than Mastering Bitcoin succeeded, revalidated, and showed nothing. It is
+ * part of the URL now.
+ *
+ * `mode` is narrowed here rather than interpolated raw: it comes from a client
+ * component's props and ends up in a query string.
+ */
 export async function addExternalLinkAction(
   pathwayId: string,
   mode: string,
   kind: ExternalLinkKind,
-) {
+): Promise<ActionState> {
   await requireAdmin();
-  addExternalLink(asEngagementMode(mode), kind);
-  revalidatePath(`/admin/pathways/${pathwayId}`);
-  return null;
+  return mutate(
+    `/pathways/${seg(pathwayId)}/external-links?mode=${seg(asEngagementMode(mode))}`,
+    { method: "POST", body: JSON.stringify({ kind }) },
+    "That pathway no longer exists.",
+    pathwayId,
+  );
 }
 
 export async function suspendLearnerAction(pathwayId: string, enrolmentId: string) {
@@ -375,10 +381,32 @@ export async function exportLearnersAction(
   }
 }
 
-export async function publishPathwayAction(pathwayId: string) {
+/**
+ * Publish, unpublish or archive — the catalogue's one writer.
+ *
+ * Both publish controls land here: the header toggle sends "Published" or
+ * "Draft", the kebab's "Instant publish" sends "Published". `Draft` is what
+ * the toggle's "Unpublished" label means — the design uses a different word
+ * for the same status, and inventing a fourth one to match the label would
+ * put a value in the column that `pathways_status_valid` rejects.
+ *
+ * `status` is typed to the union rather than taken as a string, so a caller
+ * cannot send a spelling the backend will 400 on.
+ */
+export async function setPathwayStatusAction(
+  pathwayId: string,
+  status: PathwayStatus,
+): Promise<ActionState> {
   await requireAdmin();
-  publishPathway(pathwayId);
-  revalidatePath(`/admin/pathways/${pathwayId}`);
-  revalidatePath("/admin/pathways");
-  return null;
+  const result = await mutate(
+    `/pathways/${seg(pathwayId)}`,
+    { method: "PATCH", body: JSON.stringify({ status }) },
+    "That pathway no longer exists.",
+    pathwayId,
+  );
+  // The grid's status badge reads the same column. Separate from `mutate`'s
+  // own revalidate because this is the only action whose write shows on a
+  // second screen — and only on success, for the same reason.
+  if (!result) revalidatePath("/admin/pathways");
+  return result;
 }

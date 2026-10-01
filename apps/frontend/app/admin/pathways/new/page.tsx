@@ -5,8 +5,9 @@ import { redirect } from "next/navigation";
  *
  * This file is load-bearing rather than tidy. Without a page here the segment
  * is not a registered route, so `/admin/pathways/new` falls through to the
- * sibling `[id]` route, `getPathwayDetail("new")` returns null and the wizard's
- * own URL 404s. It is also why `"new"` is a reserved slug in lib/mock/pathways.
+ * sibling `[id]` route, `GET /pathways/new` 404s and the wizard's own URL with
+ * it. It is also why `"new"` is a reserved slug — see `RESERVED_SLUGS` in
+ * `apps/backend/src/models/pathway.rs`.
  */
 export default function CreatePathwayIndex() {
   redirect("/admin/pathways/new/details");

@@ -1,0 +1,29 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO enrolments (user_id, pathway_slug, mode, status, progress,\n                                       homegroup, enrolled_on, completed_at)\n                    VALUES ($1, $2, $3, $4, $5, $6,\n                            TIMESTAMPTZ '2024-06-24 12:00:00+00'\n                              - make_interval(secs => $7),\n                            -- `make_interval` is STRICT, so a NULL $8 makes the\n                            -- whole sum NULL: not-completed needs no CASE.\n                            TIMESTAMPTZ '2024-06-24 12:00:00+00'\n                              - make_interval(secs => $7)\n                              + make_interval(days => $8::int))\n               ON CONFLICT (user_id, pathway_slug) DO NOTHING\n                 RETURNING id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Varchar",
+        "Varchar",
+        "Text",
+        "Int4",
+        "Varchar",
+        "Float8",
+        "Int4"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "303a60701a967f2bbd4e849200704f4e75f8553ce3fc4aff4ef20c1c39d5775a"
+}

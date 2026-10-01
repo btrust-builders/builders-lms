@@ -23,6 +23,13 @@ export interface Cohort {
    */
   pathwaySlug: string;
   /**
+   * The pathway's title, denormalised onto the record when the cohort is
+   * made — the shape a cohorts table will have, and the only place it can
+   * come from: `pathwayLabel` resolves against the frozen `as const` in
+   * `lib/data/pathways.ts`, which does not know the newer pathways.
+   */
+  pathwayTitle: string;
+  /**
    * ISO yyyy-mm-dd, both of them. Three reasons, all load-bearing: it is the
    * format `<input type="date">` reads and writes; ISO dates compare
    * lexicographically, so deriving the status is a string compare with no
@@ -41,13 +48,11 @@ export interface Cohort {
 }
 
 /**
- * What a list endpoint returns: the record plus the pathway join the grid
- * needs. The card takes one of these so it never imports the fixtures, and so a
- * real endpoint does one join rather than N+1 lookups.
+ * What a list endpoint returns. It used to be the record plus a pathway-title
+ * join; the title lives on the record now, so the two are the same shape. Kept
+ * as a name so the card and header imports do not move.
  */
-export interface CohortRow extends Cohort {
-  pathwayTitle: string;
-}
+export type CohortRow = Cohort;
 
 /** The five figure tiles on the detail screen, all of them. */
 export interface CohortStats {

@@ -18,8 +18,7 @@ import { HISTORY_SEGMENT } from "@/lib/validation/cohort-options";
  *     const rows = await serverFetch<CohortRow[]>(               // later
  *       "/admin/cohorts", { token });
  *
- * Same two caveats as lib/mock/pathways.ts. This is process memory: it resets
- * on restart, and an HMR reload of this module in dev drops whatever you just
+ * Two caveats. This is process memory: it resets on restart, and an HMR reload of this module in dev drops whatever you just
  * created. On more than one replica the redirect after creating a cohort can
  * land on an instance that has never seen it.
  *
@@ -141,6 +140,7 @@ export const cohorts: Cohort[] = SEEDS.map((seed, index) => ({
   slug: `${seed.pathwaySlug}-cohort-${index + 1}`,
   title: seed.title,
   pathwaySlug: seed.pathwaySlug,
+  pathwayTitle: pathwayLabel(seed.pathwaySlug),
   startDate: seed.startDate,
   endDate: seed.endDate,
   capacityTotal: seed.capacityTotal,
@@ -153,17 +153,15 @@ export const cohorts: Cohort[] = SEEDS.map((seed, index) => ({
 
 /* -------------------------------- Read path ------------------------------- */
 
-/** The grid, newest first, joined with the pathway title the card prints. */
+/** The grid, newest first. */
 export function cohortRows(): CohortRow[] {
-  return [...cohorts]
-    .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
-    .map((cohort) => ({ ...cohort, pathwayTitle: pathwayLabel(cohort.pathwaySlug) }));
+  return [...cohorts].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
 }
 
 /**
  * A function, not a module-scope const: `cohorts` is mutated by `addCohort`,
  * and a const evaluated at import would report six forever over a grid of
- * seven. Same reason as `pathwayCounts()`.
+ * seven. The rule the retired `pathwayCounts()` was named for.
  */
 export function cohortCounts() {
   const rows = cohortRows();
@@ -186,10 +184,10 @@ export function cohortRoster(cohortId: string): LearnerRow[] {
   return rosterFor(cohortId);
 }
 
-/** Matches on id or slug, as `getPathwayDetail` does. */
+/** Matches on id or slug, so a link built from either resolves. */
 export function getCohort(idOrSlug: string): CohortRow | null {
   const hit = cohorts.find((c) => c.id === idOrSlug || c.slug === idOrSlug);
-  return hit ? { ...hit, pathwayTitle: pathwayLabel(hit.pathwaySlug) } : null;
+  return hit ?? null;
 }
 
 /* -------------------------------- Mutators -------------------------------- */
@@ -201,6 +199,8 @@ const RESERVED_SLUGS = new Set([HISTORY_SEGMENT]);
 
 export interface NewCohort {
   pathwaySlug: string;
+  /** The catalogue's title for that slug; see `Cohort.pathwayTitle`. */
+  pathwayTitle: string;
   title: string;
   startDate: string;
   endDate: string;
@@ -219,6 +219,7 @@ export function addCohort(input: NewCohort): Cohort {
     slug,
     title: input.title,
     pathwaySlug: input.pathwaySlug,
+    pathwayTitle: input.pathwayTitle,
     startDate: input.startDate,
     endDate: input.endDate,
     capacityTotal: input.capacityTotal,
@@ -254,11 +255,12 @@ const STATUS_CYCLE: LearnerProgressStatus[] = [
 /**
  * Rosters are keyed BY COHORT, deliberately.
  *
- * `lib/mock/pathways.ts` keeps one module-level `LEARNERS` array shared by every
- * pathway, so `deleteLearner` removes that person everywhere. Repeating it here
- * would make "remove from this cohort" mean "remove from all of them". The ids
- * are prefixed with the cohort id for the same reason — they must not collide
- * with the pathway fixture's "1".."n".
+ * The pathway fixtures once kept ONE module-level `LEARNERS` array shared by
+ * every pathway, so removing someone removed them everywhere. Repeating that
+ * here would make "remove from this cohort" mean "remove from all of them".
+ * The ids are prefixed with the cohort id for the same reason. The pathway side
+ * is `enrolments` now, one row per person per pathway, which is the shape to
+ * copy when cohorts get their table.
  */
 const ROSTERS = new Map<string, LearnerRow[]>();
 

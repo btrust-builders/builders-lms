@@ -1,3 +1,5 @@
+import type { FacultyStatus } from "@/lib/validation/faculty-options";
+
 /**
  * A faculty member, as the pathway overview and the cohort screens both carry
  * them.
@@ -11,7 +13,12 @@
  * no avatar column anywhere and nothing uploads one, so initials stand in
  * rather than dressing mock rows up with the designer's stock portraits.
  */
-export type FacultyStatus = "Active" | "Inactive";
+/**
+ * Re-exported from `lib/validation/faculty-options.ts`, where the runtime
+ * array lives, so no existing import has to move. Same split as
+ * `LearnerProgressStatus`.
+ */
+export type { FacultyStatus };
 
 export interface FacultyPerson {
   id: string;

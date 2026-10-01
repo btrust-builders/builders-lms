@@ -5,7 +5,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardHeader } from "@/components/ui/card";
 import { cohortCounts, cohortRows } from "@/lib/mock/cohorts";
-import { pathways } from "@/lib/mock/pathways";
+import { listPathways } from "@/lib/api/pathways";
 import { requireAdmin } from "@/lib/session";
 
 export const metadata = { title: "Cohorts" };
@@ -24,12 +24,19 @@ export const metadata = { title: "Cohorts" };
  */
 export default async function AdminCohortsPage() {
   // The page guards itself — app/admin/layout.tsx is a backstop, not a gate.
-  await requireAdmin();
+  // Concurrent, and `listPathways` carries its own `.catch`, for the reasons
+  // /admin/pathways spells out.
+  const [, catalogue] = await Promise.all([
+    requireAdmin(),
+    listPathways().catch(() => null),
+  ]);
 
   const rows = cohortRows();
   const counts = cohortCounts();
-  // From the server, so a pathway created by the wizard can have a cohort.
-  const pathwayOptions = pathways.map((p) => ({ value: p.slug, label: p.title }));
+  // The real catalogue, so a wizard-created pathway can have a cohort — and so
+  // the dropdown cannot go stale against the table, which is exactly what the
+  // fixture it replaced had done (6 entries against 8 rows).
+  const pathwayOptions = (catalogue ?? []).map((p) => ({ value: p.slug, label: p.title }));
 
   return (
     <AdminShell
@@ -51,7 +58,16 @@ export default async function AdminCohortsPage() {
                 <Button variant="secondary" size="sm" disabled>
                   View History
                 </Button>
-                <CreateCohortButton size="sm" pathwayOptions={pathwayOptions} />
+                {/*
+                  Disabled when the catalogue did not load: every cohort needs
+                  a pathway, and an empty dropdown would read as "there are no
+                  pathways" rather than "we could not ask".
+                */}
+                <CreateCohortButton
+                  size="sm"
+                  pathwayOptions={pathwayOptions}
+                  disabled={catalogue === null}
+                />
               </>
             }
             divider

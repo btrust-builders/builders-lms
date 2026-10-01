@@ -1,0 +1,24 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO users (email, name, roles)\n                SELECT email, name, $3 FROM unnest($1::text[], $2::text[]) AS f(email, name)\n           ON CONFLICT (email) DO NOTHING\n             RETURNING email",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "email",
+        "type_info": "Varchar"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "TextArray",
+        "TextArray",
+        "TextArray"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "7c53b2faa849ab11ab4abb1986f90bd97d607bedb3a8dc14fe6677544e3db856"
+}

@@ -18,9 +18,6 @@ export const metadata = { title: "Pathways" };
  * A two-up grid of pathway cards, from `GET /pathways`. Search and Filter are
  * drawn as designed and disabled — there is no endpoint behind either. Create
  * pathway opens the wizard at /admin/pathways/new.
- *
- * The LIST is real; everything under /admin/pathways/[id] is still
- * lib/mock/pathways.ts.
  */
 export default async function AdminPathwaysPage() {
   // Concurrent, not sequential: the two backend calls are independent and

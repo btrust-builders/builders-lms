@@ -10,7 +10,8 @@ use crate::handlers::curriculum::{
 use crate::handlers::learners::{
     delete_enrolment, delete_enrolments, export_learners, list_learners, update_enrolment,
 };
-use crate::handlers::pathways::{create_pathway, get_pathway, list_pathways};
+use crate::handlers::overview::{create_external_link, get_overview};
+use crate::handlers::pathways::{create_pathway, get_pathway, list_pathways, update_pathway};
 use crate::AppState;
 
 /// Everything hangs off `/pathways/`, so one router and no `main.rs` change.
@@ -23,8 +24,13 @@ use crate::AppState;
 pub fn pathway_routes() -> Router<AppState> {
     Router::new()
         .route("/pathways", get(list_pathways).post(create_pathway))
-        .route("/pathways/{slug}", get(get_pathway))
+        .route("/pathways/{slug}", get(get_pathway).patch(update_pathway))
         .route("/pathways/{slug}/curriculum", get(get_curriculum))
+        .route("/pathways/{slug}/overview", get(get_overview))
+        .route(
+            "/pathways/{slug}/external-links",
+            post(create_external_link),
+        )
         .route("/pathways/{slug}/weeks", post(create_week))
         .route("/pathways/{slug}/weeks/{week_id}", delete(delete_week))
         .route(

@@ -15,6 +15,13 @@ pub const PATHWAY_LEVELS: [&str; 5] = [
 
 pub const STATUS_PUBLISHED: &str = "Published";
 pub const STATUS_DRAFT: &str = "Draft";
+pub const STATUS_ARCHIVED: &str = "Archived";
+
+/// The whole status vocabulary, built FROM the constants above rather than
+/// restated, so `update_pathway`'s validator and the seeder's literals cannot
+/// disagree about a spelling (lesson 56). Mirrors `pathways_status_valid` and
+/// `PATHWAY_STATUSES` in `lib/validation/pathway-options.ts`.
+pub const PATHWAY_STATUSES: [&str; 3] = [STATUS_PUBLISHED, STATUS_DRAFT, STATUS_ARCHIVED];
 
 pub const MODE_LIVE_COHORT: &str = "live-cohort";
 pub const MODE_SELF_PACED: &str = "self-paced";
@@ -83,11 +90,41 @@ pub struct PathwayResponse {
     pub cover_url: Option<String>,
 }
 
+/// The three alert tiles above the tabs, for one engagement mode.
+///
+/// Every one is counted from `enrolments`. The fixture had 64 / 41 / 320 as
+/// literals over a twenty-row roster; these are 8 / 41 / 0 because that is
+/// what the rows say.
+///
+/// `avg_completion_days` is a MEDIAN, which is what the tile's own caption
+/// says — "days (median)". A mean would be dragged by one learner who
+/// finished a year late. Null when nobody has completed, rather than 0: zero
+/// days to complete is a claim, and "no data" is not.
+#[derive(Debug, Serialize, ts_rs::TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct ModeStatsResponse {
+    pub mode: String,
+    pub dropout_risk: i32,
+    pub avg_completion_days: Option<i32>,
+    pub graduated: i32,
+}
+
 /// One pathway plus the figures its detail header renders.
 ///
 /// The counts are computed from `enrolments`, not stored. The fixture carried
 /// hardcoded ones — 625 total against a 7-row roster — and a stat column that
 /// contradicts its own rows is worse than no column.
+///
+/// `stats_by_mode` is here rather than on the Overview response because the
+/// three tiles render on ALL THREE tabs — they sit above the tab strip — so
+/// hanging them off the Overview payload would make the Curriculum and
+/// Learners tabs fetch an overview they do not draw.
+///
+/// One entry per mode the pathway OFFERS, zero-filled server-side for a mode
+/// nobody is enrolled in. A list rather than a map: ts-rs emits a
+/// `Record<string, T>` for a HashMap, which loses the "only these two values"
+/// guarantee the frontend then has to re-establish anyway.
 #[derive(Debug, Serialize, ts_rs::TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
@@ -97,15 +134,21 @@ pub struct PathwayDetailResponse {
     pub total_learners: i32,
     pub live_cohort_learners: i32,
     pub self_paced_learners: i32,
+    /// `count(completed) / count(*)`, rounded. The same definition
+    /// `lib/mock/cohorts.ts` already uses for a cohort, so the two screens
+    /// cannot mean different things by one phrase. 0 over an empty roster.
+    pub completion_rate: i32,
+    pub stats_by_mode: Vec<ModeStatsResponse>,
 }
 
 /// What the Create Pathway wizard sends.
 ///
-/// The COLUMNS ONLY — deliberately not the whole draft. The wizard also
-/// collects `objectives` and a `weeks[]` curriculum, and this slice has no
-/// table for either. Accepting them here and dropping them would be a lying
-/// contract, so the frontend action goes on writing them to its fixture and
-/// says so.
+/// `objectives` is accepted now that `pathways.objectives` exists; the weeks
+/// are not, because the wizard POSTs each one to `/weeks` after this returns —
+/// it needs the slug, which only this response carries.
+///
+/// `#[serde(default)]` on `objectives` so a caller that sends none gets an
+/// empty array rather than axum's 422, matching `description`.
 ///
 /// No `slug`: the server mints it, because only the database knows what is
 /// taken. No `status`: always Draft — the wizard's button says "Create
@@ -124,6 +167,24 @@ pub struct CreatePathwayRequest {
     pub level: String,
     pub duration_weeks: i32,
     pub modes: Vec<String>,
+    #[serde(default)]
+    pub objectives: Vec<String>,
+}
+
+/// What the publish controls send.
+///
+/// Status only. The pathway's other columns are the Create wizard's, and
+/// nothing edits them yet; a PATCH that accepts every column before any screen
+/// can send one is a surface with no caller. `Option` + `#[serde(default)]`
+/// for the same reason `CreatePathwayRequest.description` has them — so a
+/// missing key is the handler's 400 and not axum's 422 — and so the struct
+/// has room for a second field without every caller changing.
+#[derive(Debug, Deserialize, ts_rs::TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct UpdatePathwayRequest {
+    #[serde(default)]
+    pub status: Option<String>,
 }
 
 /// Slug policy. Here rather than in `handlers::pathways` because these are

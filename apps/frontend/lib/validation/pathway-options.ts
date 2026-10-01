@@ -119,9 +119,25 @@ export const MAX_DURATION_WEEKS = 52;
 export const MAX_DESCRIPTION_CHARS = 100;
 
 /**
- * The URL segment the Create wizard lives on. Exported here — the one module
- * both the wizard and the fixtures already import — so `lib/mock/pathways.ts`
- * can reserve it as a slug without hardcoding the string a second time. A
- * pathway slugged "new" would shadow the wizard's own route.
+ * The URL segment the Create wizard lives on, exported here because it is the
+ * one module every wizard step already imports. A pathway slugged "new" would
+ * shadow the wizard's own route, so the backend reserves it —
+ * `RESERVED_SLUGS` in `apps/backend/src/models/pathway.rs`, which is where the
+ * check has to live because only the table knows what is taken.
  */
 export const WIZARD_SEGMENT = "new";
+
+/**
+ * The three kinds the External Links menu offers.
+ *
+ * Here rather than in `lib/mock/pathways.ts`, where it was: a client
+ * component imports the type, the backend CHECKs the same three values, and
+ * the fixture it used to sit in is going away. The button caption each kind
+ * implies is NOT here — that is presentation, and it lives in
+ * `lib/pathway-display.ts` with every other rendered string.
+ *
+ * Mirrors `pathway_external_links_kind_valid`.
+ */
+export const EXTERNAL_LINK_KINDS = ["discord", "video-call", "other"] as const;
+
+export type ExternalLinkKind = (typeof EXTERNAL_LINK_KINDS)[number];
