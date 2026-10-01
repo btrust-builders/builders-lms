@@ -7,6 +7,7 @@ use rand::Rng;
 use validator::ValidateEmail;
 
 use crate::middleware::auth::{create_token, AuthUser};
+use crate::models::pathway::ENGAGEMENT_MODES;
 use crate::models::user::{
     AuthResponse, ForgotPasswordRequest, LoginRequest, MessageResponse, ResetPasswordRequest,
     SignupRequest, User, UserResponse, VerifyResetCodeRequest, ROLE_STUDENT,
@@ -19,11 +20,6 @@ use crate::AppState;
 /// surfacing as a 500 from Postgres error 22001.
 const PROFILE_FIELD_MAX_LENGTH: usize = 128;
 const NAME_MAX_LENGTH: usize = 255;
-
-/// Mirrors the `users_engagement_mode_valid` CHECK, for the same reason as the
-/// length constants: without it a bad value reaches Postgres and comes back as
-/// a 23514 violation surfaced as a 500 instead of a 400.
-const ENGAGEMENT_MODES: [&str; 2] = ["live-cohort", "self-paced"];
 
 const PASSWORD_MIN_LENGTH: usize = 5;
 const PASSWORD_MAX_LENGTH: usize = 50;

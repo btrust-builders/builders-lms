@@ -25,6 +25,7 @@
  * split the same list was stated three times and disagreed each time.
  */
 
+import { countPathways, weekLabel } from "@/lib/types/pathways";
 import type {
   Block,
   CurriculumWeek,
@@ -34,14 +35,8 @@ import type {
   PathwayModeDetail,
   WeekItem,
 } from "@/lib/types/pathways";
-import { weekLabel } from "@/lib/types/pathways";
 import { pathwayLabel, type PathwaySlug } from "@/lib/data/pathways";
-import { uniqueSlug } from "@/lib/mock/slug";
-import {
-  WIZARD_SEGMENT,
-  type EngagementMode,
-  type PathwayLevel,
-} from "@/lib/validation/pathway-options";
+import type { EngagementMode } from "@/lib/validation/pathway-options";
 
 /**
  * Slug and title come from the shared vocabulary; the rest is admin-only.
@@ -122,10 +117,10 @@ export const pathways: Pathway[] = [
  * forever, over a grid that has grown to seven cards.
  */
 export function pathwayCounts() {
-  return {
-    pathways: pathways.length,
-    engagementModes: new Set(pathways.flatMap((p) => p.modes)).size,
-  };
+  // Delegates so the fixture-backed dashboard tile and the API-backed grid
+  // count the same way. Still a function, not a const, because `addPathway`
+  // mutates the array.
+  return countPathways(pathways);
 }
 
 const LEARNERS: PathwayLearner[] = [
@@ -493,65 +488,46 @@ export function getPathwayDetail(id: string): PathwayDetail | null {
 const MAX_FIXTURES = 20;
 
 /**
- * The wizard's own URL segment is a route, so a pathway may not take it as a
- * slug — it would shadow the wizard and be permanently unreachable. Imported
- * rather than retyped so renaming the route cannot silently free it up.
+ * The parts of the Create wizard that have NO TABLE behind them.
+ *
+ * Deliberately only these two: every other field the wizard collects is a
+ * column, and `POST /pathways` has already persisted it. This interface is
+ * therefore a literal index of what the schema is still missing — when
+ * `pathway_weeks` and `pathway_lectures` exist, it and its one caller go away
+ * together rather than needing a field-by-field audit.
  */
-const RESERVED_SLUGS = new Set([WIZARD_SEGMENT]);
-
-export interface NewPathway {
-  title: string;
-  description: string;
-  level: PathwayLevel;
-  durationWeeks: number;
-  modes: EngagementMode[];
+export interface PathwayDraftContent {
   objectives: string[];
   weeks: { title: string; description: string; timing: string; items: WeekItem[] }[];
 }
 
 /**
- * Add a pathway from the Create wizard.
+ * Record a wizard-created pathway in the fixtures.
  *
- * `coverUrl` is null, and that is load-bearing rather than lazy: the fixtures
- * derive theirs as `/images/pathways/<slug>.webp`, and doing that here would
- * point at a file nobody uploaded, so `PathwayCover` would take its `<img>`
- * branch and render a broken image instead of the initials tile it keeps for
- * exactly this case.
+ * Takes the row the BACKEND returned rather than the form values, so `status`,
+ * `coverUrl` and the rest are whatever Postgres actually stored — this function
+ * no longer restates defaults the schema and the handler already own. It adds
+ * only `content`, which has nowhere else to go.
  *
- * `status` is Draft — the wizard's button says "Create Pathway", not "Publish",
- * and the detail header's toggle is where publishing happens.
+ * Still needed because the detail page, the dashboard tile and the cohorts
+ * dropdown all read these fixtures; `/admin/pathways` is the only screen on the
+ * table so far.
  *
- * KNOWN LIMITATION: `lib/data/pathways.ts` is the learner-facing vocabulary and
- * is `as const`, so it cannot grow at runtime — and it must not, because a
- * client component imports it. A pathway created here is therefore visible to
- * the admin screens but not to the onboarding pathway picker, and not to the
- * dashboard's distribution chart. That resolves when there is a pathways table.
+ * KNOWN LIMITATIONS, both resolving when the detail page is real:
+ * - `content` is process memory, so after a restart the card is still in the
+ *   grid (it is a row) while `/admin/pathways/<slug>` 404s.
+ * - `lib/data/pathways.ts` is the learner-facing vocabulary and is `as const`,
+ *   so it cannot grow at runtime — and must not, since a client component
+ *   imports it. A created pathway is therefore invisible to the onboarding
+ *   picker and the dashboard's distribution chart.
  */
-export function addPathway(input: NewPathway): Pathway {
-  const slug = uniqueSlug(
-    input.title,
-    (s) => RESERVED_SLUGS.has(s) || pathways.some((p) => p.slug === s),
-    "pathway",
-  );
-
-  const pathway: Pathway = {
-    id: slug,
-    slug,
-    title: input.title,
-    description: input.description,
-    level: input.level,
-    status: "Draft",
-    weeks: input.durationWeeks,
-    modes: input.modes,
-    coverUrl: null,
-  };
-
-  pathways.unshift(pathway);
+export function addPathway(created: Pathway, content: PathwayDraftContent): void {
+  pathways.unshift(created);
   pathways.length = Math.min(pathways.length, MAX_FIXTURES);
 
-  CREATED_DETAIL.set(slug, {
-    objectives: input.objectives,
-    curriculum: input.weeks.map((week, index) => ({
+  CREATED_DETAIL.set(created.slug, {
+    objectives: content.objectives,
+    curriculum: content.weeks.map((week, index) => ({
       id: crypto.randomUUID(),
       label: weekLabel(index),
       title: week.title,
@@ -560,8 +536,6 @@ export function addPathway(input: NewPathway): Pathway {
       timing: week.timing,
     })),
   });
-
-  return pathway;
 }
 
 /**

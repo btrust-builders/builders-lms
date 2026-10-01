@@ -1,6 +1,10 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { ApiError, serverFetch } from "@/lib/api-client";
+import { toPathway } from "@/lib/api/pathways";
+import { getAuthCookie } from "@/lib/auth";
+import type { PathwayResponse } from "@builders-lms/api-types";
 import {
   addExternalLink,
   addPathway,
@@ -74,12 +78,53 @@ export async function createPathway(
   }
 
   const values = parsed.data;
-  const pathway = addPathway({
-    title: values.title,
-    description: values.description,
-    level: values.level,
-    durationWeeks: values.durationWeeks,
-    modes: [...MODES_FOR_CHOICE[values.engagement as EngagementChoice]],
+  const modes = [...MODES_FOR_CHOICE[values.engagement as EngagementChoice]];
+
+  // The backend mints the slug: only the table knows what is taken, and
+  // fetch-then-insert would be a race. It also enforces the `new` reservation
+  // and returns 409 if a title collides ten ways.
+  let created: PathwayResponse;
+  try {
+    created = await serverFetch<PathwayResponse>("/pathways", {
+      method: "POST",
+      token: await getAuthCookie(),
+      body: JSON.stringify({
+        title: values.title,
+        description: values.description,
+        level: values.level,
+        durationWeeks: values.durationWeeks,
+        modes,
+      }),
+    });
+  } catch (error) {
+    // `path: ["title"]` so `stepOfPath` sends "Go back and fix it" to Details,
+    // which is where the title lives and the least-wrong step for anything
+    // else.
+    return {
+      ok: false,
+      path: ["title"],
+      error:
+        error instanceof ApiError && error.status === 409
+          ? "A pathway with a very similar title already exists. Try a different title."
+          : "Could not create the pathway. Try again.",
+    };
+  }
+
+  // The row is in the database; the objectives and curriculum are not, because
+  // this slice has no table for them. They keep going to the fixture so the
+  // detail page the success screen links to still renders what was typed —
+  // the alternative is silently discarding three wizard steps of work.
+  //
+  // `toPathway(created)` rather than the form values: the row is whatever
+  // Postgres stored, so nothing here restates `status` or `coverUrl`, which
+  // the schema and the handler own.
+  //
+  // KNOWN LIMITATION, and the asymmetry is the point: the ROW survives a
+  // restart, the objectives and curriculum do not (process memory). After a
+  // restart the card is still in the grid but /admin/pathways/<slug> 404s,
+  // because `getPathwayDetail` only looks in the fixture array. Resolves when
+  // the detail page is real.
+  addPathway(toPathway(created), {
     objectives: values.objectives,
     weeks: values.weeks.map((week) => ({
       title: week.title,
@@ -98,7 +143,7 @@ export async function createPathway(
   });
 
   revalidatePath("/admin/pathways");
-  return { ok: true, slug: pathway.slug };
+  return { ok: true, slug: created.slug };
 }
 
 /**

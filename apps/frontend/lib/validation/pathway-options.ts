@@ -29,7 +29,15 @@ export type PathwayLevel = (typeof PATHWAY_LEVELS)[number];
 
 export const PATHWAY_LEVEL_OPTIONS: readonly SelectOption[] = identityOptions(PATHWAY_LEVELS);
 
-export type PathwayStatus = "Published" | "Draft" | "Archived";
+/**
+ * Order is the design's. The type derives from the array rather than being
+ * written twice, so the two cannot drift, and `oneOf` below has something to
+ * narrow a wire value against — the backend constrains `status` with a CHECK,
+ * which the type generator cannot express. Mirrors `pathways_status_valid`.
+ */
+export const PATHWAY_STATUSES = ["Published", "Draft", "Archived"] as const;
+
+export type PathwayStatus = (typeof PATHWAY_STATUSES)[number];
 
 /**
  * Derived from the one vocabulary in lib/data/pathways.ts so the admin screens

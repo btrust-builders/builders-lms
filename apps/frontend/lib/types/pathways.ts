@@ -27,6 +27,21 @@ export interface Pathway {
   coverUrl: string | null;
 }
 
+/**
+ * The index badge's two numbers.
+ *
+ * Here rather than in `lib/mock/pathways.ts` because both the fixture-backed
+ * dashboard tile and the API-backed grid now need them, and counting the same
+ * thing two ways is how they come to disagree. The fixture's `pathwayCounts()`
+ * delegates to this.
+ */
+export function countPathways(list: readonly Pathway[]) {
+  return {
+    pathways: list.length,
+    engagementModes: new Set(list.flatMap((p) => p.modes)).size,
+  };
+}
+
 /** The figures across the top of the detail page, for the pathway as a whole. */
 export interface PathwayStats {
   totalLearners: number;

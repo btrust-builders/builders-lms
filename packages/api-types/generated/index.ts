@@ -2,6 +2,8 @@
 // Run `make generate-types` to regenerate
 
 export type { UserResponse } from "./UserResponse";
+export type { PathwayResponse } from "./PathwayResponse";
+export type { CreatePathwayRequest } from "./CreatePathwayRequest";
 export type { AuthResponse } from "./AuthResponse";
 export type { LoginRequest } from "./LoginRequest";
 export type { SignupRequest } from "./SignupRequest";

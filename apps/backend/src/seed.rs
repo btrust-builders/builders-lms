@@ -9,18 +9,35 @@
 //!
 //! ## What it will and will not touch
 //!
-//! Accounts only. The schema has one table, `users`; every cohort, pathway,
-//! group, notice and event on the admin screens lives in
-//! the frontend's own process memory (`apps/frontend/lib/mock/*`) and has no
-//! table behind it. Seeding an account is the one thing those fixtures cannot
-//! fake.
+//! Accounts and the pathway catalogue — the two tables the schema has. Both
+//! are things the frontend cannot fake for itself: nobody can sign in to a
+//! fresh database, and `/admin/pathways` now renders rows rather than
+//! `lib/mock/pathways.ts`, so an unseeded database draws an empty grid under a
+//! "0 pathways" badge.
+//!
+//! The six pathways here are a transcription of that fixture, which stays in
+//! the repo and stays authoritative for everything else: only the LIST moved.
+//! The pathway detail page, its curriculum, learners, overview and stats are
+//! still mock, and so are the admin dashboard's pathway tile, the cohorts
+//! pathway dropdown and `lib/mock/analytics.ts`. Every cohort, group, notice
+//! and event on the admin screens still lives in the frontend's own process
+//! memory (`apps/frontend/lib/mock/*`) with no table behind it.
 //!
 //! ## The guards, and why each is load-bearing
 //!
 //! 1. `AppEnv::is_seedable()` is an allow-list, because an unrecognised
 //!    `APP_ENV` falls back to `Local` and a deny-list would then seed a
 //!    misconfigured production box.
-//! 2. `SEED_PASSWORD` unset means skip. This is the guard that actually
+//! 2. `SEED_PASSWORD` unset means skip — THE ACCOUNTS. It does not gate the
+//!    pathway catalogue, which needs no password, so a box with a misspelled
+//!    `APP_ENV` would get six pathway rows on guard 1 alone. A deliberate
+//!    trade: those rows are public, non-privileged content on fixed slugs,
+//!    `ON CONFLICT DO NOTHING` means they can never overwrite a real pathway,
+//!    and gating a catalogue on a password variable would make
+//!    `SEED_PASSWORD` mean two unrelated things. An account carrying the admin
+//!    role deserves a second guard; a draft pathway does not.
+//!
+//!    For accounts it is the guard that actually
 //!    protects a production database, and it is worth being precise about why:
 //!    guard 1 sits on top of a fallback and is only as good as the spelling of
 //!    one environment variable, whereas this one demands positive evidence —
@@ -84,6 +101,7 @@ use sqlx::PgPool;
 
 use crate::config::Config;
 use crate::handlers::auth::argon2_hash;
+use crate::models::pathway::{MODE_LIVE_COHORT, MODE_SELF_PACED, STATUS_DRAFT, STATUS_PUBLISHED};
 use crate::models::user::{ROLE_ADMIN, ROLE_INSTRUCTOR, ROLE_STUDENT};
 
 /// Arbitrary but fixed — any two processes must pick the same number for the
@@ -131,27 +149,19 @@ const SEED_USERS: &[SeedUser] = &[
     },
 ];
 
-/// Insert any missing test users. Never fails the caller.
+/// Insert anything missing. Never fails the caller.
 pub async fn run(pool: &PgPool, cfg: &Config) {
     if !cfg.app_env.is_seedable() {
         return;
     }
 
-    let Some(password) = cfg.seed_password.as_deref() else {
-        tracing::info!(
-            env = %cfg.app_env,
-            "SEED_PASSWORD is not set, so no test users were seeded"
-        );
-        return;
-    };
-
-    if let Err(err) = seed(pool, password).await {
+    if let Err(err) = seed(pool, cfg).await {
         // Deliberately not fatal — see guard 4.
-        tracing::error!(error = %err, "Seeding test users failed; continuing without them");
+        tracing::error!(error = %err, "Seeding failed; continuing without it");
     }
 }
 
-async fn seed(pool: &PgPool, password: &str) -> Result<(), sqlx::Error> {
+async fn seed(pool: &PgPool, cfg: &Config) -> Result<(), sqlx::Error> {
     // One transaction for the lock and the work. An early return rolls it
     // back, which is also what releases the lock — there is no unlock to
     // forget, and no way for a failure here to strand it on a pooled session.
@@ -167,12 +177,31 @@ async fn seed(pool: &PgPool, password: &str) -> Result<(), sqlx::Error> {
         return Ok(());
     }
 
+    // Unconditional: a pathway needs no password, and an unseeded `pathways`
+    // table draws an empty Academy Pathways grid under a "0 pathways" badge.
+    seed_pathways(&mut tx).await?;
+
+    // Guard 2 covers accounts only — see the module docs.
+    match cfg.seed_password.as_deref() {
+        Some(password) => seed_users(&mut tx, password).await?,
+        None => tracing::info!(
+            env = %cfg.app_env,
+            "SEED_PASSWORD is not set, so no test users were seeded"
+        ),
+    }
+
+    tx.commit().await?;
+
+    Ok(())
+}
+
+async fn seed_users(tx: &mut sqlx::PgTransaction<'_>, password: &str) -> Result<(), sqlx::Error> {
     let emails: Vec<&str> = SEED_USERS.iter().map(|u| u.email).collect();
     let existing: Vec<String> = sqlx::query_scalar!(
         "SELECT email FROM users WHERE email = ANY($1)",
         &emails as &[&str]
     )
-    .fetch_all(&mut *tx)
+    .fetch_all(&mut **tx)
     .await?;
 
     let missing: Vec<&SeedUser> = SEED_USERS
@@ -217,7 +246,7 @@ async fn seed(pool: &PgPool, password: &str) -> Result<(), sqlx::Error> {
             user.has_password.then_some(hash.as_str()),
             &roles as &[String]
         )
-        .fetch_optional(&mut *tx)
+        .fetch_optional(&mut **tx)
         .await?;
 
         if inserted.is_some() {
@@ -225,13 +254,150 @@ async fn seed(pool: &PgPool, password: &str) -> Result<(), sqlx::Error> {
         }
     }
 
-    tx.commit().await?;
-
     if !created.is_empty() {
         tracing::info!(
             users = %created.join(", "),
             "Seeded test users; they share the SEED_PASSWORD value"
         );
+    }
+
+    Ok(())
+}
+
+struct SeedPathway {
+    slug: &'static str,
+    title: &'static str,
+    description: &'static str,
+    level: &'static str,
+    status: &'static str,
+    duration_weeks: i32,
+    modes: &'static [&'static str],
+}
+
+/// The six pathways the Academy Pathways grid drew from
+/// `apps/frontend/lib/mock/pathways.ts` before there was a table. Slugs and
+/// titles come from `lib/data/pathways.ts` (`PATHWAY_OPTIONS`), which is the
+/// one vocabulary; the rest from the fixture built on top of it.
+///
+/// Order is the design's, and the insert ages each row a minute older than the
+/// one above, so `list_pathways`'s `ORDER BY created_at DESC` reproduces the
+/// grid exactly — and a pathway created through the wizard lands at the top,
+/// which is where `addPathway`'s `unshift` put it. Without that, all six would
+/// share the transaction's `NOW()` and the order would be whatever Postgres
+/// felt like.
+///
+/// `cover_url` is not a field: every one is `/images/pathways/<slug>.webp`,
+/// derived below exactly as the fixture's `option()` helper derived it.
+const SEED_PATHWAYS: &[SeedPathway] = &[
+    SeedPathway {
+        slug: "mastering-bitcoin",
+        title: "Mastering Bitcoin",
+        description: "Theory-based study of Bitcoin fundamentals",
+        // The index card drew "Beginner" and the detail header "Intermediate"
+        // for this one pathway; the fixture resolved it to Intermediate because
+        // the detail page is the more specific screen. Kept.
+        level: "Intermediate",
+        status: STATUS_PUBLISHED,
+        duration_weeks: 8,
+        modes: &[MODE_LIVE_COHORT, MODE_SELF_PACED],
+    },
+    SeedPathway {
+        slug: "bitcoin-from-cli",
+        title: "Bitcoin from CLI",
+        description: "Hands-on learning with bitcoin-cli",
+        level: "Intermediate",
+        status: STATUS_DRAFT,
+        duration_weeks: 7,
+        modes: &[MODE_LIVE_COHORT, MODE_SELF_PACED],
+    },
+    SeedPathway {
+        slug: "rust-for-bitcoiners",
+        title: "Rust for Bitcoiners",
+        description: "Learn Rust to contribute to Bitcoin open-source",
+        level: "Int./Adv.",
+        status: STATUS_DRAFT,
+        duration_weeks: 6,
+        modes: &[MODE_LIVE_COHORT],
+    },
+    SeedPathway {
+        slug: "language-clubs",
+        title: "Language Clubs",
+        description: "Learn programming languages used in Bitcoin development (Python, C++)",
+        level: "Int./Adv.",
+        status: STATUS_PUBLISHED,
+        duration_weeks: 6,
+        modes: &[MODE_LIVE_COHORT, MODE_SELF_PACED],
+    },
+    SeedPathway {
+        slug: "open-source-fellowship",
+        title: "Open Source Fellowship",
+        description: "Immersive contribution-driven program for top pathway performers",
+        level: "Advanced",
+        status: STATUS_PUBLISHED,
+        duration_weeks: 10,
+        modes: &[MODE_LIVE_COHORT],
+    },
+    SeedPathway {
+        slug: "start-your-career-in-boss-challenge",
+        title: "Start Your Career in BOSS Challenge",
+        description: "Intensive program to build proof of work in OSS",
+        level: "All Levels",
+        status: STATUS_DRAFT,
+        duration_weeks: 4,
+        modes: &[MODE_LIVE_COHORT, MODE_SELF_PACED],
+    },
+];
+
+async fn seed_pathways(tx: &mut sqlx::PgTransaction<'_>) -> Result<(), sqlx::Error> {
+    let slugs: Vec<&str> = SEED_PATHWAYS.iter().map(|p| p.slug).collect();
+    let existing: Vec<String> = sqlx::query_scalar!(
+        "SELECT slug FROM pathways WHERE slug = ANY($1)",
+        &slugs as &[&str]
+    )
+    .fetch_all(&mut **tx)
+    .await?;
+
+    let mut created = Vec::new();
+
+    for (index, pathway) in SEED_PATHWAYS.iter().enumerate() {
+        if existing.iter().any(|slug| slug == pathway.slug) {
+            continue;
+        }
+
+        let modes: Vec<String> = pathway.modes.iter().map(|m| m.to_string()).collect();
+        let cover_url = format!("/images/pathways/{}.webp", pathway.slug);
+        let age_minutes = index as i32;
+
+        // `ON CONFLICT` as well as the filter above: another replica may have
+        // inserted between the two.
+        let inserted = sqlx::query_scalar!(
+            r#"INSERT INTO pathways (slug, title, description, level, status,
+                                     duration_weeks, modes, cover_url,
+                                     created_at, updated_at)
+                    VALUES ($1, $2, $3, $4, $5, $6, $7, $8,
+                            NOW() - make_interval(mins => $9), NOW())
+               ON CONFLICT (slug) DO NOTHING
+                 RETURNING slug"#,
+            pathway.slug,
+            pathway.title,
+            pathway.description,
+            pathway.level,
+            pathway.status,
+            pathway.duration_weeks,
+            &modes as &[String],
+            &cover_url,
+            age_minutes
+        )
+        .fetch_optional(&mut **tx)
+        .await?;
+
+        if inserted.is_some() {
+            created.push(pathway.slug);
+        }
+    }
+
+    if !created.is_empty() {
+        tracing::info!(pathways = %created.join(", "), "Seeded pathways");
     }
 
     Ok(())

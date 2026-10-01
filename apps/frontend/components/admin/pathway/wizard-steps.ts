@@ -31,19 +31,35 @@ export type WizardStepKey = (typeof WIZARD_STEPS)[number]["key"];
 export const stepHref = (key: WizardStepKey) => `${WIZARD_BASE}/${key}`;
 
 /**
+ * The duration clause of `detailsComplete`, on its own.
+ *
+ * Split out so the field can explain itself rather than leaving the Next
+ * button to grey out and say nothing: `max={52}` on a number input does not
+ * stop anyone typing 66 — browsers enforce `max` only on form validation, and
+ * this wizard step never submits. Derived from here rather than restated at
+ * the field so the message and the gate cannot disagree about the bounds.
+ */
+export function durationWeeksValid(value: string): boolean {
+  const duration = Number(value);
+  return (
+    value.trim() !== "" &&
+    Number.isInteger(duration) &&
+    duration >= MIN_DURATION_WEEKS &&
+    duration <= MAX_DURATION_WEEKS
+  );
+}
+
+/**
  * A field-name list cannot express these. `Boolean([])` is `true`, so an
  * "is `weeks` set?" guard passes with zero weeks, and `Boolean(0)` is `false`,
  * so a duration of 0 reads the same as a blank one. Predicates it is.
  */
 export function detailsComplete(draft: PathwayDraft): boolean {
-  const duration = Number(draft.durationWeeks);
   return (
     draft.title.trim() !== "" &&
     draft.level !== "" &&
     draft.engagement !== "" &&
-    Number.isInteger(duration) &&
-    duration >= MIN_DURATION_WEEKS &&
-    duration <= MAX_DURATION_WEEKS &&
+    durationWeeksValid(draft.durationWeeks) &&
     draft.objectives.some((o) => o.text.trim() !== "")
   );
 }

@@ -5,7 +5,11 @@ import { ArrowRight, Plus, UploadCloud } from "@/components/icons";
 import { ObjectiveList } from "@/components/admin/pathway/objective-list";
 import { useStepGuard } from "@/components/admin/pathway/use-pathway-draft";
 import { WizardFooter, WizardSection, WizardShell } from "@/components/admin/pathway/wizard-shell";
-import { detailsComplete, stepHref } from "@/components/admin/pathway/wizard-steps";
+import {
+  detailsComplete,
+  durationWeeksValid,
+  stepHref,
+} from "@/components/admin/pathway/wizard-steps";
 import { Button } from "@/components/ui/button";
 import { ChipGroup } from "@/components/ui/chip-group";
 import { Input } from "@/components/ui/input";
@@ -45,6 +49,14 @@ export default function PathwayDetailsStep() {
   const router = useRouter();
 
   const canAdvance = detailsComplete(draft);
+
+  // Only once something has been typed: an untouched field should not already
+  // be shouting. Without this the out-of-range case was invisible — Next just
+  // greyed out, with nothing to say the number was the reason.
+  const durationError =
+    draft.durationWeeks.trim() !== "" && !durationWeeksValid(draft.durationWeeks)
+      ? `Enter a whole number from ${MIN_DURATION_WEEKS} to ${MAX_DURATION_WEEKS}`
+      : undefined;
 
   return (
     <WizardShell
@@ -103,6 +115,7 @@ export default function PathwayDetailsStep() {
               max={MAX_DURATION_WEEKS}
               placeholder="5"
               value={draft.durationWeeks}
+              error={durationError}
               onChange={(event) => updateDraft({ durationWeeks: event.target.value })}
             />
           </div>
