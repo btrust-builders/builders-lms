@@ -120,3 +120,48 @@ pub async fn send_welcome_email(
 
     send_email(state, to_email, "Welcome to Builders LMS", &html).await
 }
+
+/// An admin's invitation, carrying the activation link to `/set-password` —
+/// see `handlers::users::invite_users` for why an invite is a reset code.
+///
+/// `ttl_days` is passed in rather than written into the copy, so the email
+/// cannot promise a lifetime the code does not have. `message` is the admin's
+/// note, already trimmed and non-blank; it is escaped like every other
+/// interpolation here, and its line breaks become `<br>`.
+pub async fn send_invite_email(
+    state: &AppState,
+    to_email: &str,
+    code: &str,
+    ttl_days: i64,
+    message: Option<&str>,
+) -> Result<(), EmailError> {
+    // Built with `Url` rather than `format!`: an address like `a+b@x.io` must
+    // arrive with its `+` percent-encoded, or the query string decodes it as a
+    // space and the activation looks up an email that does not exist.
+    let link = reqwest::Url::parse_with_params(
+        &format!("{}/set-password", state.config.frontend_url),
+        &[("email", to_email), ("code", code)],
+    )
+    .map_err(|e| EmailError(format!("invite link: {e}")))?;
+    let note = message
+        .map(|m| {
+            format!(
+                r#"<blockquote style="border-left: 3px solid #ddd; margin: 16px 0; padding-left: 12px;">{}</blockquote>"#,
+                escape_html(m).replace('\n', "<br>")
+            )
+        })
+        .unwrap_or_default();
+
+    let html = format!(
+        r#"<h2>You're invited to Btrust Builders</h2>
+        <p>An administrator has created an account for you.</p>
+        {note}
+        <p><a href="{link}">Set your password and activate your account</a></p>
+        <p>This link expires in {ttl_days} days.</p>"#,
+        note = note,
+        link = escape_html(link.as_str()),
+        ttl_days = ttl_days,
+    );
+
+    send_email(state, to_email, "You're invited to Btrust Builders", &html).await
+}

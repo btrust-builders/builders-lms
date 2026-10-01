@@ -1,0 +1,46 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT s.learners AS \"learners!\", s.activated_learners AS \"activated_learners!\",\n                  e.pathways AS \"pathways!\", e.self_paced_enrolments AS \"self_paced_enrolments!\",\n                  f.assigned_faculty AS \"assigned_faculty!\"\n             FROM (SELECT count(*) FILTER (WHERE $1 = ANY(roles))::int AS learners,\n                          count(*) FILTER (WHERE $1 = ANY(roles)\n                                             AND password_hash IS NOT NULL)::int\n                              AS activated_learners\n                     FROM users) s,\n                  (SELECT count(DISTINCT pathway_slug)::int AS pathways,\n                          count(*) FILTER (WHERE mode = 'self-paced')::int\n                              AS self_paced_enrolments\n                     FROM enrolments) e,\n                  (SELECT count(DISTINCT user_id)::int AS assigned_faculty\n                     FROM pathway_faculty) f",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "learners!",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 1,
+        "name": "activated_learners!",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 2,
+        "name": "pathways!",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 3,
+        "name": "self_paced_enrolments!",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 4,
+        "name": "assigned_faculty!",
+        "type_info": "Int4"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": [
+      null,
+      null,
+      null,
+      null,
+      null
+    ]
+  },
+  "hash": "a27dec34d8f6fb31ad8f144eda55092954d3abf1eb6a0c63374421ace840c562"
+}

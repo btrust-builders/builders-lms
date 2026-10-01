@@ -36,39 +36,105 @@ export const NOTICE_KIND_TONES: Record<NoticeKind, BadgeTone> = {
   Resources: "gray",
 };
 
-/** The six invite roles (Figma 12489:92090). */
-export const INVITE_ROLES = [
-  "Learner - Live cohort",
-  "Learner - Self-paced",
-  "Admin",
-  "Faculty",
-  "Mentor",
-  "Moderator",
-] as const;
+/**
+ * The stored role vocabulary. Mirrors `users_roles_valid` and `USER_ROLES` in
+ * `apps/backend/src/models/user.rs`; the type derives from the array so
+ * `narrowed()` has something to check a wire value against (lesson 56).
+ */
+export const USER_ROLES = ["student", "instructor", "admin", "mentor", "moderator"] as const;
+
+export type UserRole = (typeof USER_ROLES)[number];
 
 /**
- * `ChipGroup` takes value/label pairs. For these two lists the stored value IS
- * the label — the schemas enum over these exact strings — so the pairing is an
- * identity, built once here rather than mapped on every render.
+ * What each role is called on screen. `instructor` is "Faculty" because that
+ * is the design's word; `student` is "Learner" for the same reason.
+ */
+export const USER_ROLE_LABELS: Record<UserRole, string> = {
+  student: "Learner",
+  instructor: "Faculty",
+  admin: "Admin",
+  mentor: "Mentor",
+  moderator: "Moderator",
+};
+
+/**
+ * Role pill colours, keyed on the STORED role so renaming a label cannot
+ * repaint a pill. They agree with `AUDIENCE_TONES` for the roles both draw;
+ * Admin, which the audience list lacks, takes `primary`. A self-paced learner
+ * is picked out in teal at the call site — that is a mode, not a role.
+ */
+export const USER_ROLE_TONES: Record<UserRole, BadgeTone> = {
+  student: "blue",
+  instructor: "gray",
+  admin: "primary",
+  mentor: "purple",
+  moderator: "yellow",
+};
+
+/**
+ * `?role=` to a role, or `""` for no filter. A hand-edited or stale value is
+ * NO filter, not a fallback role: `oneOf`'s must-have-a-value shape would turn
+ * `?role=garbage` into a learners-only list and write that into every
+ * pagination link.
+ */
+export const asUserRoleFilter = (value: string | undefined): UserRole | "" =>
+  USER_ROLES.includes(value as UserRole) ? (value as UserRole) : "";
+
+/** `MAX_INVITES` in the backend: each address costs an Argon2 hash. */
+export const MAX_INVITES = 50;
+
+/** `INVITE_MESSAGE_MAX_LENGTH` in the backend. */
+export const INVITE_MESSAGE_MAX_LENGTH = 1000;
+
+/**
+ * The invite roles, as STORED values, in the order the dialog draws them
+ * (Figma 12489:92090).
+ *
+ * The comp has six chips: two Learner variants ("Live cohort" / "Self-paced")
+ * plus four. They are five here. A mode belongs to an enrolment, an enrolment
+ * needs a pathway, and the dialog never asks for one — the only place left to
+ * put a mode was `users.engagement_mode`, which is marked SUPERSEDED. So both
+ * learner chips are one "Learner", and the mode is chosen where the pathway is.
+ */
+export const INVITE_ROLES = ["student", "admin", "instructor", "mentor", "moderator"] as const;
+
+/**
+ * `ChipGroup` takes value/label pairs. For notice types the stored value IS
+ * the label — the schema enums over these exact strings — so the pairing is
+ * an identity, built once here rather than mapped on every render.
  */
 export const NOTICE_TYPE_OPTIONS = identityOptions(NOTICE_TYPES);
-export const INVITE_ROLE_OPTIONS = identityOptions(INVITE_ROLES);
+/** Value is the stored role, label the screen's word for it. */
+export const INVITE_ROLE_OPTIONS = INVITE_ROLES.map((role) => ({
+  value: role,
+  label: USER_ROLE_LABELS[role],
+}));
+
+/** The directory's role filter: every role, plus "any". */
+export const USER_ROLE_FILTER_OPTIONS = [
+  { value: "", label: "All roles" },
+  ...USER_ROLES.map((role) => ({ value: role, label: USER_ROLE_LABELS[role] })),
+];
+
+/**
+ * The directory's status vocabulary — derived server-side, never stored.
+ * Mirrors the CASE in `handlers::users::list_users`.
+ */
+export const USER_STATUSES = ["active", "inactive", "at-risk"] as const;
+
+export type UserStatus = (typeof USER_STATUSES)[number];
 
 /**
  * Who a notice or an event is broadcast to — Figma 12489:92444, the "Audience
  * search dropdown", six fixed checkbox rows.
  *
  * The comp spells one thing three ways: the dropdown reads "Learners - Live
- * cohort)" (plural, and a stray paren), the notice chips read "Learner - Live
- * Cohort" (singular, title case), and `INVITE_ROLES` above already ships
- * "Learner - Live cohort". These are the same roles, so this takes the
- * spelling the repo already uses — a second spelling of one role is how a join
- * drifts.
+ * cohort)" (plural, and a stray paren), and the notice chips read "Learner -
+ * Live Cohort" (singular, title case). This takes "Learner - Live cohort".
  *
- * Deliberately NOT derived from `INVITE_ROLES` by filtering out "Admin": the
- * overlap is coincidence rather than meaning, a filter destroys the literal
- * tuple type, and adding an admin-only audience later would silently change
- * who can be invited.
+ * Deliberately NOT derived from `INVITE_ROLES`: an audience is a display
+ * grouping that includes enrolment modes, while an invite role is a stored
+ * `users.roles` value. The overlap is coincidence rather than meaning.
  */
 export const AUDIENCE_LABELS = [
   "All users",

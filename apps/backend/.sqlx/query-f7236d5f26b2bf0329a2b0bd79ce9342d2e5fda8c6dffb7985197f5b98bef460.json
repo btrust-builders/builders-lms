@@ -1,0 +1,73 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT u.id, u.email, u.name, u.roles, u.country,\n                  CASE\n                      WHEN coalesce(e.at_risk, FALSE) THEN 'at-risk'\n                      WHEN u.has_no_password THEN 'inactive'\n                      ELSE 'active'\n                  END AS \"status!\",\n                  e.titles[1] AS pathway_title,\n                  coalesce(e.enrolment_count, 0)::int AS \"enrolment_count!\",\n                  coalesce(e.modes, '{}') AS \"modes!\"\n             FROM (SELECT id, email, name, roles, country, created_at,\n                          password_hash IS NULL AS has_no_password\n                     FROM users\n                    WHERE ($1::text IS NULL OR name ILIKE $1 OR email ILIKE $1)\n                      AND ($2::text IS NULL OR $2 = ANY(roles))\n                 ORDER BY created_at DESC, id\n                    LIMIT $3 OFFSET $4) u\n             LEFT JOIN LATERAL (\n                 SELECT count(*) AS enrolment_count,\n                        array_agg(DISTINCT en.mode::text) AS modes,\n                        bool_or(en.status = 'at-risk') AS at_risk,\n                        array_agg(p.title ORDER BY en.enrolled_on DESC, en.id) AS titles\n                   FROM enrolments en\n                   JOIN pathways p ON p.slug = en.pathway_slug\n                  WHERE en.user_id = u.id\n             ) e ON TRUE\n         ORDER BY u.created_at DESC, u.id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "email",
+        "type_info": "Varchar"
+      },
+      {
+        "ordinal": 2,
+        "name": "name",
+        "type_info": "Varchar"
+      },
+      {
+        "ordinal": 3,
+        "name": "roles",
+        "type_info": "TextArray"
+      },
+      {
+        "ordinal": 4,
+        "name": "country",
+        "type_info": "Varchar"
+      },
+      {
+        "ordinal": 5,
+        "name": "status!",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 6,
+        "name": "pathway_title",
+        "type_info": "Varchar"
+      },
+      {
+        "ordinal": 7,
+        "name": "enrolment_count!",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 8,
+        "name": "modes!",
+        "type_info": "TextArray"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Int8",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      true,
+      null,
+      null,
+      null,
+      null
+    ]
+  },
+  "hash": "f7236d5f26b2bf0329a2b0bd79ce9342d2e5fda8c6dffb7985197f5b98bef460"
+}

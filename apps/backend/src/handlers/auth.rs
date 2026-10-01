@@ -201,6 +201,41 @@ pub async fn logout() -> StatusCode {
 const RESET_CODE_TTL_MINUTES: i64 = 30;
 const RESET_CODE_MAX_ATTEMPTS: i32 = 5;
 
+/// Mint a 6-digit code for `email`, store its hash and expiry, and return the
+/// raw code — or `None` if no such user exists. Shared with
+/// `handlers::users::invite_users` (an invite is a reset code with a longer
+/// TTL), so the hashing, the attempts reset and the column set cannot drift.
+///
+/// The hash always runs, even for an unknown email — the timing guard
+/// `forgot_password` relies on.
+pub(crate) async fn issue_reset_code(
+    db: &sqlx::PgPool,
+    email: &str,
+    ttl: chrono::Duration,
+) -> Result<Option<String>, StatusCode> {
+    let raw_code = generate_reset_code();
+    let code_hash = argon2_hash(raw_code.clone()).await?;
+    let expires_at = chrono::Utc::now() + ttl;
+
+    let user_id = sqlx::query_scalar!(
+        "UPDATE users
+            SET password_reset_token_hash = $1,
+                password_reset_expires_at = $2,
+                password_reset_attempts = 0,
+                updated_at = NOW()
+          WHERE email = $3
+        RETURNING id",
+        &code_hash,
+        expires_at,
+        email,
+    )
+    .fetch_optional(db)
+    .await
+    .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+
+    Ok(user_id.map(|_| raw_code))
+}
+
 fn generate_reset_code() -> String {
     format!("{:06}", rand::rng().random_range(0..1_000_000u32))
 }
@@ -255,33 +290,21 @@ pub async fn forgot_password(
         return Ok(success);
     }
 
-    // Always hash so the response time doesn't leak whether the email exists.
-    let raw_code = generate_reset_code();
-    let code_hash = argon2_hash(raw_code.clone()).await?;
-    let expires_at = chrono::Utc::now() + chrono::Duration::minutes(RESET_CODE_TTL_MINUTES);
-
-    let user_id = sqlx::query_scalar!(
-        "UPDATE users
-            SET password_reset_token_hash = $1,
-                password_reset_expires_at = $2,
-                password_reset_attempts = 0,
-                updated_at = NOW()
-          WHERE email = $3
-        RETURNING id",
-        &code_hash,
-        expires_at,
+    // `issue_reset_code` always hashes, so the response time doesn't leak
+    // whether the email exists.
+    let issued = issue_reset_code(
+        &state.db,
         &email,
+        chrono::Duration::minutes(RESET_CODE_TTL_MINUTES),
     )
-    .fetch_optional(&state.db)
-    .await
-    .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+    .await?;
 
-    let Some(user_id) = user_id else {
+    let Some(raw_code) = issued else {
         tracing::info!(email = %email, "forgot_password: email not found");
         return Ok(success);
     };
 
-    tracing::info!(user_id = %user_id, "password reset code issued");
+    tracing::info!(email = %email, "password reset code issued");
     let state_clone = state.clone();
     let email_clone = email.clone();
     tokio::spawn(async move {

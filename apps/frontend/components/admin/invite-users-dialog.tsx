@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState, useId, useState } from "react";
-import { inviteUsers } from "@/app/actions/admin";
+import { inviteUsers, type InviteUsersState } from "@/app/actions/admin";
 import { ModalShell } from "@/components/admin/modal-shell";
 import { UserPlus02 } from "@/components/icons";
 import { Button, type ButtonProps } from "@/components/ui/button";
@@ -10,7 +10,7 @@ import { Dialog } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
 import { TokenInput } from "@/components/ui/token-input";
 import { INVITE_ROLES, INVITE_ROLE_OPTIONS } from "@/lib/validation/admin-options";
-import type { ActionState } from "@/lib/types/action-state";
+import { FormError } from "@/components/ui/form-actions";
 
 /**
  * "Invite Users" — Figma "Modal - Invite users - Mutiple users" (12489:92062).
@@ -33,10 +33,14 @@ export function InviteUsersButton(props: Omit<ButtonProps, "children" | "onClick
     setOpen(false);
   }
 
-  const [state, formAction, pending] = useActionState<ActionState, FormData>(
+  const [state, formAction, pending] = useActionState<InviteUsersState, FormData>(
     async (prev, formData) => {
       const next = await inviteUsers(prev, formData);
       if (!next) close();
+      // A partial success: the invited chips go, the skipped ones stay with
+      // the notice explaining them, so a second Send cannot re-report the
+      // people who were just invited as "already has an account".
+      else if (next.skipped) setEmails(next.skipped);
       return next;
     },
     null,
@@ -60,6 +64,14 @@ export function InviteUsersButton(props: Omit<ButtonProps, "children" | "onClick
             pending={pending}
             onCancel={close}
           >
+            {state?.notice && (
+              <p role="status" className="text-sm text-gray-600">
+                {state.notice}
+              </p>
+            )}
+            {/* The form-level failure — a network or server error with no
+                field to blame. Field errors render under their fields. */}
+            {state?.error && !state.fieldErrors && <FormError error={state.error} />}
             <TokenInput
               name="emails"
               label="Email address"
@@ -82,7 +94,7 @@ export function InviteUsersButton(props: Omit<ButtonProps, "children" | "onClick
               label="Custom message"
               rows={5}
               placeholder="Write your announcement..."
-              hint="If left blank, a default message will be sent based on role"
+              hint="Optional — included in the invitation email"
               error={state?.fieldErrors?.message?.[0]}
             />
           </ModalShell>

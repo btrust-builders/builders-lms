@@ -19,6 +19,13 @@ export interface SearchFilterRowProps {
    */
   actions?: React.ReactNode;
   className?: string;
+  /**
+   * True unless a list has a search endpoint behind it. A live caller wraps
+   * the row in its own `<form>`; the row stays presentational either way.
+   */
+  disabled?: boolean;
+  /** The current `?q=`, for a live caller to pre-fill. */
+  defaultValue?: string;
 }
 
 /**
@@ -26,10 +33,9 @@ export interface SearchFilterRowProps {
  * directory, the Pathways index and the pathway Learners tab all draw it
  * identically (Figma 12489:72128, 12489:72302, 12489:90228).
  *
- * Both controls are disabled: there is no search endpoint and no filter
- * vocabulary behind them. That follows the rule set in admin-topbar.tsx — a
- * control the design draws but nothing implements is rendered as drawn and
- * marked `disabled`, so it never becomes a focusable dead end.
+ * Disabled by default — most lists have no search endpoint behind them. That follows the rule set in admin-topbar.tsx: a control the design
+ * draws but nothing implements is rendered as drawn and marked `disabled`, so
+ * it never becomes a focusable dead end.
  */
 export function SearchFilterRow({
   id,
@@ -37,6 +43,8 @@ export function SearchFilterRow({
   placeholder = "Search users, country, pathways, ...",
   actions,
   className,
+  disabled = true,
+  defaultValue,
 }: SearchFilterRowProps) {
   return (
     <div className={cn("flex items-center gap-2", className)}>
@@ -44,7 +52,8 @@ export function SearchFilterRow({
         type="search"
         id={id}
         name="q"
-        disabled
+        disabled={disabled}
+        defaultValue={defaultValue}
         aria-label={label}
         placeholder={placeholder}
         leadingIcon={<SearchLg className="text-gray-400" />}

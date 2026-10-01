@@ -3,6 +3,13 @@
  * nothing here talks to the API.
  */
 
+import { USER_ROLE_LABELS, type UserRole } from "@/lib/validation/admin-options";
+import {
+  ENGAGEMENT_MODE_LABELS,
+  asEngagementMode,
+  type EngagementMode,
+} from "@/lib/validation/pathway-options";
+
 /** "Stephanie Titcombe" -> "Stephanie", for the dashboard greeting. */
 export function firstName(name: string) {
   return name.trim().split(/\s+/)[0] || name;
@@ -17,9 +24,39 @@ export function firstName(name: string) {
  */
 export function adminDisplayRole(roles: readonly string[]) {
   if (roles.includes("admin")) return "Super Admin";
-  if (roles.includes("instructor")) return "Faculty";
-  if (roles.includes("student")) return "Learner";
-  return roles[0] ?? "Member";
+  const role = primaryRole(roles);
+  return role ? USER_ROLE_LABELS[role] : (roles[0] ?? "Member");
+}
+
+/**
+ * Highest-ranked first. A person can hold several roles — every seeded admin
+ * is also a student — and the pill names the one that says most about what
+ * they do here.
+ */
+const ROLE_PRECEDENCE: readonly UserRole[] = ["admin", "instructor", "mentor", "moderator", "student"];
+
+/** The highest-ranked role a person holds, or `null` for none we know. */
+export const primaryRole = (roles: readonly string[]): UserRole | null =>
+  ROLE_PRECEDENCE.find((r) => roles.includes(r)) ?? null;
+
+/**
+ * The one enrolment mode worth naming on a learner's pill, or `null`: a
+ * learner on both modes, or on none yet, is plain "Learner" rather than a
+ * guess.
+ */
+export const soleMode = (modes: readonly string[]): EngagementMode | null =>
+  modes.length === 1 ? asEngagementMode(modes[0]) : null;
+
+/**
+ * The role pill in the user directory: "Admin", "Faculty", "Learner - Live
+ * Cohort"… A role plus an enrolment MODE, composed here because neither
+ * column holds the label: `users.roles` says student, `enrolments.mode` says
+ * live-cohort.
+ */
+export function directoryRoleLabel(role: UserRole | null, mode: EngagementMode | null) {
+  if (!role) return "Member";
+  if (role !== "student" || !mode) return USER_ROLE_LABELS[role];
+  return `${USER_ROLE_LABELS.student} - ${ENGAGEMENT_MODE_LABELS[mode]}`;
 }
 
 /** Hoisted: resolving a locale and options is the expensive half of Intl. */

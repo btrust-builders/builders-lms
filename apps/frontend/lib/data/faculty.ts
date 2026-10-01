@@ -3,14 +3,12 @@
  *
  * Same deal as `lib/data/pathways.ts`: this is imported by a **client**
  * component (the Create Cohort faculty picker), so it must stay tiny and free
- * of the fixtures. Importing `lib/mock/admin.ts` there instead would ship the
- * whole paginated users directory to the browser, and that module is mutated by
- * `addInvitedUsers` besides.
+ * of the fixtures.
  *
- * Hardcoded for now: there is no faculty table and no endpoint. `users` has a
- * role column but no `role` free-text field of the kind the design shows
- * ("Bitcoin Developer", "Developer Advocate"), so these cannot be derived from
- * the directory either.
+ * Hardcoded for now, for the COHORT screens only. Pathway faculty is real —
+ * `pathway_faculty` assigns `users` with the instructor role and carries the
+ * free-text job title as an assignment column — and this list retires when
+ * cohorts get a table and can do the same.
  *
  * "Josh Joshua" is deliberately the same person as the faculty contact on
  * Mastering Bitcoin's Live Cohort overview, so the two screens agree. The

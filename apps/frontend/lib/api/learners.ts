@@ -89,9 +89,13 @@ export async function learnersForExport(
 ): Promise<LearnerRow[]> {
   if (ids.length === 0) return [];
   const token = await getAuthCookie();
-  const dto = await serverFetch<LearnerPageResponse>(
-    `/pathways/${encodeURIComponent(slug)}/learners?ids=${ids.map(encodeURIComponent).join(",")}`,
+  // `/learners/export`, NOT the paged `/learners`: the paged route ignores
+  // `?ids=` and answers with page 1, so an export of three selected learners
+  // used to download the first ten on the roster — the exact truncation the
+  // separate export route was built to prevent.
+  const rows = await serverFetch<LearnerResponse[]>(
+    `/pathways/${encodeURIComponent(slug)}/learners/export?ids=${ids.map(encodeURIComponent).join(",")}`,
     { token },
   );
-  return dto.rows.map(toLearnerRow);
+  return rows.map(toLearnerRow);
 }

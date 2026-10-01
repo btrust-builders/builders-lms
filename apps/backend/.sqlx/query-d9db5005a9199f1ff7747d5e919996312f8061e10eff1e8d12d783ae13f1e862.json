@@ -1,0 +1,23 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO users (email, name, roles)\n                SELECT email, split_part(email, '@', 1), $2\n                  FROM unnest($1::text[]) AS i(email)\n           ON CONFLICT (email) DO NOTHING\n             RETURNING email",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "email",
+        "type_info": "Varchar"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "TextArray",
+        "TextArray"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "d9db5005a9199f1ff7747d5e919996312f8061e10eff1e8d12d783ae13f1e862"
+}

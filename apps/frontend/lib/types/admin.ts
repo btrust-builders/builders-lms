@@ -6,8 +6,14 @@
  * their data from wherever it comes from that week.
  */
 
-export type UserStatus = "active" | "inactive" | "at-risk";
+import type { UserRole, UserStatus } from "@/lib/validation/admin-options";
+import type { EngagementMode } from "@/lib/validation/pathway-options";
 
+/**
+ * One row of the user directory, mapped from `DirectoryUserResponse` in
+ * `lib/api/users.ts`. Not to be confused with the backend's `AdminUser`
+ * extractor, which is a gate, not a row.
+ */
 export interface AdminUser {
   id: string;
   name: string;
@@ -15,17 +21,16 @@ export interface AdminUser {
   /** ISO 3166-1 alpha-2, as stored in `users.country`. */
   countryCode: string;
   countryName: string;
-  /** Display label for the role pill, e.g. "Learner - Self-paced". */
-  roleLabel: string;
+  /**
+   * The highest-ranked stored role and, for a learner on exactly one mode,
+   * that mode. The pill's label and colour are both composed from these at
+   * render, so a renamed label cannot repaint a pill.
+   */
+  role: UserRole | null;
+  mode: EngagementMode | null;
+  /** "Mastering Bitcoin", or "Mastering Bitcoin +1" for someone on two. */
   pathway: string | null;
   status: UserStatus;
-  avatarUrl: string | null;
-}
-
-export interface UsersDirectory {
-  total: number;
-  totalPages: number;
-  users: AdminUser[];
 }
 
 export interface PathwayDistribution {

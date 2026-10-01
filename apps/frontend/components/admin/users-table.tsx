@@ -7,7 +7,9 @@ import { Avatar } from "@/components/ui/avatar";
 import { Badge, type BadgeTone } from "@/components/ui/badge";
 import { Flag } from "@/components/ui/flag";
 import { Table, TableCell, TableHead, TableHeaderCell, TableRow } from "@/components/ui/table";
-import type { AdminUser, UserStatus } from "@/lib/types/admin";
+import { directoryRoleLabel } from "@/lib/admin-display";
+import type { AdminUser } from "@/lib/types/admin";
+import { USER_ROLE_TONES, type UserStatus } from "@/lib/validation/admin-options";
 
 /**
  * The user directory table — Figma 12489:72144.
@@ -26,12 +28,9 @@ const STATUS: Record<UserStatus, { label: string; tone: BadgeTone }> = {
   "at-risk": { label: "At risk", tone: "red" },
 };
 
-/** Role pill colours, keyed off the label the design prints. */
-function roleTone(label: string): BadgeTone {
-  if (label === "Faculty") return "gray";
-  if (label === "Mentor") return "purple";
-  return label.includes("Self-paced") ? "teal" : "blue";
-}
+/** Self-paced learners are picked out in teal, as the design draws them. */
+const roleTone = ({ role, mode }: AdminUser): BadgeTone =>
+  role === "student" && mode === "self-paced" ? "teal" : role ? USER_ROLE_TONES[role] : "blue";
 
 export function UsersTable({ users }: { users: AdminUser[] }) {
   const { selected, allSelected, toggleAll, toggleOne } = useRowSelection(users.map((u) => u.id));
@@ -86,7 +85,7 @@ export function UsersTable({ users }: { users: AdminUser[] }) {
                     aria-label={`Select ${user.name}`}
                     className="size-5 shrink-0 rounded border-gray-300 accent-secondary-500"
                   />
-                  <Avatar name={user.name} src={user.avatarUrl} />
+                  <Avatar name={user.name} />
                   <div className="ml-1 min-w-0">
                     <p className="truncate text-sm font-medium text-gray-900">{user.name}</p>
                     <p className="truncate text-sm text-gray-500">{user.email}</p>
@@ -100,7 +99,7 @@ export function UsersTable({ users }: { users: AdminUser[] }) {
                 </span>
               </TableCell>
               <TableCell>
-                <Badge tone={roleTone(user.roleLabel)}>{user.roleLabel}</Badge>
+                <Badge tone={roleTone(user)}>{directoryRoleLabel(user.role, user.mode)}</Badge>
               </TableCell>
               <TableCell className="text-sm text-gray-600">{user.pathway ?? "-"}</TableCell>
               <TableCell>

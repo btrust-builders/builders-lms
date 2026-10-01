@@ -1,5 +1,10 @@
 import { z } from "zod";
-import { INVITE_ROLES, NOTICE_TYPES } from "@/lib/validation/admin-options";
+import {
+  INVITE_MESSAGE_MAX_LENGTH,
+  INVITE_ROLES,
+  MAX_INVITES,
+  NOTICE_TYPES,
+} from "@/lib/validation/admin-options";
 import { audienceSchema } from "@/lib/validation/audience";
 
 export { AUDIENCE_LABELS, INVITE_ROLES, NOTICE_TYPES } from "@/lib/validation/admin-options";
@@ -25,7 +30,15 @@ export const postNoticeSchema = z.object({
 export const inviteUsersSchema = z.object({
   emails: z
     .array(z.email("Enter valid email addresses"))
-    .min(1, "Enter at least one email address"),
+    .min(1, "Enter at least one email address")
+    .max(MAX_INVITES, `Invite at most ${MAX_INVITES} people at a time`),
   role: z.enum(INVITE_ROLES, { message: "Choose a role" }),
-  message: z.string().trim().optional(),
+  message: z
+    .string()
+    .trim()
+    .max(
+      INVITE_MESSAGE_MAX_LENGTH,
+      `Keep the message under ${INVITE_MESSAGE_MAX_LENGTH.toLocaleString("en-US")} characters`,
+    )
+    .optional(),
 });

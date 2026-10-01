@@ -11,10 +11,17 @@ use crate::models::enrolment::{
     DeleteEnrolmentsRequest, LearnerPageResponse, LearnerResponse, UpdateEnrolmentRequest,
     LEARNERS_PAGE_SIZE, LEARNER_STATUSES,
 };
+use crate::handlers::pagination::page_window;
 use crate::AppState;
 
 /// `?page=`, optional.
+///
+/// `deny_unknown_fields` so a misrouted call fails loudly. The CSV export once
+/// sent `?ids=` here instead of to `/learners/export`; this route ignored the
+/// field and answered with page 1, so "export these 3" downloaded the first 10
+/// with a 200. A 400 would have caught it the first time it ran.
 #[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct LearnerQuery {
     #[serde(default)]
     pub page: Option<i64>,
@@ -49,9 +56,7 @@ pub async fn list_learners(
     .await
     .map_err(crate::handlers::curriculum::db_err)?;
 
-    let total_pages = ((total as f64) / (LEARNERS_PAGE_SIZE as f64)).ceil() as i64;
-    let total_pages = total_pages.max(1);
-    let page = query.page.unwrap_or(1).clamp(1, total_pages);
+    let (page, total_pages) = page_window(total, query.page, LEARNERS_PAGE_SIZE);
 
     let rows = sqlx::query_as!(
         LearnerResponse,

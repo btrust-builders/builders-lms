@@ -1,115 +1,19 @@
 /**
- * MOCK DATA for the admin screens. None of this is real.
+ * MOCK DATA for the admin DASHBOARD. None of this is real.
  *
- * The admin dashboard and user directory (Figma 12489:71503 and 12489:72115)
- * show cohorts, pathways, notices, pending submissions and completion metrics.
- * The backend has none of it: `apps/backend/src/routes/` exposes only `/health`
- * and the `/auth/*` endpoints, and Postgres has one relevant table, `users`,
- * with no avatar, status, or enrolment columns. There is no `GET /users`.
+ * The user directory used to live here too. It is `GET /users` now, mapped in
+ * `lib/api/users.ts`; what is left is the dashboard's pathway distribution and
+ * pending-actions queue, which have no tables behind them yet. The shapes are
+ * written as API responses, so replacing each is one `serverFetch`.
  *
- * So the screens are built against this module instead. The shapes below are
- * deliberately written as API responses rather than as view models, so that
- * replacing them is one `serverFetch` per section and no change to any
- * component:
- *
- * Notices used to live here too; they moved to `lib/mock/notices.ts` when they
- * got their own page.
+ * Notices moved to `lib/mock/notices.ts` when they got their own page.
  *
  * Content is copied from the Figma frames so the implementation can be
  * compared against the design directly.
  */
 
 import { PATHWAY_OPTIONS } from "@/lib/data/pathways";
-import type {
-  AdminUser,
-  PathwayDistribution,
-  PendingAction,
-  UsersDirectory,
-} from "@/lib/types/admin";
-
-export const usersDirectory: UsersDirectory = {
-  total: 1723,
-  totalPages: 10,
-  users: [
-    {
-      id: "1",
-      name: "Gloria Yusuf",
-      email: "gloria@gmail.com",
-      countryCode: "NG",
-      countryName: "Nigeria",
-      roleLabel: "Learner - Self-paced",
-      pathway: "Mastering Bitcoin",
-      status: "active",
-      avatarUrl: null,
-    },
-    {
-      id: "2",
-      name: "Abubakar Yusuf",
-      email: "yusufabubakar@gmail.com",
-      countryCode: "GH",
-      countryName: "Ghana",
-      roleLabel: "Faculty",
-      pathway: null,
-      status: "inactive",
-      avatarUrl: null,
-    },
-    {
-      id: "3",
-      name: "Kofi Appiah",
-      email: "appiahkofy@gmail.com",
-      countryCode: "UG",
-      countryName: "Uganda",
-      roleLabel: "Mentor",
-      pathway: "Open Source Fellowship",
-      status: "active",
-      avatarUrl: null,
-    },
-    {
-      id: "4",
-      name: "Fatima Diallo",
-      email: "diallof@gmail.com",
-      countryCode: "KE",
-      countryName: "Kenya",
-      roleLabel: "Learner - Live Cohort",
-      pathway: "Rust for Bitcoiners",
-      status: "inactive",
-      avatarUrl: null,
-    },
-    {
-      id: "5",
-      name: "Eliah Kiprop",
-      email: "eliahkiprop@gmail.com",
-      countryCode: "EG",
-      countryName: "Egypt",
-      roleLabel: "Learner - Live Cohort",
-      pathway: "Language Clubs",
-      status: "at-risk",
-      avatarUrl: null,
-    },
-    {
-      id: "6",
-      name: "Zainab Alao",
-      email: "zeealao@gmail.com",
-      countryCode: "NG",
-      countryName: "Nigeria",
-      roleLabel: "Learner - Self-paced",
-      pathway: "Start your Career in BOSS Challenge",
-      status: "active",
-      avatarUrl: null,
-    },
-    {
-      id: "7",
-      name: "Chinedu Okafor",
-      email: "chineduokafor@gmail.com",
-      countryCode: "RW",
-      countryName: "Rwanda",
-      roleLabel: "Mentor",
-      pathway: "UX Copywriter",
-      status: "at-risk",
-      avatarUrl: null,
-    },
-  ],
-};
+import type { PathwayDistribution, PendingAction } from "@/lib/types/admin";
 
 /**
  * Names come from the pathway vocabulary rather than being retyped, so the
@@ -182,47 +86,3 @@ export const pendingActions: PendingAction[] = [
 ];
 
 export const pendingActionsCount = 24;
-
-/* ------------------------------------------------------------------------- *
- * Mutators
- *
- * The modals write through these rather than pushing into the arrays directly,
- * so every write to the fixtures has a name and one place to change. Each one
- * becomes a `serverFetch` POST when the endpoint exists, and nothing that reads
- * these exports has to change.
- *
- * This is process memory, not storage: it is shared by everyone hitting the
- * same server and it resets on restart or rebuild. Fine for fixtures, and the
- * reason the UI never promises the data was saved.
- * ------------------------------------------------------------------------- */
-
-/**
- * How many fixtures the list keeps. Without a cap this module-scope array grows
- * for the life of the process, so every address invited would be added to every
- * later response, for every user.
- */
-const MAX_FIXTURES = 20;
-
-/**
- * An invite is not a user, but the directory is the only place the design gives
- * feedback, so each address is prepended as a row: the address stands in for
- * the name, there is no country (the Flag falls back to a globe) and no
- * pathway, and the status is `inactive` — the nearest thing the design's
- * vocabulary has to "invited, not yet accepted".
- */
-export function addInvitedUsers(emails: string[], roleLabel: string) {
-  const rows: AdminUser[] = emails.map((email) => ({
-    id: crypto.randomUUID(),
-    name: email,
-    email,
-    countryCode: "",
-    countryName: "—",
-    roleLabel,
-    pathway: null,
-    status: "inactive",
-    avatarUrl: null,
-  }));
-  usersDirectory.users.unshift(...rows);
-  usersDirectory.users.length = Math.min(usersDirectory.users.length, MAX_FIXTURES);
-  usersDirectory.total += rows.length;
-}

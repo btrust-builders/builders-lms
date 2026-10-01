@@ -2,6 +2,11 @@
 // Run `make generate-types` to regenerate
 
 export type { UserResponse } from "./UserResponse";
+export type { DirectoryUserResponse } from "./DirectoryUserResponse";
+export type { DirectorySummaryResponse } from "./DirectorySummaryResponse";
+export type { UserDirectoryResponse } from "./UserDirectoryResponse";
+export type { InviteUsersRequest } from "./InviteUsersRequest";
+export type { InviteUsersResponse } from "./InviteUsersResponse";
 export type { PathwayResponse } from "./PathwayResponse";
 export type { CreatePathwayRequest } from "./CreatePathwayRequest";
 export type { PathwayDetailResponse } from "./PathwayDetailResponse";
