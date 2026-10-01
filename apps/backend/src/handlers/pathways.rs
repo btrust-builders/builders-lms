@@ -1,10 +1,14 @@
-use axum::{extract::State, http::StatusCode, Json};
+use axum::{
+    extract::{Path, State},
+    http::StatusCode,
+    Json,
+};
 
 use crate::middleware::auth::AdminUser;
 use crate::models::pathway::{
-    candidate_slug, slugify, CreatePathwayRequest, PathwayResponse, DESCRIPTION_MAX_LENGTH,
-    ENGAGEMENT_MODES, MAX_DURATION_WEEKS, MIN_DURATION_WEEKS, PATHWAY_LEVELS, RESERVED_SLUGS,
-    SLUG_MAX_ATTEMPTS, STATUS_DRAFT, TITLE_MAX_LENGTH,
+    candidate_slug, slugify, CreatePathwayRequest, PathwayDetailResponse, PathwayResponse,
+    DESCRIPTION_MAX_LENGTH, ENGAGEMENT_MODES, MAX_DURATION_WEEKS, MIN_DURATION_WEEKS,
+    PATHWAY_LEVELS, RESERVED_SLUGS, SLUG_MAX_ATTEMPTS, STATUS_DRAFT, TITLE_MAX_LENGTH,
 };
 use crate::AppState;
 
@@ -34,6 +38,47 @@ pub async fn list_pathways(
     .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
 
     Ok(Json(pathways))
+}
+
+/// One pathway, for the detail header.
+///
+/// The learner counts come from `enrolments` rather than a stat column: the
+/// fixture's 625 / 385 / 240 were literals with no rows behind them, and the
+/// roster they sat above had seven.
+pub async fn get_pathway(
+    State(state): State<AppState>,
+    _admin: AdminUser,
+    Path(slug): Path<String>,
+) -> Result<Json<PathwayDetailResponse>, StatusCode> {
+    let pathway = sqlx::query_as!(
+        PathwayResponse,
+        r#"SELECT slug, title, description, level, status,
+                  duration_weeks AS weeks, modes, cover_url
+             FROM pathways WHERE slug = $1"#,
+        &slug
+    )
+    .fetch_optional(&state.db)
+    .await
+    .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?
+    .ok_or(StatusCode::NOT_FOUND)?;
+
+    let counts = sqlx::query!(
+        r#"SELECT count(*) AS "total!",
+                  count(*) FILTER (WHERE mode = 'live-cohort') AS "live!",
+                  count(*) FILTER (WHERE mode = 'self-paced')  AS "self_paced!"
+             FROM enrolments WHERE pathway_slug = $1"#,
+        &slug
+    )
+    .fetch_one(&state.db)
+    .await
+    .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+
+    Ok(Json(PathwayDetailResponse {
+        pathway,
+        total_learners: counts.total as i32,
+        live_cohort_learners: counts.live as i32,
+        self_paced_learners: counts.self_paced as i32,
+    }))
 }
 
 /// Create a pathway from the wizard.

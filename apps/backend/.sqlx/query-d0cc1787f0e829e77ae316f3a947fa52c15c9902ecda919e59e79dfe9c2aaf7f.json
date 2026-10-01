@@ -1,0 +1,90 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE enrolments e\n              SET status = $3, updated_at = NOW()\n             FROM users u\n            WHERE e.id = $2 AND e.pathway_slug = $1 AND u.id = e.user_id\n        RETURNING e.id, e.user_id, e.progress, e.homegroup, e.status, e.mode,\n                  e.enrolled_on, u.name, u.email,\n                  COALESCE(u.country, '')        AS \"country_code!\",\n                  COALESCE(u.github_handle, '')  AS \"github_handle!\",\n                  COALESCE(u.discord_handle, '') AS \"discord_handle!\"",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "user_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 2,
+        "name": "progress",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 3,
+        "name": "homegroup",
+        "type_info": "Varchar"
+      },
+      {
+        "ordinal": 4,
+        "name": "status",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 5,
+        "name": "mode",
+        "type_info": "Varchar"
+      },
+      {
+        "ordinal": 6,
+        "name": "enrolled_on",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 7,
+        "name": "name",
+        "type_info": "Varchar"
+      },
+      {
+        "ordinal": 8,
+        "name": "email",
+        "type_info": "Varchar"
+      },
+      {
+        "ordinal": 9,
+        "name": "country_code!",
+        "type_info": "Varchar"
+      },
+      {
+        "ordinal": 10,
+        "name": "github_handle!",
+        "type_info": "Varchar"
+      },
+      {
+        "ordinal": 11,
+        "name": "discord_handle!",
+        "type_info": "Varchar"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Uuid",
+        "Text"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      null,
+      null,
+      null
+    ]
+  },
+  "hash": "d0cc1787f0e829e77ae316f3a947fa52c15c9902ecda919e59e79dfe9c2aaf7f"
+}

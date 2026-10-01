@@ -1,6 +1,7 @@
 "use client";
 
-import { useTransition } from "react";
+import { FormError } from "@/components/ui/form-actions";
+import { useMenuAction } from "@/lib/use-menu-action";
 import { useSelection } from "@/components/admin/row-selection-context";
 import {
   addExternalLinkAction,
@@ -92,7 +93,7 @@ export function WeekActionsMenu({
   weekId: string;
   label: string;
 }) {
-  const [pending, start] = useTransition();
+  const { pending, error, run } = useMenuAction();
   const items: MenuItem[] = [
     {
       key: "edit",
@@ -105,45 +106,46 @@ export function WeekActionsMenu({
       key: "duplicate",
       label: "Duplicate week",
       disabled: pending,
-      onSelect: () => start(() => duplicateWeekAction(pathwayId, weekId)),
+      onSelect: run(() => duplicateWeekAction(pathwayId, weekId)),
     },
     {
       key: "delete",
       label: "Delete week",
       destructive: true,
       disabled: pending,
-      onSelect: () => start(() => deleteWeekAction(pathwayId, weekId)),
+      onSelect: run(() => deleteWeekAction(pathwayId, weekId)),
     },
   ];
   return (
+    <>
     <DropdownMenu
-      label={`Actions for ${label}`}
-      items={items}
-      width={280}
-      renderTrigger={kebab}
-    />
+        label={`Actions for ${label}`}
+        items={items}
+        width={280}
+        renderTrigger={kebab}
+      />
+      <FormError error={error} className="mt-1 text-xs" />
+    </>
   );
 }
 
 export function ItemActionsMenu({
   pathwayId,
-  weekId,
   itemId,
   title,
 }: {
   pathwayId: string;
-  weekId: string;
   itemId: string;
   title: string;
 }) {
-  const [pending, start] = useTransition();
+  const { pending, error, run } = useMenuAction();
   const items: MenuItem[] = [
     { key: "edit", label: "Edit lecture", disabled: true },
     {
       key: "duplicate",
       label: "Duplicate lecture",
       disabled: pending,
-      onSelect: () => start(() => duplicateWeekItemAction(pathwayId, weekId, itemId)),
+      onSelect: run(() => duplicateWeekItemAction(pathwayId, itemId)),
     },
     {
       key: "preview",
@@ -155,16 +157,19 @@ export function ItemActionsMenu({
       label: "Delete lecture",
       destructive: true,
       disabled: pending,
-      onSelect: () => start(() => deleteWeekItemAction(pathwayId, weekId, itemId)),
+      onSelect: run(() => deleteWeekItemAction(pathwayId, itemId)),
     },
   ];
   return (
+    <>
     <DropdownMenu
-      label={`Actions for ${title}`}
-      items={items}
-      width={280}
-      renderTrigger={kebab}
-    />
+        label={`Actions for ${title}`}
+        items={items}
+        width={280}
+        renderTrigger={kebab}
+      />
+      <FormError error={error} className="mt-1 text-xs" />
+    </>
   );
 }
 
@@ -185,25 +190,28 @@ export function AddItemsMenu({
   weekId: string;
   label: string;
 }) {
-  const [pending, start] = useTransition();
+  const { pending, error, run } = useMenuAction();
   return (
+    <>
     <DropdownMenu
-      label={`Add items to ${label}`}
-      width={237}
-      items={ITEM_KINDS.map(({ label, icon }) => ({
-        key: label,
-        label,
-        icon,
-        disabled: pending,
-        onSelect: () => start(() => addWeekItemAction(pathwayId, weekId, label)),
-      }))}
-      renderTrigger={secondary(
-        <>
-          <Plus className="size-4" />
-          Add items
-        </>,
-      )}
-    />
+        label={`Add items to ${label}`}
+        width={237}
+        items={ITEM_KINDS.map(({ label, icon }) => ({
+          key: label,
+          label,
+          icon,
+          disabled: pending,
+          onSelect: run(() => addWeekItemAction(pathwayId, weekId, label)),
+        }))}
+        renderTrigger={secondary(
+          <>
+            <Plus className="size-4" />
+            Add items
+          </>,
+        )}
+      />
+      <FormError error={error} className="mt-1 text-xs" />
+    </>
   );
 }
 
@@ -214,71 +222,77 @@ export function ExternalLinkMenu({
   pathwayId: string;
   mode: EngagementMode;
 }) {
-  const [pending, start] = useTransition();
+  const { pending, error, run } = useMenuAction();
   const add = (kind: ExternalLinkKind) => () =>
-    start(() => addExternalLinkAction(pathwayId, mode, kind));
+    run(() => addExternalLinkAction(pathwayId, mode, kind))();
   return (
+    <>
     <DropdownMenu
-      label="Add an external link"
-      width={213}
-      align="start"
-      items={[
-        {
-          key: "discord",
-          label: "Discord link",
-          icon: Discord,
-          disabled: pending,
-          onSelect: add("discord"),
-        },
-        {
-          key: "video",
-          label: "Video Call Session",
-          icon: VideoRecorder,
-          disabled: pending,
-          onSelect: add("video-call"),
-        },
-        {
-          key: "other",
-          label: "Other link",
-          icon: Link03,
-          disabled: pending,
-          onSelect: add("other"),
-        },
-      ]}
-      renderTrigger={secondary(
-        <>
-          <Plus className="size-4" />
-          Add
-        </>,
-      )}
-    />
+        label="Add an external link"
+        width={213}
+        align="start"
+        items={[
+          {
+            key: "discord",
+            label: "Discord link",
+            icon: Discord,
+            disabled: pending,
+            onSelect: add("discord"),
+          },
+          {
+            key: "video",
+            label: "Video Call Session",
+            icon: VideoRecorder,
+            disabled: pending,
+            onSelect: add("video-call"),
+          },
+          {
+            key: "other",
+            label: "Other link",
+            icon: Link03,
+            disabled: pending,
+            onSelect: add("other"),
+          },
+        ]}
+        renderTrigger={secondary(
+          <>
+            <Plus className="size-4" />
+            Add
+          </>,
+        )}
+      />
+      <FormError error={error} className="mt-1 text-xs" />
+    </>
   );
 }
 
 export function PublishMenu({ pathwayId }: { pathwayId: string }) {
-  const [pending, start] = useTransition();
+  const { pending, error, run } = useMenuAction();
   return (
+    <>
     <DropdownMenu
-      label="Publish options"
-      width={213}
-      items={[
-        {
-          key: "instant",
-          label: "Instant publish",
-          icon: Send01,
-          disabled: pending,
-          onSelect: () => start(() => publishPathwayAction(pathwayId)),
-        },
-        // Drawn with its glyph, as the comp has it. Disabled because choosing a
-        // date needs a picker dialog that does not exist yet.
-        { key: "schedule", label: "Schedule publish date", icon: Calendar, disabled: true },
-      ]}
-      renderTrigger={(props) => (
-        <Button variant="secondary" size="icon" {...props}>
-          <DotsVertical />
-        </Button>
-      )}
-    />
+        label="Publish options"
+        width={213}
+        items={[
+          {
+            key: "instant",
+            label: "Instant publish",
+            icon: Send01,
+            disabled: pending,
+            onSelect: run(() => publishPathwayAction(pathwayId)),
+          },
+          // Drawn with its glyph, as the comp has it. Disabled because choosing a
+          // date needs a picker dialog that does not exist yet.
+          { key: "schedule", label: "Schedule publish date", icon: Calendar, disabled: true },
+        ]}
+        renderTrigger={(props) => (
+          <Button variant="secondary" size="icon" {...props}>
+            <DotsVertical />
+          </Button>
+        )}
+      />
+      <FormError error={error} className="mt-1 text-xs" />
+    </>
   );
 }
 
@@ -296,50 +310,58 @@ export function PublishMenu({ pathwayId }: { pathwayId: string }) {
  */
 export function BulkActionsMenu({ pathwayId }: { pathwayId: string }) {
   const { selected, clear } = useSelection();
-  const [pending, start] = useTransition();
+  const { pending, error, run } = useMenuAction();
   const count = selected.size;
   const none = count === 0;
 
   return (
+    <>
     <DropdownMenu
-      label="Bulk actions"
-      width={280}
-      items={[
-        { key: "assign", label: "Assign pathway", icon: BookOpen01, disabled: true },
-        { key: "role", label: "Change role", icon: UsersRight, disabled: true },
-        {
-          key: "export",
-          label: "Export data",
-          icon: Download01,
-          separatorBefore: true,
-          disabled: none || pending,
-          onSelect: () =>
-            start(async () => {
-              const csv = await exportLearnersAction([...selected]);
-              downloadText(csv, `learners-${pathwayId}.csv`, "text/csv;charset=utf-8");
+        label="Bulk actions"
+        width={280}
+        items={[
+          { key: "assign", label: "Assign pathway", icon: BookOpen01, disabled: true },
+          { key: "role", label: "Change role", icon: UsersRight, disabled: true },
+          {
+            key: "export",
+            label: "Export data",
+            icon: Download01,
+            separatorBefore: true,
+            disabled: none || pending,
+            // Discriminated rather than a bare string: on a failure the old
+            // shape would have handed `downloadText` an error message and
+            // saved it as a .csv.
+            onSelect: run(async () => {
+              const result = await exportLearnersAction(pathwayId, [...selected]);
+              if (!result.ok) return { error: result.error };
+              downloadText(result.csv, `learners-${pathwayId}.csv`, "text/csv;charset=utf-8");
+              return null;
             }),
-        },
-        {
-          key: "delete",
-          label: "Delete users",
-          icon: Trash01,
-          destructive: true,
-          disabled: none || pending,
-          onSelect: () =>
-            start(async () => {
-              await deleteLearnersAction(pathwayId, [...selected]);
-              clear();
+          },
+          {
+            key: "delete",
+            // Removes the ENROLMENTS, not the accounts.
+            label: "Remove from pathway",
+            icon: Trash01,
+            destructive: true,
+            disabled: none || pending,
+            onSelect: run(async () => {
+              const result = await deleteLearnersAction(pathwayId, [...selected]);
+              if (!result) clear();
+              return result;
             }),
-        },
-      ]}
-      renderTrigger={(props) => (
-        <Button variant="secondary" size="sm" {...props}>
-          {/* The count is ours, not the comp's: a bulk menu whose items are
-              disabled for no visible reason is worse than one that says why. */}
-          {count > 0 ? `Bulk actions (${count})` : "Bulk actions"}
-          <ChevronDown className="size-5" />
-        </Button>
-      )}
-    />
+          },
+        ]}
+        renderTrigger={(props) => (
+          <Button variant="secondary" size="sm" {...props}>
+            {/* The count is ours, not the comp's: a bulk menu whose items are
+                disabled for no visible reason is worse than one that says why. */}
+            {count > 0 ? `Bulk actions (${count})` : "Bulk actions"}
+            <ChevronDown className="size-5" />
+          </Button>
+        )}
+      />
+      <FormError error={error} className="mt-1 text-xs" />
+    </>
   );
 }

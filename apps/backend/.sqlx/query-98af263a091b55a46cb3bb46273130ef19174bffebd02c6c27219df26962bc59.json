@@ -1,0 +1,97 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO pathway_weeks (pathway_slug, position, title, description,\n                                      scheduled, publish_by, publish_date,\n                                      publish_time, timezone, timezone_label,\n                                      days_after_enrolment)\n                VALUES ($1::varchar,\n                        (SELECT COALESCE(MAX(position) + 1, 0) FROM pathway_weeks\n                          WHERE pathway_slug = $1::varchar),\n                        $2, $3, $4, $5, $6, $7, $8, $9, $10)\n             RETURNING id, title, description, published, published_at, scheduled,\n                       publish_by, publish_date, publish_time, timezone,\n                       timezone_label, days_after_enrolment",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "title",
+        "type_info": "Varchar"
+      },
+      {
+        "ordinal": 2,
+        "name": "description",
+        "type_info": "Varchar"
+      },
+      {
+        "ordinal": 3,
+        "name": "published",
+        "type_info": "Bool"
+      },
+      {
+        "ordinal": 4,
+        "name": "published_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 5,
+        "name": "scheduled",
+        "type_info": "Bool"
+      },
+      {
+        "ordinal": 6,
+        "name": "publish_by",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 7,
+        "name": "publish_date",
+        "type_info": "Date"
+      },
+      {
+        "ordinal": 8,
+        "name": "publish_time",
+        "type_info": "Time"
+      },
+      {
+        "ordinal": 9,
+        "name": "timezone",
+        "type_info": "Varchar"
+      },
+      {
+        "ordinal": 10,
+        "name": "timezone_label",
+        "type_info": "Varchar"
+      },
+      {
+        "ordinal": 11,
+        "name": "days_after_enrolment",
+        "type_info": "Int4"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Varchar",
+        "Varchar",
+        "Varchar",
+        "Bool",
+        "Text",
+        "Date",
+        "Time",
+        "Varchar",
+        "Varchar",
+        "Int4"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      true,
+      false,
+      false,
+      true,
+      true,
+      false,
+      false,
+      true
+    ]
+  },
+  "hash": "98af263a091b55a46cb3bb46273130ef19174bffebd02c6c27219df26962bc59"
+}

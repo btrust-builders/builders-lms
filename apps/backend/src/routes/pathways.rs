@@ -1,13 +1,60 @@
 use axum::{
-    routing::{get, post},
+    routing::{delete, get, patch, post, put},
     Router,
 };
 
-use crate::handlers::pathways::{create_pathway, list_pathways};
+use crate::handlers::curriculum::{
+    create_lecture, create_week, delete_lecture, delete_week, duplicate_lecture, duplicate_week,
+    get_curriculum, get_lecture, replace_blocks,
+};
+use crate::handlers::learners::{
+    delete_enrolment, delete_enrolments, export_learners, list_learners, update_enrolment,
+};
+use crate::handlers::pathways::{create_pathway, get_pathway, list_pathways};
 use crate::AppState;
 
+/// Everything hangs off `/pathways/`, so one router and no `main.rs` change.
+///
+/// Nested rather than flat `/weeks/{id}`: the frontend always has the slug —
+/// it is the route param — and a flat route would make "does this week belong
+/// to the pathway the caller is looking at" a second lookup. Nested, a
+/// mismatched pair simply finds nothing, which is a 404, which is also the
+/// correct answer.
 pub fn pathway_routes() -> Router<AppState> {
     Router::new()
-        .route("/pathways", get(list_pathways))
-        .route("/pathways", post(create_pathway))
+        .route("/pathways", get(list_pathways).post(create_pathway))
+        .route("/pathways/{slug}", get(get_pathway))
+        .route("/pathways/{slug}/curriculum", get(get_curriculum))
+        .route("/pathways/{slug}/weeks", post(create_week))
+        .route("/pathways/{slug}/weeks/{week_id}", delete(delete_week))
+        .route(
+            "/pathways/{slug}/weeks/{week_id}/duplicate",
+            post(duplicate_week),
+        )
+        .route(
+            "/pathways/{slug}/weeks/{week_id}/lectures",
+            post(create_lecture),
+        )
+        .route(
+            "/pathways/{slug}/lectures/{lecture_id}",
+            get(get_lecture).delete(delete_lecture),
+        )
+        .route(
+            "/pathways/{slug}/lectures/{lecture_id}/duplicate",
+            post(duplicate_lecture),
+        )
+        .route(
+            "/pathways/{slug}/lectures/{lecture_id}/blocks",
+            put(replace_blocks),
+        )
+        .route("/pathways/{slug}/learners", get(list_learners))
+        .route("/pathways/{slug}/learners/export", get(export_learners))
+        .route(
+            "/pathways/{slug}/enrolments/{enrolment_id}",
+            patch(update_enrolment).delete(delete_enrolment),
+        )
+        .route(
+            "/pathways/{slug}/enrolments/bulk-delete",
+            post(delete_enrolments),
+        )
 }

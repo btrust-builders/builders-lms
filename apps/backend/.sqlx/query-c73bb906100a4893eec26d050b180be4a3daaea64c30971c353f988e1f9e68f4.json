@@ -1,0 +1,34 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT count(*) AS \"total!\",\n                  count(*) FILTER (WHERE mode = 'live-cohort') AS \"live!\",\n                  count(*) FILTER (WHERE mode = 'self-paced')  AS \"self_paced!\"\n             FROM enrolments WHERE pathway_slug = $1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "total!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 1,
+        "name": "live!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 2,
+        "name": "self_paced!",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": [
+      null,
+      null,
+      null
+    ]
+  },
+  "hash": "c73bb906100a4893eec26d050b180be4a3daaea64c30971c353f988e1f9e68f4"
+}

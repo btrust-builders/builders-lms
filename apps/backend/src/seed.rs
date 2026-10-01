@@ -98,6 +98,8 @@
 //! to a domain anyone can receive mail at.
 
 use sqlx::PgPool;
+use std::collections::HashMap;
+use uuid::Uuid;
 
 use crate::config::Config;
 use crate::handlers::auth::argon2_hash;
@@ -177,9 +179,14 @@ async fn seed(pool: &PgPool, cfg: &Config) -> Result<(), sqlx::Error> {
         return Ok(());
     }
 
-    // Unconditional: a pathway needs no password, and an unseeded `pathways`
-    // table draws an empty Academy Pathways grid under a "0 pathways" badge.
+    // All unconditional: none of this needs a password, and an unseeded
+    // database draws an empty grid, an empty curriculum and a "0 users"
+    // roster. Order matters — curriculum needs its pathway, enrolments need
+    // both their learner and their pathway.
     seed_pathways(&mut tx).await?;
+    seed_curriculum(&mut tx).await?;
+    seed_learners(&mut tx).await?;
+    seed_enrolments(&mut tx).await?;
 
     // Guard 2 covers accounts only — see the module docs.
     match cfg.seed_password.as_deref() {
@@ -197,16 +204,18 @@ async fn seed(pool: &PgPool, cfg: &Config) -> Result<(), sqlx::Error> {
 
 async fn seed_users(tx: &mut sqlx::PgTransaction<'_>, password: &str) -> Result<(), sqlx::Error> {
     let emails: Vec<&str> = SEED_USERS.iter().map(|u| u.email).collect();
-    let existing: Vec<String> = sqlx::query_scalar!(
+    let existing: std::collections::HashSet<String> = sqlx::query_scalar!(
         "SELECT email FROM users WHERE email = ANY($1)",
         &emails as &[&str]
     )
     .fetch_all(&mut **tx)
-    .await?;
+    .await?
+    .into_iter()
+    .collect();
 
     let missing: Vec<&SeedUser> = SEED_USERS
         .iter()
-        .filter(|u| !existing.iter().any(|e| e == u.email))
+        .filter(|u| !existing.contains(u.email))
         .collect();
 
     // The warm path ends here, before any hashing.
@@ -350,17 +359,19 @@ const SEED_PATHWAYS: &[SeedPathway] = &[
 
 async fn seed_pathways(tx: &mut sqlx::PgTransaction<'_>) -> Result<(), sqlx::Error> {
     let slugs: Vec<&str> = SEED_PATHWAYS.iter().map(|p| p.slug).collect();
-    let existing: Vec<String> = sqlx::query_scalar!(
+    let existing: std::collections::HashSet<String> = sqlx::query_scalar!(
         "SELECT slug FROM pathways WHERE slug = ANY($1)",
         &slugs as &[&str]
     )
     .fetch_all(&mut **tx)
-    .await?;
+    .await?
+    .into_iter()
+    .collect();
 
     let mut created = Vec::new();
 
     for (index, pathway) in SEED_PATHWAYS.iter().enumerate() {
-        if existing.iter().any(|slug| slug == pathway.slug) {
+        if existing.contains(pathway.slug) {
             continue;
         }
 
@@ -398,6 +409,590 @@ async fn seed_pathways(tx: &mut sqlx::PgTransaction<'_>) -> Result<(), sqlx::Err
 
     if !created.is_empty() {
         tracing::info!(pathways = %created.join(", "), "Seeded pathways");
+    }
+
+    Ok(())
+}
+
+/// The pathway whose curriculum and roster the fixtures populated. Every other
+/// pathway rendered the empty state, and still does.
+const SEED_CURRICULUM_SLUG: &str = "mastering-bitcoin";
+
+struct SeedWeek {
+    title: &'static str,
+    published: bool,
+    /// Only meaningful when `published`. Week 1's fixture `timing` read
+    /// "12 hours ago", which the wizard's own `timingLabel` has no branch for
+    /// — it is a relative render of a real publication instant, so it is
+    /// seeded as one and will honestly drift to "13 hours ago".
+    published_hours_ago: i32,
+    scheduled: bool,
+    publish_by: &'static str,
+    publish_date: Option<&'static str>,
+    publish_time: Option<&'static str>,
+    timezone: &'static str,
+    timezone_label: &'static str,
+    days_after_enrolment: Option<i32>,
+    lectures: &'static [&'static str],
+}
+
+/// The five weeks of Mastering Bitcoin, transcribed from
+/// `apps/frontend/lib/mock/pathways.ts`.
+///
+/// Titles really are all "Week Title" — that is the fixture, not a placeholder
+/// left here by accident.
+///
+/// One divergence, deliberate and unavoidable: week 3's fixture string read
+/// "To be published on 2026-08-24 12:00PM GMT+1", which is hand-written comp
+/// copy in a format the wizard cannot produce — its time input is `HH:mm` and
+/// its zone labels look like "(GMT+01:00) Africa/Lagos". The structured values
+/// below are what the wizard would collect, so it renders as
+/// "...2026-08-24 12:00 (GMT+01:00) Africa/Lagos". Do not write a parser to
+/// reproduce the comp string.
+const SEED_WEEKS: &[SeedWeek] = &[
+    SeedWeek {
+        title: "Week Title",
+        published: true,
+        published_hours_ago: 12,
+        scheduled: false,
+        publish_by: "date",
+        publish_date: None,
+        publish_time: None,
+        timezone: "",
+        timezone_label: "",
+        days_after_enrolment: None,
+        lectures: &[
+            "Study Materials",
+            "Discussion Questions",
+            "Weekly Gameplan",
+            "Assignments",
+        ],
+    },
+    SeedWeek {
+        title: "Week Title",
+        published: false,
+        published_hours_ago: 0,
+        scheduled: true,
+        publish_by: "days",
+        publish_date: None,
+        publish_time: None,
+        timezone: "",
+        timezone_label: "",
+        days_after_enrolment: Some(7),
+        lectures: &[],
+    },
+    SeedWeek {
+        title: "Week Title",
+        published: false,
+        published_hours_ago: 0,
+        scheduled: true,
+        publish_by: "date",
+        publish_date: Some("2026-08-24"),
+        publish_time: Some("12:00"),
+        timezone: "Africa/Lagos",
+        timezone_label: "(GMT+01:00) Africa/Lagos",
+        days_after_enrolment: None,
+        lectures: &[],
+    },
+    SeedWeek {
+        title: "Week Title",
+        published: false,
+        published_hours_ago: 0,
+        scheduled: true,
+        publish_by: "days",
+        publish_date: None,
+        publish_time: None,
+        timezone: "",
+        timezone_label: "",
+        days_after_enrolment: Some(14),
+        lectures: &[],
+    },
+    SeedWeek {
+        title: "Week Title",
+        published: false,
+        published_hours_ago: 0,
+        scheduled: true,
+        publish_by: "days",
+        publish_date: None,
+        publish_time: None,
+        timezone: "",
+        timezone_label: "",
+        days_after_enrolment: Some(21),
+        lectures: &[],
+    },
+];
+
+/// Both curriculum and enrolments key off one pathway, and both bail if it is
+/// missing. Same transaction, same advisory lock, so the second answer cannot
+/// differ from the first.
+async fn pathway_exists(tx: &mut sqlx::PgTransaction<'_>, slug: &str) -> Result<bool, sqlx::Error> {
+    Ok(sqlx::query_scalar!(
+        "SELECT EXISTS(SELECT 1 FROM pathways WHERE slug = $1)",
+        slug
+    )
+    .fetch_one(&mut **tx)
+    .await?
+    .unwrap_or(false))
+}
+
+/// All-or-nothing per pathway, not row by row.
+///
+/// Weeks and lectures have no natural key — `w1`/`i1` were frontend strings
+/// and the primary keys are generated — so "insert what is missing" is not
+/// defined for them the way it is for a slug or an email. One existence check
+/// instead, which also means this never fights an admin who has edited the
+/// curriculum since it was seeded.
+///
+/// That guard is also what makes the inserts below the plain form: with the
+/// advisory lock and the single transaction, the conflict cannot happen, so
+/// there is no `ON CONFLICT DO NOTHING RETURNING` yielding `None` and leaving
+/// a child insert with no parent id.
+async fn seed_curriculum(tx: &mut sqlx::PgTransaction<'_>) -> Result<(), sqlx::Error> {
+    let seeded: bool = sqlx::query_scalar!(
+        "SELECT EXISTS(SELECT 1 FROM pathway_weeks WHERE pathway_slug = $1)",
+        SEED_CURRICULUM_SLUG
+    )
+    .fetch_one(&mut **tx)
+    .await?
+    .unwrap_or(false);
+
+    if seeded {
+        return Ok(());
+    }
+
+    if !pathway_exists(tx, SEED_CURRICULUM_SLUG).await? {
+        return Ok(());
+    }
+
+    for (index, week) in SEED_WEEKS.iter().enumerate() {
+        let publish_date = week
+            .publish_date
+            .map(|d| d.parse::<chrono::NaiveDate>())
+            .transpose()
+            .expect("SEED_WEEKS publish_date must be yyyy-mm-dd");
+        let publish_time = week
+            .publish_time
+            .map(|t| t.parse::<chrono::NaiveTime>())
+            .transpose()
+            .expect("SEED_WEEKS publish_time must be HH:MM");
+
+        let week_id: Uuid = sqlx::query_scalar!(
+            r#"INSERT INTO pathway_weeks (pathway_slug, position, title, published,
+                                          published_at, scheduled, publish_by,
+                                          publish_date, publish_time, timezone,
+                                          timezone_label, days_after_enrolment)
+                    VALUES ($1, $2, $3, $4,
+                            CASE WHEN $4 THEN NOW() - make_interval(hours => $5) END,
+                            $6, $7, $8, $9, $10, $11, $12)
+                 RETURNING id"#,
+            SEED_CURRICULUM_SLUG,
+            index as i32,
+            week.title,
+            week.published,
+            week.published_hours_ago,
+            week.scheduled,
+            week.publish_by,
+            publish_date,
+            publish_time,
+            week.timezone,
+            week.timezone_label,
+            week.days_after_enrolment,
+        )
+        .fetch_one(&mut **tx)
+        .await?;
+
+        for (position, title) in week.lectures.iter().enumerate() {
+            sqlx::query!(
+                r#"INSERT INTO pathway_lectures (week_id, position, title, description)
+                        VALUES ($1, $2, $3, 'Brief description of lecture')"#,
+                week_id,
+                position as i32,
+                title,
+            )
+            .execute(&mut **tx)
+            .await?;
+        }
+    }
+
+    // No block seeding: the fixture has zero blocks on every lecture. A loop
+    // here would be dead code pretending to be data.
+
+    tracing::info!(
+        pathway = SEED_CURRICULUM_SLUG,
+        weeks = SEED_WEEKS.len(),
+        "Seeded curriculum"
+    );
+
+    Ok(())
+}
+
+struct SeedLearner {
+    name: &'static str,
+    /// `@example.com`, and that is a security decision rather than tidiness.
+    /// The fixture used real-looking addresses — `gloria@gmail.com` and six
+    /// more — and `handlers::auth::forgot_password` resolves by email alone,
+    /// so seeding those would let whoever reads that inbox take the account.
+    /// RFC 2606 reserved, unroutable, nobody can receive the code.
+    email: &'static str,
+    country: &'static str,
+    github_handle: &'static str,
+    discord_handle: &'static str,
+    progress: i32,
+    homegroup: &'static str,
+    status: &'static str,
+}
+
+/// Twenty learners: the seven the roster drew, transcribed from the fixture
+/// with their email domains rewritten, plus thirteen more.
+///
+/// The first seven are verbatim and stay in their original order, so the
+/// screen still opens on the roster the comp drew. The rest exist so the list
+/// paginates — at a page size of ten, seven rows never exercised the
+/// pagination the design draws, and a roster is the one screen where "does
+/// page two work" is worth being able to answer.
+///
+/// All still live-cohort, so the Self-paced tab keeps showing the empty state
+/// the design specifies. Splitting them across modes is a one-line change if
+/// both tabs should be populated.
+///
+/// Passwordless, like `no-password@example.com`: login refuses a NULL hash
+/// outright, so these cannot be signed into, and they therefore need no
+/// `SEED_PASSWORD` and seed unconditionally. They are content in the same
+/// sense the pathway catalogue is — an unseeded roster is an empty tab under a
+/// "0 users" badge. They deliberately do NOT join `SEED_USERS`, which is
+/// password-gated by design.
+const SEED_LEARNERS: &[SeedLearner] = &[
+    SeedLearner {
+        name: "Gloria Yusuf",
+        email: "gloria@example.com",
+        country: "NG",
+        github_handle: "gloriayusuf",
+        discord_handle: "gloriayusuf",
+        progress: 70,
+        homegroup: "Homegroup A",
+        status: "on-track",
+    },
+    SeedLearner {
+        name: "Abubakar Yusuf",
+        email: "yusufabubakar@example.com",
+        country: "GH",
+        github_handle: "abubakaryusuf",
+        discord_handle: "abubakaryusuf",
+        progress: 50,
+        homegroup: "Homegroup B",
+        status: "on-track",
+    },
+    SeedLearner {
+        name: "Kofi Appiah",
+        email: "appiahkofy@example.com",
+        country: "UG",
+        github_handle: "kofiappiah",
+        discord_handle: "kofiappiah",
+        progress: 100,
+        homegroup: "Homegroup C",
+        status: "completed",
+    },
+    SeedLearner {
+        name: "Fatima Diallo",
+        email: "diallof@example.com",
+        country: "KE",
+        github_handle: "fatimadiallo",
+        discord_handle: "fatimadiallo",
+        progress: 30,
+        homegroup: "Homegroup D",
+        status: "behind",
+    },
+    SeedLearner {
+        name: "Eliah Kiprop",
+        email: "eliahkiprop@example.com",
+        country: "EG",
+        github_handle: "eliahkiprop",
+        discord_handle: "eliahkiprop",
+        progress: 40,
+        homegroup: "Homegroup E",
+        status: "behind",
+    },
+    SeedLearner {
+        name: "Zainab Alao",
+        email: "zeealao@example.com",
+        country: "NG",
+        github_handle: "zainabalao",
+        discord_handle: "zainabalao",
+        progress: 10,
+        homegroup: "Homegroup A",
+        status: "at-risk",
+    },
+    SeedLearner {
+        name: "Chinedu Okafor",
+        email: "chineduokafor@example.com",
+        country: "RW",
+        github_handle: "chineduokafor",
+        discord_handle: "chineduokafor",
+        progress: 20,
+        homegroup: "Homegroup B",
+        status: "at-risk",
+    },
+    SeedLearner {
+        name: "Amara Nwosu",
+        email: "amaranwosu@example.com",
+        country: "NG",
+        github_handle: "amaranwosu",
+        discord_handle: "amaranwosu",
+        progress: 85,
+        homegroup: "Homegroup C",
+        status: "on-track",
+    },
+    SeedLearner {
+        name: "Thabo Molefe",
+        email: "thabomolefe@example.com",
+        country: "ZA",
+        github_handle: "thabomolefe",
+        discord_handle: "thabomolefe",
+        progress: 65,
+        homegroup: "Homegroup D",
+        status: "on-track",
+    },
+    SeedLearner {
+        name: "Aisha Bello",
+        email: "aishabello@example.com",
+        country: "NG",
+        github_handle: "aishabello",
+        discord_handle: "aishabello",
+        progress: 100,
+        homegroup: "Homegroup A",
+        status: "completed",
+    },
+    SeedLearner {
+        name: "Samuel Mwangi",
+        email: "samuelmwangi@example.com",
+        country: "KE",
+        github_handle: "samuelmwangi",
+        discord_handle: "samuelmwangi",
+        progress: 45,
+        homegroup: "Homegroup B",
+        status: "behind",
+    },
+    SeedLearner {
+        name: "Ngozi Eze",
+        email: "ngozieze@example.com",
+        country: "NG",
+        github_handle: "ngozieze",
+        discord_handle: "ngozieze",
+        progress: 90,
+        homegroup: "Homegroup E",
+        status: "on-track",
+    },
+    SeedLearner {
+        name: "Yaw Mensah",
+        email: "yawmensah@example.com",
+        country: "GH",
+        github_handle: "yawmensah",
+        discord_handle: "yawmensah",
+        progress: 15,
+        homegroup: "Homegroup C",
+        status: "at-risk",
+    },
+    SeedLearner {
+        name: "Lerato Dlamini",
+        email: "leratodlamini@example.com",
+        country: "ZA",
+        github_handle: "leratodlamini",
+        discord_handle: "leratodlamini",
+        progress: 55,
+        homegroup: "Homegroup D",
+        status: "on-track",
+    },
+    SeedLearner {
+        name: "Ibrahim Traore",
+        email: "ibrahimtraore@example.com",
+        country: "BF",
+        github_handle: "ibrahimtraore",
+        discord_handle: "ibrahimtraore",
+        progress: 100,
+        homegroup: "Homegroup A",
+        status: "completed",
+    },
+    SeedLearner {
+        name: "Grace Achieng",
+        email: "graceachieng@example.com",
+        country: "KE",
+        github_handle: "graceachieng",
+        discord_handle: "graceachieng",
+        progress: 35,
+        homegroup: "Homegroup B",
+        status: "behind",
+    },
+    SeedLearner {
+        name: "Tendai Moyo",
+        email: "tendaimoyo@example.com",
+        country: "ZW",
+        github_handle: "tendaimoyo",
+        discord_handle: "tendaimoyo",
+        progress: 5,
+        homegroup: "Homegroup E",
+        status: "suspended",
+    },
+    SeedLearner {
+        name: "Hawa Sesay",
+        email: "hawasesay@example.com",
+        country: "SL",
+        github_handle: "hawasesay",
+        discord_handle: "hawasesay",
+        progress: 75,
+        homegroup: "Homegroup C",
+        status: "on-track",
+    },
+    SeedLearner {
+        name: "Emeka Obi",
+        email: "emekaobi@example.com",
+        country: "NG",
+        github_handle: "emekaobi",
+        discord_handle: "emekaobi",
+        progress: 25,
+        homegroup: "Homegroup D",
+        status: "at-risk",
+    },
+    SeedLearner {
+        name: "Miriam Haile",
+        email: "miriamhaile@example.com",
+        country: "ET",
+        github_handle: "miriamhaile",
+        discord_handle: "miriamhaile",
+        progress: 60,
+        homegroup: "Homegroup A",
+        status: "on-track",
+    },
+];
+
+async fn seed_learners(tx: &mut sqlx::PgTransaction<'_>) -> Result<(), sqlx::Error> {
+    let emails: Vec<&str> = SEED_LEARNERS.iter().map(|l| l.email).collect();
+    let existing: std::collections::HashSet<String> = sqlx::query_scalar!(
+        "SELECT email FROM users WHERE email = ANY($1)",
+        &emails as &[&str]
+    )
+    .fetch_all(&mut **tx)
+    .await?
+    .into_iter()
+    .collect();
+
+    let mut created = Vec::new();
+
+    for learner in SEED_LEARNERS {
+        if existing.contains(learner.email) {
+            continue;
+        }
+
+        let roles = vec![ROLE_STUDENT.to_string()];
+
+        // `pathway` and `engagement_mode` left NULL on purpose: `enrolments`
+        // is the source of truth for both, and writing them here would create
+        // rows the backfill-and-drop follow-up then has to clean up.
+        let inserted = sqlx::query_scalar!(
+            r#"INSERT INTO users (email, name, roles, country, github_handle, discord_handle)
+                    VALUES ($1, $2, $3, $4, $5, $6)
+               ON CONFLICT (email) DO NOTHING
+                 RETURNING id"#,
+            learner.email,
+            learner.name,
+            &roles as &[String],
+            learner.country,
+            learner.github_handle,
+            learner.discord_handle,
+        )
+        .fetch_optional(&mut **tx)
+        .await?;
+
+        if inserted.is_some() {
+            created.push(learner.email);
+        }
+    }
+
+    if !created.is_empty() {
+        tracing::info!(learners = %created.join(", "), "Seeded learner accounts");
+    }
+
+    Ok(())
+}
+
+async fn seed_enrolments(tx: &mut sqlx::PgTransaction<'_>) -> Result<(), sqlx::Error> {
+    if !pathway_exists(tx, SEED_CURRICULUM_SLUG).await? {
+        return Ok(());
+    }
+
+    // The warm-path exit the other passes have. Without it this was the one
+    // pass that re-read 20 user ids and issued 20 no-op INSERTs on every
+    // `cargo watch` rebuild — 22 of the seed phase's 29 round trips.
+    let seeded: bool = sqlx::query_scalar!(
+        "SELECT EXISTS(SELECT 1 FROM enrolments WHERE pathway_slug = $1)",
+        SEED_CURRICULUM_SLUG
+    )
+    .fetch_one(&mut **tx)
+    .await?
+    .unwrap_or(false);
+
+    if seeded {
+        return Ok(());
+    }
+
+    // Resolved by SELECT rather than collected from `seed_learners`, which
+    // may have inserted nothing if the accounts already existed.
+    let emails: Vec<&str> = SEED_LEARNERS.iter().map(|l| l.email).collect();
+    let rows = sqlx::query!(
+        "SELECT id, email FROM users WHERE email = ANY($1)",
+        &emails as &[&str]
+    )
+    .fetch_all(&mut **tx)
+    .await?;
+
+    let by_email: HashMap<String, Uuid> = rows.into_iter().map(|row| (row.email, row.id)).collect();
+
+    let mut created = 0usize;
+
+    for (index, learner) in SEED_LEARNERS.iter().enumerate() {
+        let Some(user_id) = by_email.get(learner.email) else {
+            continue;
+        };
+
+        // Each row a second older than the one above, so `ORDER BY enrolled_on
+        // DESC` reproduces the fixture's roster order — the same trick the
+        // pathway seed uses for the grid. Anchored at midday so subtracting
+        // seconds cannot roll the displayed date back to the 23rd.
+        //
+        // All live-cohort. The fixture handed the SAME learner array to both
+        // modes, so all seven showed under each — impossible against a table
+        // without seeding fourteen rows and double-counting the badge. The
+        // self-paced tab therefore shows the empty state the design already
+        // draws, and the header reads live 7 / self 0 / total 7 from real rows.
+        let inserted = sqlx::query_scalar!(
+            r#"INSERT INTO enrolments (user_id, pathway_slug, mode, status, progress,
+                                       homegroup, enrolled_on)
+                    VALUES ($1, $2, $3, $4, $5, $6,
+                            TIMESTAMPTZ '2024-06-24 12:00:00+00'
+                              - make_interval(secs => $7))
+               ON CONFLICT (user_id, pathway_slug) DO NOTHING
+                 RETURNING id"#,
+            user_id,
+            SEED_CURRICULUM_SLUG,
+            MODE_LIVE_COHORT,
+            learner.status,
+            learner.progress,
+            learner.homegroup,
+            index as f64,
+        )
+        .fetch_optional(&mut **tx)
+        .await?;
+
+        if inserted.is_some() {
+            created += 1;
+        }
+    }
+
+    if created > 0 {
+        tracing::info!(
+            count = created,
+            pathway = SEED_CURRICULUM_SLUG,
+            "Seeded enrolments"
+        );
     }
 
     Ok(())

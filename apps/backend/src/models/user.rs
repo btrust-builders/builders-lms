@@ -8,6 +8,18 @@ pub const ROLE_INSTRUCTOR: &str = "instructor";
 pub const ROLE_ADMIN: &str = "admin";
 
 #[derive(Debug, Clone, FromRow)]
+/// NOTE on `pathway` / `engagement_mode`, which the curriculum migration's
+/// `COMMENT ON COLUMN` marks superseded by `enrolments`.
+///
+/// That comment says "no new writer should use it". There is an EXISTING
+/// writer: `handlers::auth::signup` writes both on every self-signup and
+/// creates no enrolment, so a real signup picks a pathway and a mode and then
+/// appears on no roster and in no learner count. The divergence starts at the
+/// first production signup and widens from there.
+///
+/// The fix is not the backfill — it is making signup write an enrolment, so
+/// the backfill becomes a one-time cleanup rather than a moving target. See
+/// tasks/todo.md.
 pub struct User {
     pub id: Uuid,
     pub email: String,

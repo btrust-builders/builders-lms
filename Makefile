@@ -158,7 +158,11 @@ test: ## Run tests for both API and web
 
 generate-types: ## Generate TypeScript types from Rust models via ts-rs
 	cd apps/backend && cargo test
-	@echo "✓ Types generated in packages/api-types/generated/"
+	@# ts-rs writes to apps/backend/bindings/; this target used to claim it had
+	@# copied them and had not, which cost a debugging session (lessons.md 27).
+	@cp apps/backend/bindings/*.ts packages/api-types/generated/
+	@echo "✓ Types generated and copied to packages/api-types/generated/"
+	@echo "  New types still need an export line in generated/index.ts"
 
 ## —— Utilities ————————————————————————————————————————————————
 

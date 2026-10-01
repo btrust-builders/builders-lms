@@ -1,0 +1,29 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT l.week_id, l.position\n             FROM pathway_lectures l\n             JOIN pathway_weeks w ON w.id = l.week_id\n            WHERE l.id = $1 AND w.pathway_slug = $2",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "week_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "position",
+        "type_info": "Int4"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text"
+      ]
+    },
+    "nullable": [
+      false,
+      false
+    ]
+  },
+  "hash": "aa57e8cadf5b4e835ecabb1b4b35f2af163f221966c2255f5e1a9122aa2aa45a"
+}

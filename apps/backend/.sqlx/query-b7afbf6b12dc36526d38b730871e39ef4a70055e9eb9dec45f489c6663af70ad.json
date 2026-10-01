@@ -1,0 +1,37 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO pathway_lectures (week_id, position, title, description)\n                SELECT w.id,\n                       (SELECT COALESCE(MAX(position) + 1, 0) FROM pathway_lectures\n                         WHERE week_id = w.id),\n                       $3, $4\n                  FROM pathway_weeks w\n                 WHERE w.id = $1 AND w.pathway_slug = $2\n             RETURNING id, title, description",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "title",
+        "type_info": "Varchar"
+      },
+      {
+        "ordinal": 2,
+        "name": "description",
+        "type_info": "Varchar"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Varchar",
+        "Varchar"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "b7afbf6b12dc36526d38b730871e39ef4a70055e9eb9dec45f489c6663af70ad"
+}

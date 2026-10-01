@@ -67,3 +67,20 @@ export function asMonth(
   if (value > bounds.max) return bounds.max;
   return value;
 }
+
+/**
+ * Lesson 43's FIRST question only — "is this a page number at all".
+ *
+ * The second question, "is it a page number for THIS record", cannot be
+ * answered here once the total comes from the API: the clamp would need the
+ * fetch that needs the page. So the server clamps and echoes the effective
+ * page, and the render uses what comes back. `?page=999` still lands on page
+ * one with the URL untouched, which is what `asPage` does too.
+ *
+ * `asPage` stays for the fixture-backed screens, which have their totals in
+ * hand before they render.
+ */
+export const asPageNumber = (value: string | undefined) => {
+  const page = Number(value);
+  return Number.isInteger(page) && page >= 1 ? page : 1;
+};

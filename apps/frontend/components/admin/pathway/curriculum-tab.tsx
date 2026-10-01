@@ -111,7 +111,6 @@ export function CurriculumTab({
                       </ButtonLink>
                       <ItemActionsMenu
                         pathwayId={pathwayId}
-                        weekId={week.id}
                         itemId={item.id}
                         title={item.title}
                       />

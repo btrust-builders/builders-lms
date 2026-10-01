@@ -1,0 +1,29 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO pathway_lectures (week_id, position, title, description)\n                SELECT $1, position, title, description\n                  FROM pathway_lectures WHERE week_id = $2\n              ORDER BY position, created_at, id\n             RETURNING id, (SELECT id FROM pathway_lectures src\n                             WHERE src.week_id = $2\n                               AND src.position = pathway_lectures.position\n                             LIMIT 1) AS \"source_id!\"",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "source_id!",
+        "type_info": "Uuid"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      null
+    ]
+  },
+  "hash": "abb0796c96f7760614074c54272ca0af16b78cf16f1eae3516e67a2781e3a3f7"
+}

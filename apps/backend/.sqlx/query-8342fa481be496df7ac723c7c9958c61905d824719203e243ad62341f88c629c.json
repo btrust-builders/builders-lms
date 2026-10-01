@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO lecture_blocks (lecture_id, position, kind, text, url, alt, name, language)\n                SELECT $1, position, kind, text, url, alt, name, language\n                  FROM lecture_blocks WHERE lecture_id = $2",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "8342fa481be496df7ac723c7c9958c61905d824719203e243ad62341f88c629c"
+}

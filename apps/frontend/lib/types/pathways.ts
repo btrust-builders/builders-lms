@@ -149,7 +149,7 @@ export interface WeekItem {
    *
    * On the list row for now because there is one consumer and the cost is a few
    * `blocks: []` initialisers. It belongs in its own keyed store — beside
-   * `CREATED_DETAIL` in lib/mock/pathways.ts — once content grows a
+   * `CREATED_OBJECTIVES` in lib/mock/pathways.ts — once content grows a
    * draft/published split or a revision, or once it is fetched separately from
    * the curriculum list. Read the current shape as convenience, not a decision.
    */
@@ -180,19 +180,4 @@ export interface CurriculumWeek {
 export type { LearnerProgressStatus };
 export type PathwayLearner = LearnerRow;
 
-/** Everything one mode's tabs need. */
-export interface PathwayModeDetail {
-  stats: ModeStats;
-  overview: PathwayOverview;
-  curriculum: CurriculumWeek[];
-  learners: PathwayLearner[];
-  learnerTotal: number;
-  learnerPages: number;
-}
 
-export interface PathwayDetail {
-  pathway: Pathway;
-  stats: PathwayStats;
-  /** Keyed by engagement mode. */
-  modes: Record<EngagementMode, PathwayModeDetail>;
-}

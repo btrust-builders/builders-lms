@@ -7,7 +7,11 @@
  * table needs a shape that belongs to neither. `lib/types/pathways.ts` keeps
  * `PathwayLearner` as an alias so no existing import moves.
  */
-export type LearnerProgressStatus = "on-track" | "completed" | "behind" | "at-risk" | "suspended";
+// Imported and re-exported, so every existing importer keeps working while
+// the array the type derives from lives in lib/validation/learner-options.ts
+// with the other closed vocabularies.
+import type { LearnerProgressStatus } from "@/lib/validation/learner-options";
+export type { LearnerProgressStatus };
 
 export interface LearnerRow {
   id: string;

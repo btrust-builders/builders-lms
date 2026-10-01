@@ -1,9 +1,11 @@
 /**
  * MOCK DATA for the Pathways screens. None of this is real.
  *
- * There is no `pathways` table, no `modules`, no `lectures`, no `enrolments` —
- * `apps/backend/src/routes/` exposes only `/health` and `/auth/*`, and
- * `users.pathway` is a bare nullable VARCHAR holding a slug. So the screens run
+ * `pathways`, `pathway_weeks`, `pathway_lectures`, `lecture_blocks` and
+ * `enrolments` all exist now, and `/admin/pathways` and the detail page's
+ * Curriculum and Learners tabs read them. What is left here is the Overview
+ * tab, its three alert tiles, and the pathway list the dashboard and cohort
+ * screens still import. So the screens run
  * off this module, shaped as the API responses they will become:
  *
  *     const list = pathways;                                  // today
@@ -25,15 +27,11 @@
  * split the same list was stated three times and disagreed each time.
  */
 
-import { countPathways, weekLabel } from "@/lib/types/pathways";
+import { countPathways } from "@/lib/types/pathways";
 import type {
-  Block,
-  CurriculumWeek,
+  ModeStats,
   Pathway,
-  PathwayDetail,
-  PathwayLearner,
-  PathwayModeDetail,
-  WeekItem,
+  PathwayOverview,
 } from "@/lib/types/pathways";
 import { pathwayLabel, type PathwaySlug } from "@/lib/data/pathways";
 import type { EngagementMode } from "@/lib/validation/pathway-options";
@@ -123,100 +121,6 @@ export function pathwayCounts() {
   return countPathways(pathways);
 }
 
-const LEARNERS: PathwayLearner[] = [
-  {
-    id: "1",
-    name: "Gloria Yusuf",
-    email: "gloria@gmail.com",
-    countryCode: "NG",
-    countryName: "Nigeria",
-    enrolledOn: "24-6-2024",
-    progress: 70,
-    homegroup: "Homegroup A",
-    githubHandle: "gloriayusuf",
-    discordHandle: "gloriayusuf",
-    status: "on-track",
-  },
-  {
-    id: "2",
-    name: "Abubakar Yusuf",
-    email: "yusufabubakar@gmail.com",
-    countryCode: "GH",
-    countryName: "Ghana",
-    enrolledOn: "24-6-2024",
-    progress: 50,
-    homegroup: "Homegroup B",
-    githubHandle: "abubakaryusuf",
-    discordHandle: "abubakaryusuf",
-    status: "on-track",
-  },
-  {
-    id: "3",
-    name: "Kofi Appiah",
-    email: "appiahkofy@gmail.com",
-    countryCode: "UG",
-    countryName: "Uganda",
-    enrolledOn: "24-6-2024",
-    progress: 100,
-    homegroup: "Homegroup C",
-    githubHandle: "kofiappiah",
-    discordHandle: "kofiappiah",
-    status: "completed",
-  },
-  {
-    id: "4",
-    name: "Fatima Diallo",
-    email: "diallof@gmail.com",
-    countryCode: "KE",
-    countryName: "Kenya",
-    enrolledOn: "24-6-2024",
-    progress: 30,
-    homegroup: "Homegroup D",
-    githubHandle: "fatimadiallo",
-    discordHandle: "fatimadiallo",
-    status: "behind",
-  },
-  {
-    id: "5",
-    name: "Eliah Kiprop",
-    email: "eliahkiprop@gmail.com",
-    countryCode: "EG",
-    countryName: "Egypt",
-    enrolledOn: "24-6-2024",
-    progress: 40,
-    homegroup: "Homegroup E",
-    githubHandle: "eliahkiprop",
-    discordHandle: "eliahkiprop",
-    status: "behind",
-  },
-  {
-    id: "6",
-    name: "Zainab Alao",
-    email: "zeealao@gmail.com",
-    countryCode: "NG",
-    countryName: "Nigeria",
-    enrolledOn: "24-6-2024",
-    progress: 10,
-    homegroup: "Homegroup A",
-    githubHandle: "zainabalao",
-    discordHandle: "zainabalao",
-    status: "at-risk",
-  },
-  {
-    id: "7",
-    name: "Chinedu Okafor",
-    email: "chineduokafor@gmail.com",
-    countryCode: "RW",
-    countryName: "Rwanda",
-    enrolledOn: "24-6-2024",
-    progress: 20,
-    homegroup: "Homegroup B",
-    githubHandle: "chineduokafor",
-    discordHandle: "chineduokafor",
-    status: "at-risk",
-  },
-];
-
 const OBJECTIVES = [
   "Expore how blockchain consensus and proof of work secure the network",
   "Manage keys, wallets, and transactions with sound custody practices",
@@ -224,70 +128,18 @@ const OBJECTIVES = [
   "Reason critically about Bitcoin's economics, risks, and security tradeoffs",
 ];
 
-const CURRICULUM: CurriculumWeek[] = [
-  {
-    id: "w1",
-    label: "W.01",
-    title: "Week Title",
-    published: true,
-    timing: "12 hours ago",
-    items: [
-      {
-        id: "i1",
-        title: "Study Materials",
-        description: "Brief description of lecture",
-        blocks: [],
-      },
-      {
-        id: "i2",
-        title: "Discussion Questions",
-        description: "Brief description of lecture",
-        blocks: [],
-      },
-      {
-        id: "i3",
-        title: "Weekly Gameplan",
-        description: "Brief description of lecture",
-        blocks: [],
-      },
-      { id: "i4", title: "Assignments", description: "Brief description of lecture", blocks: [] },
-    ],
-  },
-  {
-    id: "w2",
-    label: "W.02",
-    title: "Week Title",
-    published: false,
-    timing: "To be published 7 days after enrolment",
-    items: [],
-  },
-  {
-    id: "w3",
-    label: "W.03",
-    title: "Week Title",
-    published: false,
-    timing: "To be published on 2026-08-24 12:00PM GMT+1",
-    items: [],
-  },
-  {
-    id: "w4",
-    label: "W.04",
-    title: "Week Title",
-    published: false,
-    timing: "To be published 14 days after enrolment",
-    items: [],
-  },
-  {
-    id: "w5",
-    label: "W.05",
-    title: "Week Title",
-    published: false,
-    timing: "To be published 21 days after enrolment",
-    items: [],
-  },
-];
+/**
+ * What the fixtures still hold per mode: the Overview tab and the three alert
+ * tiles. Curriculum and learners are tables now, so this is no longer
+ * `PathwayModeDetail` — that type described a response shape that no longer
+ * exists and has been deleted.
+ */
+interface FixtureMode {
+  stats: ModeStats;
+  overview: PathwayOverview;
+}
 
-type ModeOverview = PathwayModeDetail["overview"];
+type ModeOverview = PathwayOverview;
 
 /** Every list empty, which is both the "New …" frames and the factory's base. */
 const EMPTY_OVERVIEW: ModeOverview = {
@@ -306,14 +158,10 @@ const EMPTY_OVERVIEW: ModeOverview = {
  * a factory so that stays true by construction: the two used to be full literals
  * repeating five of six keys verbatim, which is five chances to drift.
  */
-function modeDetail(overview: Partial<ModeOverview>): PathwayModeDetail {
+function modeDetail(overview: Partial<ModeOverview>): FixtureMode {
   return {
     stats: { dropoutRisk: 64, avgCompletionDays: 41, graduated: 320 },
     overview: { ...EMPTY_OVERVIEW, ...overview },
-    curriculum: CURRICULUM,
-    learners: LEARNERS,
-    learnerTotal: 1723,
-    learnerPages: 10,
   };
 }
 
@@ -420,57 +268,44 @@ const SELF_PACED = modeDetail({
   ],
 });
 
-/** A mode with nothing in it yet — the "New …" frames are this, not a redesign. */
-const EMPTY_MODE: PathwayModeDetail = {
-  stats: { dropoutRisk: 0, avgCompletionDays: 0, graduated: 0 },
-  overview: EMPTY_OVERVIEW,
-  curriculum: [],
-  learners: [],
-  learnerTotal: 0,
-  learnerPages: 1,
-};
-
-const POPULATED: Record<EngagementMode, PathwayModeDetail> = {
+const POPULATED: Record<EngagementMode, FixtureMode> = {
   "live-cohort": LIVE_COHORT,
   "self-paced": SELF_PACED,
 };
 
 /**
- * Only "Mastering Bitcoin" carries the populated fixture, and every other
- * pathway returns the empty shape — deliberate, because the design specifies
- * both states and this is what makes the empty one reachable in the browser.
- * The exception is a pathway the wizard created, whose objectives and
- * curriculum come from CREATED_DETAIL.
+ * The Overview tab's content, still a fixture.
+ *
+ * `getPathwayDetail` used to return the pathway, its stats, its curriculum and
+ * its roster in one object. Three of those four are real tables now, so what
+ * is left are these narrow readers — one per thing with no endpoint. Each
+ * falls back to the empty shape for an unknown slug rather than returning
+ * null, which is what lets a pathway that is a row but not a fixture finally
+ * open its detail page instead of 404ing.
+ *
+ * Each one deletes independently when its endpoint lands.
  */
-export function getPathwayDetail(id: string): PathwayDetail | null {
-  const pathway = pathways.find((p) => p.id === id || p.slug === id);
-  if (!pathway) return null;
-  if (pathway.id !== "mastering-bitcoin") {
-    const created = CREATED_DETAIL.get(pathway.slug);
-    const modeDetail: PathwayModeDetail = created
-      ? {
-          ...EMPTY_MODE,
-          overview: { ...EMPTY_OVERVIEW, objectives: created.objectives },
-          curriculum: created.curriculum,
-        }
-      : EMPTY_MODE;
-    return {
-      pathway,
-      stats: { totalLearners: 0, completionRate: 0, liveCohortLearners: 0, selfPacedLearners: 0 },
-      modes: { "live-cohort": modeDetail, "self-paced": modeDetail },
-    };
-  }
-  return {
-    pathway,
-    stats: {
-      totalLearners: 625,
-      completionRate: 83,
-      liveCohortLearners: 385,
-      selfPacedLearners: 240,
-    },
-    modes: POPULATED,
-  };
+export function overviewFor(slug: string, mode: EngagementMode): PathwayOverview {
+  if (slug === "mastering-bitcoin") return POPULATED[mode].overview;
+  const created = CREATED_OBJECTIVES.get(slug);
+  return created ? { ...EMPTY_OVERVIEW, objectives: created } : EMPTY_OVERVIEW;
 }
+
+/** The three alert tiles. No rows behind them; see `lib/mock/analytics.ts`. */
+export function modeStatsFor(slug: string, mode: EngagementMode): ModeStats {
+  return slug === "mastering-bitcoin"
+    ? POPULATED[mode].stats
+    : { dropoutRisk: 0, avgCompletionDays: 0, graduated: 0 };
+}
+
+/**
+ * The one header figure still invented.
+ *
+ * Learner counts come from `enrolments` now; completion rate does not, because
+ * nothing records a completion. The fixture's 83% stays until it does.
+ */
+export const fixtureCompletionRate = (slug: string) =>
+  slug === "mastering-bitcoin" ? 83 : 0;
 
 /* ------------------------------------------------------------------------- *
  * Mutators
@@ -488,17 +323,15 @@ export function getPathwayDetail(id: string): PathwayDetail | null {
 const MAX_FIXTURES = 20;
 
 /**
- * The parts of the Create wizard that have NO TABLE behind them.
+ * The part of the Create wizard that has NO TABLE behind it.
  *
- * Deliberately only these two: every other field the wizard collects is a
- * column, and `POST /pathways` has already persisted it. This interface is
- * therefore a literal index of what the schema is still missing — when
- * `pathway_weeks` and `pathway_lectures` exist, it and its one caller go away
- * together rather than needing a field-by-field audit.
+ * Just objectives now: `pathway_weeks` and `pathway_lectures` exist, so the
+ * curriculum half went to the API and left this a one-field index of what the
+ * schema is still missing. It and its one caller go away when objectives get
+ * a table.
  */
 export interface PathwayDraftContent {
   objectives: string[];
-  weeks: { title: string; description: string; timing: string; items: WeekItem[] }[];
 }
 
 /**
@@ -513,29 +346,16 @@ export interface PathwayDraftContent {
  * dropdown all read these fixtures; `/admin/pathways` is the only screen on the
  * table so far.
  *
- * KNOWN LIMITATIONS, both resolving when the detail page is real:
- * - `content` is process memory, so after a restart the card is still in the
- *   grid (it is a row) while `/admin/pathways/<slug>` 404s.
- * - `lib/data/pathways.ts` is the learner-facing vocabulary and is `as const`,
- *   so it cannot grow at runtime — and must not, since a client component
- *   imports it. A created pathway is therefore invisible to the onboarding
- *   picker and the dashboard's distribution chart.
+ * KNOWN LIMITATION: `lib/data/pathways.ts` is the learner-facing vocabulary
+ * and is `as const`, so it cannot grow at runtime — and must not, since a
+ * client component imports it. A created pathway is therefore invisible to
+ * the onboarding picker and the dashboard's distribution chart.
  */
 export function addPathway(created: Pathway, content: PathwayDraftContent): void {
   pathways.unshift(created);
   pathways.length = Math.min(pathways.length, MAX_FIXTURES);
 
-  CREATED_DETAIL.set(created.slug, {
-    objectives: content.objectives,
-    curriculum: content.weeks.map((week, index) => ({
-      id: crypto.randomUUID(),
-      label: weekLabel(index),
-      title: week.title,
-      items: week.items,
-      published: false,
-      timing: week.timing,
-    })),
-  });
+  CREATED_OBJECTIVES.set(created.slug, content.objectives);
 }
 
 /**
@@ -543,7 +363,7 @@ export function addPathway(created: Pathway, content: PathwayDraftContent): void
  * fixtures rather than inside `Pathway` because it is detail-page shaped, and
  * `Pathway` is the list shape.
  */
-const CREATED_DETAIL = new Map<string, { objectives: string[]; curriculum: CurriculumWeek[] }>();
+const CREATED_OBJECTIVES = new Map<string, string[]>();
 
 /* ------------------------------------------------------------------------- *
  * Row actions
@@ -553,90 +373,6 @@ const CREATED_DETAIL = new Map<string, { objectives: string[]; curriculum: Curri
  * one place to change, and each becomes a `serverFetch` when the endpoint
  * exists.
  * ------------------------------------------------------------------------- */
-
-/**
- * The curriculum array a pathway's weeks actually live in.
- *
- * Two sources, because the fixtures have two: "Mastering Bitcoin" shares the
- * module-level CURRICULUM between both of its modes, and a wizard-created
- * pathway keeps its own in CREATED_DETAIL. Returned by reference so the
- * mutators below can splice it in place, which is what makes both modes of a
- * pathway agree without a second write.
- */
-function curriculumFor(pathwayId: string): CurriculumWeek[] | null {
-  if (pathwayId === "mastering-bitcoin") return CURRICULUM;
-  return CREATED_DETAIL.get(pathwayId)?.curriculum ?? null;
-}
-
-/** Labels are positional, so anything that reorders or removes must renumber. */
-function relabel(weeks: CurriculumWeek[]) {
-  weeks.forEach((week, index) => {
-    week.label = weekLabel(index);
-  });
-}
-
-export function deleteWeek(pathwayId: string, weekId: string) {
-  const weeks = curriculumFor(pathwayId);
-  if (!weeks) return;
-  const at = weeks.findIndex((w) => w.id === weekId);
-  if (at === -1) return;
-  weeks.splice(at, 1);
-  relabel(weeks);
-}
-
-export function duplicateWeek(pathwayId: string, weekId: string) {
-  const weeks = curriculumFor(pathwayId);
-  if (!weeks) return;
-  const at = weeks.findIndex((w) => w.id === weekId);
-  if (at === -1) return;
-  const source = weeks[at];
-  weeks.splice(at + 1, 0, {
-    ...source,
-    id: crypto.randomUUID(),
-    title: `${source.title} (copy)`,
-    // A copy is not published, whatever the original was.
-    published: false,
-    // `blocks` is copied, not aliased: a shallow spread would leave the copy's
-    // lectures pointing at the original's arrays, so editing one would edit both.
-    items: source.items.map((item) => ({
-      ...item,
-      id: crypto.randomUUID(),
-      blocks: [...item.blocks],
-    })),
-  });
-  relabel(weeks);
-}
-
-export function addWeekItem(pathwayId: string, weekId: string, title: string) {
-  const week = curriculumFor(pathwayId)?.find((w) => w.id === weekId);
-  if (!week) return;
-  week.items.push({
-    id: crypto.randomUUID(),
-    title,
-    description: "Brief description of lecture",
-    blocks: [],
-  });
-}
-
-export function deleteWeekItem(pathwayId: string, weekId: string, itemId: string) {
-  const week = curriculumFor(pathwayId)?.find((w) => w.id === weekId);
-  if (!week) return;
-  const at = week.items.findIndex((i) => i.id === itemId);
-  if (at !== -1) week.items.splice(at, 1);
-}
-
-export function duplicateWeekItem(pathwayId: string, weekId: string, itemId: string) {
-  const week = curriculumFor(pathwayId)?.find((w) => w.id === weekId);
-  if (!week) return;
-  const at = week.items.findIndex((i) => i.id === itemId);
-  if (at === -1) return;
-  const source = week.items[at];
-  week.items.splice(at + 1, 0, {
-    ...source,
-    id: crypto.randomUUID(),
-    title: `${source.title} (copy)`,
-  });
-}
 
 /** The three kinds the External Links menu offers, and how each presents. */
 const EXTERNAL_LINK_KINDS = {
@@ -650,53 +386,6 @@ export type ExternalLinkKind = keyof typeof EXTERNAL_LINK_KINDS;
 export function addExternalLink(mode: EngagementMode, kind: ExternalLinkKind) {
   const overview = POPULATED[mode].overview;
   overview.externalLinks.push({ id: crypto.randomUUID(), ...EXTERNAL_LINK_KINDS[kind] });
-}
-
-export function setLearnerStatus(learnerId: string, status: PathwayLearner["status"]) {
-  const learner = LEARNERS.find((l) => l.id === learnerId);
-  if (learner) learner.status = status;
-}
-
-export function deleteLearner(learnerId: string) {
-  const at = LEARNERS.findIndex((l) => l.id === learnerId);
-  if (at !== -1) LEARNERS.splice(at, 1);
-}
-
-/** Find a lecture item across a pathway's weeks — the Content Editor's subject. */
-export function findWeekItem(pathwayId: string, itemId: string) {
-  const weeks = curriculumFor(pathwayId);
-  if (!weeks) return null;
-  for (const week of weeks) {
-    const item = week.items.find((i) => i.id === itemId);
-    if (item) return { week, item };
-  }
-  return null;
-}
-
-/**
- * Replace a lecture's content.
- *
- * Whole-document rather than per-block, because the editor holds the blocks in
- * React state and autosaves the lot — the same shape a `PUT` would take, and it
- * keeps ordering and deletion from needing their own endpoints.
- */
-export function saveWeekItemBlocks(pathwayId: string, itemId: string, blocks: Block[]) {
-  const found = findWeekItem(pathwayId, itemId);
-  if (found) found.item.blocks = blocks;
-}
-
-/** Bulk delete, for the learners table's Bulk actions menu. */
-export function deleteLearners(ids: readonly string[]) {
-  const doomed = new Set(ids);
-  for (let i = LEARNERS.length - 1; i >= 0; i--) {
-    if (doomed.has(LEARNERS[i].id)) LEARNERS.splice(i, 1);
-  }
-}
-
-/** The rows a bulk export writes out, in the table's own column order. */
-export function learnersForExport(ids: readonly string[]) {
-  const wanted = new Set(ids);
-  return LEARNERS.filter((l) => wanted.has(l.id));
 }
 
 export function publishPathway(pathwayId: string) {

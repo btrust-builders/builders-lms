@@ -2,34 +2,28 @@
 
 import { revalidatePath } from "next/cache";
 import { ApiError, serverFetch } from "@/lib/api-client";
+import logger from "@/lib/logger";
+import type { CurriculumWeekResponse } from "@builders-lms/api-types";
 import { toPathway } from "@/lib/api/pathways";
+import { learnersForExport } from "@/lib/api/learners";
+import type { ActionState } from "@/lib/types/action-state";
 import { getAuthCookie } from "@/lib/auth";
 import type { PathwayResponse } from "@builders-lms/api-types";
 import {
   addExternalLink,
   addPathway,
-  addWeekItem,
-  deleteLearner,
-  deleteLearners,
-  deleteWeek,
-  deleteWeekItem,
-  duplicateWeek,
-  duplicateWeekItem,
-  learnersForExport,
   publishPathway,
-  saveWeekItemBlocks,
-  setLearnerStatus,
   type ExternalLinkKind,
 } from "@/lib/mock/pathways";
 import { learnerCsv } from "@/lib/csv";
 import { requireAdmin } from "@/lib/session";
-import type { Block, WeekItem } from "@/lib/types/pathways";
+import type { Block } from "@/lib/types/pathways";
 import {
   MODES_FOR_CHOICE,
   asEngagementMode,
   type EngagementChoice,
 } from "@/lib/validation/pathway-options";
-import { createPathwaySchema, type CreatePathwayValues } from "@/lib/validation/pathways";
+import { createPathwaySchema } from "@/lib/validation/pathways";
 
 /**
  * The Create Pathway action's own result type, rather than the shared
@@ -110,105 +104,176 @@ export async function createPathway(
     };
   }
 
-  // The row is in the database; the objectives and curriculum are not, because
-  // this slice has no table for them. They keep going to the fixture so the
-  // detail page the success screen links to still renders what was typed —
-  // the alternative is silently discarding three wizard steps of work.
+  // The weeks and lectures the wizard collected go to the API, one request
+  // per week and one per lecture. There is no bulk endpoint and a pathway has
+  // a handful of weeks, so a loop is the right shape — but it is sequential
+  // on purpose: a week has to exist before its lectures can reference it.
   //
-  // `toPathway(created)` rather than the form values: the row is whatever
-  // Postgres stored, so nothing here restates `status` or `coverUrl`, which
-  // the schema and the handler own.
+  // This used to hand the curriculum to the fixture. When the detail page
+  // moved to the API the fixture stopped being read, and for a while the
+  // weeks were simply dropped — three wizard steps of typing that vanished
+  // on submit with nothing said. Persisting them is the point of the
+  // endpoints existing.
   //
-  // KNOWN LIMITATION, and the asymmetry is the point: the ROW survives a
-  // restart, the objectives and curriculum do not (process memory). After a
-  // restart the card is still in the grid but /admin/pathways/<slug> 404s,
-  // because `getPathwayDetail` only looks in the fixture array. Resolves when
-  // the detail page is real.
-  addPathway(toPathway(created), {
-    objectives: values.objectives,
-    weeks: values.weeks.map((week) => ({
-      title: week.title,
-      description: week.description,
-      timing: timingLabel(week),
-      items: week.items.map(
-        (item): WeekItem => ({
-          id: crypto.randomUUID(),
-          title: item.title,
-          description: item.description,
-          // The wizard collects titles; content is added in the editor.
-          blocks: [],
-        }),
-      ),
-    })),
-  });
+  // A failure here leaves the pathway created but under-populated rather than
+  // failing the whole submit: the row is already committed and the admin
+  // should land on the success screen for a pathway that exists. The weeks
+  // they lose are recoverable by hand; a 500 after a successful create is
+  // not.
+  for (const week of values.weeks) {
+    try {
+      const created_week = await serverFetch<CurriculumWeekResponse>(
+        `/pathways/${seg(created.slug)}/weeks`,
+        {
+          method: "POST",
+          token: await getAuthCookie(),
+          body: JSON.stringify({
+            title: week.title,
+            description: week.description,
+            scheduled: week.scheduled,
+            publishBy: week.publishBy,
+            publishDate: week.date || null,
+            publishTime: week.time || null,
+            timezone: week.timezone,
+            timezoneLabel: week.timezoneLabel,
+            daysAfterEnrolment: week.daysAfterEnrolment
+              ? Number(week.daysAfterEnrolment)
+              : null,
+          }),
+        },
+      );
+
+      for (const item of week.items) {
+        await serverFetch<unknown>(
+          `/pathways/${seg(created.slug)}/weeks/${seg(created_week.id)}/lectures`,
+          {
+            method: "POST",
+            token: await getAuthCookie(),
+            body: JSON.stringify({ title: item.title, description: item.description }),
+          },
+        );
+      }
+    } catch (error) {
+      logger.error(
+        { error, slug: created.slug, week: week.title },
+        "pathway created but a curriculum week could not be saved",
+      );
+    }
+  }
+
+  // Objectives are the one thing the wizard collects that still has no table.
+  addPathway(toPathway(created), { objectives: values.objectives });
 
   revalidatePath("/admin/pathways");
   return { ok: true, slug: created.slug };
 }
 
-/**
- * `CurriculumWeek.timing` is a display string — "12 hours ago", "To be
- * published 7 days after enrolment". The wizard collects a choice and a date or
- * a day count, so it is rendered into that vocabulary here, matching the
- * strings already in the fixtures.
- */
-function timingLabel(week: CreatePathwayValues["weeks"][number]) {
-  if (!week.scheduled) return "Published on enrolment";
-  if (week.publishBy === "days") {
-    const days = week.daysAfterEnrolment || "0";
-    return `To be published ${days} ${days === "1" ? "day" : "days"} after enrolment`;
-  }
-  if (!week.date) return "Scheduled";
-  const when = [week.date, week.time].filter(Boolean).join(" ");
-  return `To be published on ${when}${week.timezoneLabel ? ` ${week.timezoneLabel}` : ""}`;
-}
-
 /* ------------------------------------------------------------------------- *
  * Row actions
  *
- * The dropdown menus on the pathway detail screens. Each is the same five
- * beats as `postNotice`: guard, narrow, mutate the fixture, revalidate. They
- * take positional arguments rather than FormData because they are called from
- * a menu item, not submitted from a form — see `createPathway` for the same
- * reasoning at more length.
+ * The dropdown menus on the pathway detail screens. Each is the same beats:
+ * guard, call the endpoint, revalidate on success. They take positional
+ * arguments rather than FormData because they are called from a menu item,
+ * not submitted from a form.
  *
  * Every one re-guards with `requireAdmin()`: a server action is its own entry
- * point, reachable by POST without ever rendering the page that hosts the menu.
+ * point, reachable by POST without ever rendering the page that hosts the
+ * menu. The endpoint re-checks too, with `AdminUser`, and that one is the real
+ * gate. This one costs an extra hop rather than saving one, and it is kept
+ * because it also redirects to /login on a stale cookie, which a bare 401
+ * from the endpoint cannot do — the user would see "Something went wrong"
+ * instead of being signed in again.
+ *
+ * They return `ActionState` rather than `void`. While these wrote to a fixture
+ * they could not fail, so firing one and letting the revalidate redraw was
+ * honest. Over the network a 500 means the menu closes, the row stays, and
+ * nothing anywhere says why — so the caller gets something to render.
+ *
+ * Revalidate only AFTER a success: evicting the router cache for a call that
+ * failed costs a re-render and changes nothing.
  * ------------------------------------------------------------------------- */
 
-/** Revalidates every view of one pathway — mode and tab are query params. */
-const revalidatePathway = (id: string) => revalidatePath(`/admin/pathways/${id}`);
+const seg = encodeURIComponent;
+
+/**
+ * One shape for every mutating call: guard, fetch, map the failure.
+ *
+ * `gone` is the message for a 404, which here always means someone else
+ * removed the thing between the page rendering and the menu being clicked —
+ * worth saying plainly rather than "something went wrong".
+ */
+async function mutate(
+  path: string,
+  init: RequestInit,
+  gone: string,
+  revalidate?: string,
+): Promise<ActionState> {
+  try {
+    await serverFetch<unknown>(path, { ...init, token: await getAuthCookie() });
+    // Inside the try, where success is already known. Eight callers repeated
+    // this as `if (!result) revalidatePathway(id)`, which put the
+    // revalidate-only-on-success rule in eight places instead of one.
+    // `saveLectureContentAction` passes nothing, so its "deliberately does
+    // not revalidate" is enforced by the call site rather than by prose.
+    if (revalidate) revalidatePath(`/admin/pathways/${revalidate}`);
+    return null;
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 404) return { error: gone };
+    return { error: "Something went wrong. Try again." };
+  }
+}
 
 export async function deleteWeekAction(pathwayId: string, weekId: string) {
   await requireAdmin();
-  deleteWeek(pathwayId, weekId);
-  revalidatePathway(pathwayId);
+  return mutate(
+    `/pathways/${seg(pathwayId)}/weeks/${seg(weekId)}`,
+    { method: "DELETE" },
+    "That week has already been deleted.",
+    pathwayId,
+  );
 }
 
 export async function duplicateWeekAction(pathwayId: string, weekId: string) {
   await requireAdmin();
-  duplicateWeek(pathwayId, weekId);
-  revalidatePathway(pathwayId);
+  return mutate(
+    `/pathways/${seg(pathwayId)}/weeks/${seg(weekId)}/duplicate`,
+    { method: "POST" },
+    "That week no longer exists.",
+    pathwayId,
+  );
 }
 
 export async function addWeekItemAction(pathwayId: string, weekId: string, title: string) {
   await requireAdmin();
-  addWeekItem(pathwayId, weekId, title);
-  revalidatePathway(pathwayId);
+  return mutate(
+    `/pathways/${seg(pathwayId)}/weeks/${seg(weekId)}/lectures`,
+    { method: "POST", body: JSON.stringify({ title }) },
+    "That week no longer exists.",
+    pathwayId,
+  );
 }
 
-export async function deleteWeekItemAction(pathwayId: string, weekId: string, itemId: string) {
+export async function deleteWeekItemAction(pathwayId: string, itemId: string) {
   await requireAdmin();
-  deleteWeekItem(pathwayId, weekId, itemId);
-  revalidatePathway(pathwayId);
+  return mutate(
+    `/pathways/${seg(pathwayId)}/lectures/${seg(itemId)}`,
+    { method: "DELETE" },
+    "That lecture has already been deleted.",
+    pathwayId,
+  );
 }
 
-export async function duplicateWeekItemAction(pathwayId: string, weekId: string, itemId: string) {
+export async function duplicateWeekItemAction(pathwayId: string, itemId: string) {
   await requireAdmin();
-  duplicateWeekItem(pathwayId, weekId, itemId);
-  revalidatePathway(pathwayId);
+  return mutate(
+    `/pathways/${seg(pathwayId)}/lectures/${seg(itemId)}/duplicate`,
+    { method: "POST" },
+    "That lecture no longer exists.",
+    pathwayId,
+  );
 }
 
+/** Still the fixture: the Overview tab has no tables behind it. */
 export async function addExternalLinkAction(
   pathwayId: string,
   mode: string,
@@ -216,31 +281,62 @@ export async function addExternalLinkAction(
 ) {
   await requireAdmin();
   addExternalLink(asEngagementMode(mode), kind);
-  revalidatePathway(pathwayId);
+  revalidatePath(`/admin/pathways/${pathwayId}`);
+  return null;
 }
 
-export async function suspendLearnerAction(pathwayId: string, learnerId: string) {
+export async function suspendLearnerAction(pathwayId: string, enrolmentId: string) {
   await requireAdmin();
-  setLearnerStatus(learnerId, "suspended");
-  revalidatePathway(pathwayId);
-}
-
-export async function deleteLearnerAction(pathwayId: string, learnerId: string) {
-  await requireAdmin();
-  deleteLearner(learnerId);
-  revalidatePathway(pathwayId);
+  return mutate(
+    `/pathways/${seg(pathwayId)}/enrolments/${seg(enrolmentId)}`,
+    { method: "PATCH", body: JSON.stringify({ status: "suspended" }) },
+    "That learner is no longer enrolled.",
+    pathwayId,
+  );
 }
 
 /**
- * Autosaved by the Content Editor. Takes the whole block list: the editor holds
- * it in React state, so a partial update would need the client and the fixture
- * to agree on ordering, which is exactly what a single write avoids.
+ * Remove a learner FROM THIS PATHWAY.
  *
- * Deliberately does NOT revalidate. Nothing server-rendered reads `blocks` —
- * the curriculum row shows a title and a description — so revalidating would
- * re-render the route and drop the router-cache entry for the pathway on every
- * keystroke pause, in exchange for no pixel changing. Add it back alongside
- * whatever first renders block content.
+ * Deletes the enrolment, never the account. The menu said "Delete user", which
+ * against a real `users` table would have meant something very different; it
+ * now reads "Remove from pathway".
+ */
+export async function deleteLearnerAction(pathwayId: string, enrolmentId: string) {
+  await requireAdmin();
+  return mutate(
+    `/pathways/${seg(pathwayId)}/enrolments/${seg(enrolmentId)}`,
+    { method: "DELETE" },
+    "That learner is no longer enrolled.",
+    pathwayId,
+  );
+}
+
+export async function deleteLearnersAction(pathwayId: string, ids: readonly string[]) {
+  await requireAdmin();
+  if (ids.length === 0) return null;
+  return mutate(
+    `/pathways/${seg(pathwayId)}/enrolments/bulk-delete`,
+    { method: "POST", body: JSON.stringify({ ids }) },
+    "Those learners are no longer enrolled.",
+    pathwayId,
+  );
+}
+
+/**
+ * Autosaved by the Content Editor, as the whole block list.
+ *
+ * Whole-document because the editor holds it in React state: a partial update
+ * would need the client and the server to agree on ordering, which one write
+ * avoids. The server regenerates block ids — ids a client minted are not ours
+ * to trust — so the editor's in-memory ids differ from the stored ones until
+ * the next load. That was already true of the fixture.
+ *
+ * Deliberately does NOT revalidate, and the reasoning survives the move to a
+ * real endpoint: nothing server-rendered reads `blocks` — the curriculum row
+ * shows a title and a description — so revalidating would drop the router
+ * cache entry for the pathway on every keystroke pause in exchange for no
+ * pixel changing. Add it back alongside whatever first renders block content.
  */
 export async function saveLectureContentAction(
   pathwayId: string,
@@ -248,13 +344,11 @@ export async function saveLectureContentAction(
   blocks: Block[],
 ) {
   await requireAdmin();
-  saveWeekItemBlocks(pathwayId, itemId, blocks);
-}
-
-export async function deleteLearnersAction(pathwayId: string, ids: readonly string[]) {
-  await requireAdmin();
-  deleteLearners(ids);
-  revalidatePathway(pathwayId);
+  return mutate(
+    `/pathways/${seg(pathwayId)}/lectures/${seg(itemId)}/blocks`,
+    { method: "PUT", body: JSON.stringify({ blocks }) },
+    "This lecture no longer exists, so your changes cannot be saved.",
+  );
 }
 
 /**
@@ -263,17 +357,28 @@ export async function deleteLearnersAction(pathwayId: string, ids: readonly stri
  * Returns the finished format rather than rows: which columns, in which order,
  * under which labels is one decision, and splitting it across a server action
  * and a client formatter made object-key order an implicit contract across the
- * boundary. The client's remaining job is to hand the string to the browser,
- * which is the half that deletes cleanly when a real endpoint serves the file.
+ * boundary.
+ *
+ * Refetches rather than reusing the page's rows — the action runs in its own
+ * request, where React's `cache` is empty, and shipping rows to the client and
+ * back would make the browser the source of truth for an export.
  */
-export async function exportLearnersAction(ids: readonly string[]) {
+export async function exportLearnersAction(
+  pathwayId: string,
+  ids: readonly string[],
+): Promise<{ ok: true; csv: string } | { ok: false; error: string }> {
   await requireAdmin();
-  return learnerCsv(learnersForExport(ids));
+  try {
+    return { ok: true, csv: learnerCsv(await learnersForExport(pathwayId, ids)) };
+  } catch {
+    return { ok: false, error: "Could not export those learners. Try again." };
+  }
 }
 
 export async function publishPathwayAction(pathwayId: string) {
   await requireAdmin();
   publishPathway(pathwayId);
-  revalidatePathway(pathwayId);
+  revalidatePath(`/admin/pathways/${pathwayId}`);
   revalidatePath("/admin/pathways");
+  return null;
 }

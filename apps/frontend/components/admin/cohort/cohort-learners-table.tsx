@@ -26,8 +26,17 @@ export function CohortLearnersTable({
       renderRowMenu={(learner) => (
         <LearnerActionsMenu
           learner={learner}
-          onSuspend={() => suspendCohortLearnerAction(cohortId, learner.id)}
-          onDelete={() => removeCohortLearnerAction(cohortId, learner.id)}
+          // These still write to fixtures, which cannot fail; the menu's
+          // callbacks are typed for the pathway screen, where they are now
+          // network calls.
+          onSuspend={async () => {
+            await suspendCohortLearnerAction(cohortId, learner.id);
+            return null;
+          }}
+          onDelete={async () => {
+            await removeCohortLearnerAction(cohortId, learner.id);
+            return null;
+          }}
         />
       )}
     />

@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "DELETE FROM enrolments WHERE pathway_slug = $1 AND id = ANY($2)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "UuidArray"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "a2b5ddee4a0455cdd1e6a6bc0d2ac2d5afc1480bad26ddeea5693d9640ba7625"
+}

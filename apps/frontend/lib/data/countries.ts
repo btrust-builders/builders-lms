@@ -305,3 +305,19 @@ export function flagEmoji(code: string) {
     ...code.toUpperCase().split("").map((ch) => 0x1f1a5 + ch.charCodeAt(0)),
   );
 }
+
+const COUNTRY_NAMES = new Map(COUNTRIES.map((c) => [c.code, c.name]));
+
+/**
+ * ISO 3166-1 alpha-2 to display name.
+ *
+ * `LearnerRow.countryName` has no column and never should: the database stores
+ * the code, the same rule `users.country` already follows. Falls back to the
+ * raw code, because an unknown code is more useful in a table cell than a
+ * blank one.
+ *
+ * Keyed by code, so the file's deliberate duplicate names on different codes
+ * are harmless.
+ */
+export const countryLabel = (code: string) =>
+  COUNTRY_NAMES.get(code.toUpperCase()) ?? code;

@@ -37,5 +37,11 @@ export async function serverFetch<T>(
     logger.warn({ status: res.status, path }, "API request failed");
     throw new ApiError(res.status, `API error: ${res.status}`);
   }
+  // A 204 has no body, and `res.json()` on an empty one throws. Without this
+  // every endpoint that correctly answers "done, nothing to say" — the
+  // deletes, the lecture-content PUT — reports failure after succeeding,
+  // which is worse than failing: the caller retries work that already landed.
+  // Typed as `T` because callers of a 204 endpoint ask for `void`.
+  if (res.status === 204) return undefined as T;
   return res.json();
 }

@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO pathway_lectures (week_id, position, title, description)\n                        VALUES ($1, $2, $3, 'Brief description of lecture')",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Int4",
+        "Varchar"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "98bf80664fbe0d4df0b57b78fb7ea87fba684a0cc666b70319eab979d72dfb9b"
+}

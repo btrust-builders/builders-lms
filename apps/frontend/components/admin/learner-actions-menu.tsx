@@ -1,9 +1,11 @@
 "use client";
 
-import { useTransition } from "react";
 import { Copy01, DotsVertical } from "@/components/icons";
 import { Button } from "@/components/ui/button";
+import { FormError } from "@/components/ui/form-actions";
+import { useMenuAction } from "@/lib/use-menu-action";
 import { DropdownMenu, type MenuItem, type MenuTriggerProps } from "@/components/ui/dropdown-menu";
+import type { ActionState } from "@/lib/types/action-state";
 import type { LearnerRow } from "@/lib/types/learners";
 
 /**
@@ -17,6 +19,12 @@ import type { LearnerRow } from "@/lib/types/learners";
  *
  * "View profile" is disabled on both screens for the same reason: there is no
  * `/admin/users/[id]` route.
+ *
+ * The callbacks return `ActionState` because on the pathway screen they are
+ * now network calls that can fail. A failure used to be impossible — the
+ * fixture always succeeded — so closing the menu and redrawing was honest;
+ * now it would leave the row unchanged with nothing to explain why. The
+ * cohort screen still wraps fixture writes and simply returns null.
  */
 export function LearnerActionsMenu({
   learner,
@@ -24,10 +32,10 @@ export function LearnerActionsMenu({
   onDelete,
 }: {
   learner: LearnerRow;
-  onSuspend: () => void | Promise<void>;
-  onDelete: () => void | Promise<void>;
+  onSuspend: () => Promise<ActionState>;
+  onDelete: () => Promise<ActionState>;
 }) {
-  const [pending, start] = useTransition();
+  const { pending, error, run } = useMenuAction();
   const copy = (text: string) => () => void navigator.clipboard?.writeText(text);
 
   const items: MenuItem[] = [
@@ -48,27 +56,31 @@ export function LearnerActionsMenu({
       key: "suspend",
       label: "Suspend user",
       disabled: pending || learner.status === "suspended",
-      onSelect: () => start(() => void onSuspend()),
+      onSelect: run(onSuspend),
     },
     {
       key: "delete",
-      label: "Delete user",
+      // Removes the ENROLMENT, not the account — see `deleteLearnerAction`.
+      label: "Remove from pathway",
       destructive: true,
       disabled: pending,
-      onSelect: () => start(() => void onDelete()),
+      onSelect: run(onDelete),
     },
   ];
 
   return (
-    <DropdownMenu
-      label={`Actions for ${learner.name}`}
-      items={items}
-      width={186}
-      renderTrigger={(props: MenuTriggerProps) => (
-        <Button variant="ghost" size="icon-sm" {...props}>
-          <DotsVertical />
-        </Button>
-      )}
-    />
+    <>
+      <DropdownMenu
+        label={`Actions for ${learner.name}`}
+        items={items}
+        width={186}
+        renderTrigger={(props: MenuTriggerProps) => (
+          <Button variant="ghost" size="icon-sm" {...props}>
+            <DotsVertical />
+          </Button>
+        )}
+      />
+      <FormError error={error} className="mt-1 text-right text-xs" />
+    </>
   );
 }

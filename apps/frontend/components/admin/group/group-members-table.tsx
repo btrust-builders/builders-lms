@@ -36,8 +36,17 @@ export function GroupMembersTable({
       renderRowMenu={(learner) => (
         <LearnerActionsMenu
           learner={learner}
-          onSuspend={() => suspendGroupMemberAction(groupId, learner.id)}
-          onDelete={() => removeGroupMemberAction(groupId, learner.id)}
+          // These still write to fixtures, which cannot fail; the menu's
+          // callbacks are typed for the pathway screen, where they are now
+          // network calls.
+          onSuspend={async () => {
+            await suspendGroupMemberAction(groupId, learner.id);
+            return null;
+          }}
+          onDelete={async () => {
+            await removeGroupMemberAction(groupId, learner.id);
+            return null;
+          }}
         />
       )}
     />

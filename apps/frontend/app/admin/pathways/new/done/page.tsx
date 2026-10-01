@@ -1,7 +1,7 @@
 import { FinishPathwayDraft } from "@/components/admin/pathway/finish-pathway-draft";
 import { WizardShell } from "@/components/admin/pathway/wizard-shell";
 import { SuccessScreen } from "@/components/ui/success-screen";
-import { getPathwayDetail } from "@/lib/mock/pathways";
+import { getPathway } from "@/lib/api/pathways";
 import { requireParams, type SearchParams } from "@/lib/search-params";
 import { requireAdmin } from "@/lib/session";
 
@@ -20,7 +20,10 @@ export default async function PathwayCreatedStep({ searchParams }: { searchParam
   await requireAdmin();
 
   const { slug } = await requireParams(searchParams, ["slug"], "/admin/pathways");
-  const detail = getPathwayDetail(slug);
+  // Was a fixture lookup, which 404'd for a pathway that was a row but not a
+  // fixture. The fallback stays for the case where the fetch itself fails —
+  // the success screen must not blow up after the pathway was created.
+  const detail = await getPathway(slug).catch(() => null);
   const title = detail?.pathway.title ?? "your new pathway";
 
   return (

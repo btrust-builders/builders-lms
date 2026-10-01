@@ -1,16 +1,15 @@
 import "server-only";
 import { cache } from "react";
-import { serverFetch } from "@/lib/api-client";
-import logger from "@/lib/logger";
+import { ApiError, serverFetch } from "@/lib/api-client";
+import { narrowed } from "@/lib/api/narrowed";
 import { getAuthCookie } from "@/lib/auth";
 import type { Pathway } from "@/lib/types/pathways";
 import {
   ENGAGEMENT_MODES,
-  oneOf,
   PATHWAY_LEVELS,
   PATHWAY_STATUSES,
 } from "@/lib/validation/pathway-options";
-import type { PathwayResponse } from "@builders-lms/api-types";
+import type { PathwayDetailResponse, PathwayResponse } from "@builders-lms/api-types";
 
 /**
  * The pathway list, from the backend.
@@ -21,30 +20,6 @@ import type { PathwayResponse } from "@builders-lms/api-types";
  * how this repo splits one noun across concerns — and it is where the other
  * `lib/mock/*` modules go as they become real.
  */
-
-/**
- * `oneOf`, but it says something when it falls back.
- *
- * The CHECK constraints make an out-of-set value impossible today, so the
- * fallback can only fire when the database and the TS vocabulary have drifted
- * — and both fallbacks are legitimate values, so without this the grid would
- * render every `Expert` pathway as "All Levels" and look entirely correct.
- * Logged rather than thrown: the page's whole error strategy is that one bad
- * field must not blank the grid.
- */
-function narrowed<T extends string>(
-  slug: string,
-  field: string,
-  value: string,
-  allowed: readonly T[],
-  fallback: T,
-): T {
-  const narrow = oneOf(value, allowed, fallback);
-  if (narrow !== value) {
-    logger.warn({ slug, field, value }, "pathway field outside the known vocabulary");
-  }
-  return narrow;
-}
 
 /**
  * The wire carries `level`, `status` and `modes` as plain strings: the backend
@@ -63,8 +38,8 @@ export function toPathway(dto: PathwayResponse): Pathway {
     slug: dto.slug,
     title: dto.title,
     description: dto.description,
-    level: narrowed(dto.slug, "level", dto.level, PATHWAY_LEVELS, "All Levels"),
-    status: narrowed(dto.slug, "status", dto.status, PATHWAY_STATUSES, "Draft"),
+    level: narrowed("pathway", dto.slug, "level", dto.level, PATHWAY_LEVELS, "All Levels"),
+    status: narrowed("pathway", dto.slug, "status", dto.status, PATHWAY_STATUSES, "Draft"),
     weeks: dto.weeks,
     // Filtered this way round rather than `dto.modes.filter(...)`: the source
     // array is already typed, so there is no cast and no type predicate — and
@@ -91,4 +66,40 @@ export const listPathways = cache(async function listPathways(): Promise<Pathway
   const token = await getAuthCookie();
   const list = await serverFetch<PathwayResponse[]>("/pathways", { token });
   return list.map(toPathway);
+});
+
+/** A pathway plus the figures its detail header renders, all from real rows. */
+export interface PathwayWithCounts {
+  pathway: Pathway;
+  totalLearners: number;
+  liveCohortLearners: number;
+  selfPacedLearners: number;
+}
+
+/**
+ * One pathway, for the detail page.
+ *
+ * Only a 404 becomes `null`. A 500 or a timeout means the API is unwell, not
+ * that the pathway is missing, and letting those reach `notFound()` would
+ * render a confident "this pathway does not exist" over an outage.
+ */
+export const getPathway = cache(async function getPathway(
+  slug: string,
+): Promise<PathwayWithCounts | null> {
+  const token = await getAuthCookie();
+  try {
+    const dto = await serverFetch<PathwayDetailResponse>(
+      `/pathways/${encodeURIComponent(slug)}`,
+      { token },
+    );
+    return {
+      pathway: toPathway(dto),
+      totalLearners: dto.totalLearners,
+      liveCohortLearners: dto.liveCohortLearners,
+      selfPacedLearners: dto.selfPacedLearners,
+    };
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 404) return null;
+    throw error;
+  }
 });

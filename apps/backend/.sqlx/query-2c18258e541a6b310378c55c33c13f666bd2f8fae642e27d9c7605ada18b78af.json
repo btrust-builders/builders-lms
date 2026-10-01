@@ -1,0 +1,88 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT id, title, description, published, published_at, scheduled,\n                  publish_by, publish_date, publish_time, timezone,\n                  timezone_label, days_after_enrolment\n             FROM pathway_weeks\n            WHERE pathway_slug = $1\n         ORDER BY position, created_at, id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "title",
+        "type_info": "Varchar"
+      },
+      {
+        "ordinal": 2,
+        "name": "description",
+        "type_info": "Varchar"
+      },
+      {
+        "ordinal": 3,
+        "name": "published",
+        "type_info": "Bool"
+      },
+      {
+        "ordinal": 4,
+        "name": "published_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 5,
+        "name": "scheduled",
+        "type_info": "Bool"
+      },
+      {
+        "ordinal": 6,
+        "name": "publish_by",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 7,
+        "name": "publish_date",
+        "type_info": "Date"
+      },
+      {
+        "ordinal": 8,
+        "name": "publish_time",
+        "type_info": "Time"
+      },
+      {
+        "ordinal": 9,
+        "name": "timezone",
+        "type_info": "Varchar"
+      },
+      {
+        "ordinal": 10,
+        "name": "timezone_label",
+        "type_info": "Varchar"
+      },
+      {
+        "ordinal": 11,
+        "name": "days_after_enrolment",
+        "type_info": "Int4"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      true,
+      false,
+      false,
+      true,
+      true,
+      false,
+      false,
+      true
+    ]
+  },
+  "hash": "2c18258e541a6b310378c55c33c13f666bd2f8fae642e27d9c7605ada18b78af"
+}

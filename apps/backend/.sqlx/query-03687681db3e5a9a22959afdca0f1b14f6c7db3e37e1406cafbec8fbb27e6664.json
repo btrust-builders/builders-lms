@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "DELETE FROM lecture_blocks WHERE lecture_id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "03687681db3e5a9a22959afdca0f1b14f6c7db3e37e1406cafbec8fbb27e6664"
+}

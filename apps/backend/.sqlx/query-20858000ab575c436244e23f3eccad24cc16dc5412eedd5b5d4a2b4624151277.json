@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "DELETE FROM pathway_weeks WHERE id = $1 AND pathway_slug = $2",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "20858000ab575c436244e23f3eccad24cc16dc5412eedd5b5d4a2b4624151277"
+}

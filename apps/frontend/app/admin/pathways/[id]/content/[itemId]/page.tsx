@@ -1,7 +1,7 @@
 import { notFound } from "next/navigation";
 import { AdminShell } from "@/components/admin/admin-shell";
 import { ContentEditor } from "@/components/admin/pathway/content-editor";
-import { findWeekItem, getPathwayDetail } from "@/lib/mock/pathways";
+import { getLecture } from "@/lib/api/curriculum";
 import { requireAdmin } from "@/lib/session";
 
 export const metadata = { title: "Lecture content" };
@@ -25,30 +25,31 @@ export default async function LectureContentPage({
   await requireAdmin();
 
   const { id, itemId } = await params;
-  const detail = getPathwayDetail(id);
-  const found = findWeekItem(id, itemId);
-  if (!detail || !found) notFound();
+  // One request for the lecture and both breadcrumb titles — this replaces
+  // `getPathwayDetail` plus `findWeekItem`, and the route still carries no
+  // week segment because a lecture id is unique per pathway.
+  const found = await getLecture(id, itemId);
+  if (!found) notFound();
 
-  const { pathway } = detail;
-  const { week, item } = found;
+  const { item, weekTitle, pathwayTitle } = found;
 
   return (
     <AdminShell
       pathname="/admin/pathways"
-      back={{ href: `/admin/pathways/${pathway.id}?tab=curriculum`, label: "Back" }}
+      back={{ href: `/admin/pathways/${id}?tab=curriculum`, label: "Back" }}
     >
       {/* The comp's "Pathway Name / Week Title" trail. Nothing else in the app
           has a breadcrumb, so it is inline here rather than a primitive built
           for one caller. */}
       <nav aria-label="Breadcrumb" className="-mb-2">
         <ol className="flex items-center gap-1 text-sm text-gray-500">
-          <li>{pathway.title}</li>
+          <li>{pathwayTitle}</li>
           <li aria-hidden="true">/</li>
-          <li>{week.title}</li>
+          <li>{weekTitle}</li>
         </ol>
       </nav>
 
-      <ContentEditor pathwayId={pathway.id} item={item} />
+      <ContentEditor pathwayId={id} item={item} />
     </AdminShell>
   );
 }

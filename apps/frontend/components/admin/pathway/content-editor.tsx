@@ -22,6 +22,7 @@ const SAVE_STATE = {
   saving: { label: "Saving…", dot: "bg-yellow-500" },
   unsaved: { label: "Unsaved", dot: "bg-gray-300" },
   saved: { label: "Saved", dot: "bg-green-500" },
+  error: { label: "Couldn't save", dot: "bg-red-500" },
 } as const;
 
 export interface ContentEditorProps {
@@ -52,6 +53,20 @@ export function ContentEditor({ pathwayId, item }: ContentEditorProps) {
   const [saved, setSaved] = useState<Block[]>(item.blocks);
   const [mode, setMode] = useState<"edit" | "preview">("edit");
   const [saving, startSave] = useTransition();
+  const [failure, setFailure] = useState<string | null>(null);
+
+  // At most one save in flight. `useTransition` does NOT serialize, so without
+  // this a second PUT could depart while the first was still travelling — and
+  // if the first landed last the server would keep the OLDER document while
+  // the indicator read "Saved". Silent data loss. It could not happen while
+  // this wrote to a fixture, because that write was synchronous; it became
+  // reachable the moment it was a network call.
+  //
+  // A completed save re-runs this effect (it sets state), so edits made during
+  // a flight are picked up on the next pass rather than queued — the last
+  // write always wins because the queue is "whatever is current when the timer
+  // fires", not a backlog of stale documents.
+  const inFlight = useRef(false);
 
   // Derived, not tracked: every edit produces a fresh array, so identity
   // against the last-saved one is the whole answer. A second `dirty` state
@@ -70,15 +85,37 @@ export function ContentEditor({ pathwayId, item }: ContentEditorProps) {
   // timer with the current document and only the last one posts. Short enough
   // that the indicator means something, long enough not to post per keystroke.
   useEffect(() => {
-    if (!dirty) return;
+    if (!dirty || inFlight.current) return;
     const timer = setTimeout(() => {
+      // Captured, so a save that completes after a further edit marks THAT
+      // document saved and not the newer one still being typed.
+      const snapshot = blocks;
+      inFlight.current = true;
       startSave(async () => {
-        await saveLectureContentAction(pathwayId, item.id, blocks);
-        setSaved(blocks);
+        const result = await saveLectureContentAction(pathwayId, item.id, snapshot);
+        inFlight.current = false;
+        if (result) {
+          // `dirty` stays true, so the effect re-arms and retries on the next
+          // edit or the next completion. The indicator must never read
+          // "Saved" over a document the server does not have.
+          setFailure(result.error);
+        } else {
+          setFailure(null);
+          setSaved(snapshot);
+        }
       });
     }, AUTOSAVE_MS);
     return () => clearTimeout(timer);
-  }, [dirty, blocks, pathwayId, item.id]);
+  }, [dirty, blocks, saving, pathwayId, item.id]);
+
+  // Unsaved work is real work now that "saved" means the database rather than
+  // this tab's memory.
+  useEffect(() => {
+    if (!dirty) return;
+    const warn = (event: BeforeUnloadEvent) => event.preventDefault();
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [dirty]);
 
   const insertAfter = (index: number, kind: BlockKind) =>
     setBlocks((list) => {
@@ -87,7 +124,8 @@ export function ContentEditor({ pathwayId, item }: ContentEditorProps) {
       return next;
     });
 
-  const { label: status, dot } = SAVE_STATE[saving ? "saving" : dirty ? "unsaved" : "saved"];
+  const { label: status, dot } =
+    SAVE_STATE[saving ? "saving" : failure ? "error" : dirty ? "unsaved" : "saved"];
 
   return (
     <div className="flex flex-col gap-4">

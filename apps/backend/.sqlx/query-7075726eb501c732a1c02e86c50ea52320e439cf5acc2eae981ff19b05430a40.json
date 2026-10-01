@@ -1,0 +1,23 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT EXISTS(\n               SELECT 1 FROM pathway_lectures l\n                 JOIN pathway_weeks w ON w.id = l.week_id\n                WHERE l.id = $1 AND w.pathway_slug = $2)",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "exists",
+        "type_info": "Bool"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "7075726eb501c732a1c02e86c50ea52320e439cf5acc2eae981ff19b05430a40"
+}

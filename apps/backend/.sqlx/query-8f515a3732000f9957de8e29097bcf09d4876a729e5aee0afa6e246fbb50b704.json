@@ -1,0 +1,34 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO pathway_lectures (week_id, position, title, description)\n                SELECT week_id, position + 1, title || ' (copy)', description\n                  FROM pathway_lectures WHERE id = $1\n             RETURNING id, title, description",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "title",
+        "type_info": "Varchar"
+      },
+      {
+        "ordinal": 2,
+        "name": "description",
+        "type_info": "Varchar"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "8f515a3732000f9957de8e29097bcf09d4876a729e5aee0afa6e246fbb50b704"
+}

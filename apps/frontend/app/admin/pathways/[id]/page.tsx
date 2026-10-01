@@ -6,10 +6,15 @@ import { OverviewTab } from "@/components/admin/pathway/overview-tab";
 import { PathwayHeader } from "@/components/admin/pathway/pathway-header";
 import { AlertTriangle } from "@/components/icons";
 import { Badge } from "@/components/ui/badge";
+import { Card } from "@/components/ui/card";
+import { EmptyState } from "@/components/ui/empty-state";
 import { AlertCard } from "@/components/ui/stat-card";
 import { Tabs } from "@/components/ui/tabs";
-import { getPathwayDetail } from "@/lib/mock/pathways";
-import { asPage, one, type SearchParams } from "@/lib/search-params";
+import { getCurriculum } from "@/lib/api/curriculum";
+import { listPathwayLearners } from "@/lib/api/learners";
+import { getPathway } from "@/lib/api/pathways";
+import { fixtureCompletionRate, modeStatsFor, overviewFor } from "@/lib/mock/pathways";
+import { asPageNumber, one, type SearchParams } from "@/lib/search-params";
 import { requireAdmin } from "@/lib/session";
 import {
   ENGAGEMENT_MODE_LABELS,
@@ -22,6 +27,7 @@ import {
 } from "@/lib/validation/pathway-options";
 
 export const metadata = { title: "Pathway" };
+
 
 /**
  * Pathway detail — Figma 12489:80605 and siblings.
@@ -41,14 +47,49 @@ export default async function PathwayDetailPage({
   params: Promise<{ id: string }>;
   searchParams: SearchParams;
 }) {
-  await requireAdmin();
-
   const { id } = await params;
-  const detail = getPathwayDetail(id);
-  if (!detail) notFound();
-  const { pathway, stats } = detail;
-
   const query = await searchParams;
+  const tab = asPathwayTab(one(query, "tab"));
+  // Shape only. "Is this a page number for THIS roster" cannot be answered
+  // here any more — the clamp needs the total and the total needs the fetch —
+  // so the server clamps and we render the page it settled on.
+  const requestedPage = asPageNumber(one(query, "page"));
+
+  // Concurrent, and only the active tab's data: `?tab=` comes off the URL, so
+  // choosing costs no round trip, and Overview pays for one call rather than
+  // three. Each has its own `.catch`, which is what makes `Promise.all` safe
+  // here — without it a rejected fetch would race `requireAdmin`'s redirect
+  // and reject with an ApiError instead of NEXT_REDIRECT.
+  const [, detail, curriculum, roster] = await Promise.all([
+    requireAdmin(),
+    getPathway(id).catch(() => undefined),
+    tab === "curriculum" ? getCurriculum(id).catch(() => null) : null,
+    tab === "learners" ? listPathwayLearners(id, requestedPage).catch(() => null) : null,
+  ]);
+
+  // Three states, kept apart on purpose: a row, no such row, and could not
+  // ask. `getPathway` turns ONLY a 404 into null, so a 500 or a timeout
+  // arrives as undefined and cannot render a confident "this pathway does not
+  // exist" over an outage.
+  if (detail === null) notFound();
+  if (detail === undefined) {
+    return (
+      <AdminShell pathname="/admin/pathways" title="Pathway">
+        <Card className="p-6">
+          <EmptyState icon={AlertTriangle} message="Could not load this pathway. Refresh to try again." />
+        </Card>
+      </AdminShell>
+    );
+  }
+
+  const pathway = detail.pathway;
+  const stats = {
+    totalLearners: detail.totalLearners,
+    liveCohortLearners: detail.liveCohortLearners,
+    selfPacedLearners: detail.selfPacedLearners,
+    // The one header figure still invented: nothing records a completion.
+    completionRate: fixtureCompletionRate(pathway.slug),
+  };
   // Narrowed twice, because there are two questions and the shared helper can
   // only answer the first. `asEngagementMode` checks the value is a real mode;
   // only the record can say whether THIS pathway offers it. A pathway created
@@ -56,13 +97,10 @@ export default async function PathwayDetailPage({
   // Breakout Groups, Faculty and Live Sessions with no tab selected.
   const requested = asEngagementMode(one(query, "mode"));
   const mode = pathway.modes.includes(requested) ? requested : pathway.modes[0];
-  const tab = asPathwayTab(one(query, "tab"));
 
-  const modeDetail = detail.modes[mode];
-
-  // Narrowed against this record's page count, not only against "is a number":
-  // ?page=999 used to render an empty table. Lesson 43's second question.
-  const page = asPage(one(query, "page"), modeDetail.learnerPages);
+  // Still fixtures: the Overview tab and the three alert tiles have no tables.
+  const overview = overviewFor(pathway.slug, mode);
+  const modeStats = modeStatsFor(pathway.slug, mode);
 
   /**
    * Every link carries both selections, so changing one keeps the other. `page`
@@ -75,7 +113,7 @@ export default async function PathwayDetailPage({
    */
   const href = (next: { mode?: EngagementMode; tab?: PathwayTab; page?: number }) => {
     const paged = next.page && next.page > 1 ? `&page=${next.page}` : "";
-    return `/admin/pathways/${pathway.id}?mode=${next.mode ?? mode}&tab=${next.tab ?? tab}${paged}`;
+    return `/admin/pathways/${pathway.slug}?mode=${next.mode ?? mode}&tab=${next.tab ?? tab}${paged}`;
   };
 
   return (
@@ -104,21 +142,21 @@ export default async function PathwayDetailPage({
       <div className="grid grid-cols-3 gap-4">
         <AlertCard
           label="Dropout Risk"
-          value={String(modeDetail.stats.dropoutRisk)}
+          value={String(modeStats.dropoutRisk)}
           caption="learners at risk"
           icon={AlertTriangle}
           tone="red"
         />
         <AlertCard
           label="Avg Completion Time"
-          value={String(modeDetail.stats.avgCompletionDays)}
+          value={String(modeStats.avgCompletionDays)}
           caption="days (median)"
           icon={AlertTriangle}
           tone="yellow"
         />
         <AlertCard
           label="Total Learners Graduated"
-          value={String(modeDetail.stats.graduated)}
+          value={String(modeStats.graduated)}
           caption="this quarter"
           icon={AlertTriangle}
           tone="blue"
@@ -135,17 +173,39 @@ export default async function PathwayDetailPage({
         }))}
       />
 
+      {/* A failed tab fetch replaces that tab and nothing else — the header,
+          the mode switch and the alert tiles all still render. The null
+          branch lives here rather than inside the tab components so their
+          props stay non-nullable: inside, `[]` and `null` would be two states
+          one component had to tell apart, and "no curriculum yet" over a
+          failed fetch is a claim about the pathway we do not have. */}
       {tab === "overview" ? (
-        <OverviewTab overview={modeDetail.overview} mode={mode} pathwayId={pathway.id} />
+        <OverviewTab overview={overview} mode={mode} pathwayId={pathway.slug} />
       ) : tab === "curriculum" ? (
-        <CurriculumTab weeks={modeDetail.curriculum} pathwayId={pathway.id} />
+        curriculum === null ? (
+          <Card className="p-6">
+            <EmptyState
+              icon={AlertTriangle}
+              message="Could not load the curriculum. Refresh to try again."
+            />
+          </Card>
+        ) : (
+          <CurriculumTab weeks={curriculum} pathwayId={pathway.slug} />
+        )
+      ) : roster === null ? (
+        <Card className="p-6">
+          <EmptyState
+            icon={AlertTriangle}
+            message="Could not load the learners. Refresh to try again."
+          />
+        </Card>
       ) : (
         <LearnersTab
-          learners={modeDetail.learners}
-          pathwayId={pathway.id}
-          total={modeDetail.learnerTotal}
-          totalPages={modeDetail.learnerPages}
-          page={page}
+          learners={roster.learners}
+          pathwayId={pathway.slug}
+          total={roster.total}
+          totalPages={roster.totalPages}
+          page={roster.page}
           hrefFor={(p) => href({ page: p })}
         />
       )}

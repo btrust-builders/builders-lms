@@ -1,11 +1,17 @@
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
-/** Form-level error banner, shared by the auth and wizard shells. */
-export function FormError({ error }: { error?: string | null }) {
+/**
+ * Error banner, shared by the auth and wizard shells and by the row menus.
+ *
+ * `className` so a menu can place and size it without a second component —
+ * there were three renderings of this same `role="alert"` paragraph before
+ * it took one.
+ */
+export function FormError({ error, className }: { error?: string | null; className?: string }) {
   if (!error) return null;
   return (
-    <p role="alert" className="text-sm text-red-600">
+    <p role="alert" className={cn("text-sm text-red-600", className)}>
       {error}
     </p>
   );

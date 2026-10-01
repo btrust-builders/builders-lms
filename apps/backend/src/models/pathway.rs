@@ -83,6 +83,22 @@ pub struct PathwayResponse {
     pub cover_url: Option<String>,
 }
 
+/// One pathway plus the figures its detail header renders.
+///
+/// The counts are computed from `enrolments`, not stored. The fixture carried
+/// hardcoded ones — 625 total against a 7-row roster — and a stat column that
+/// contradicts its own rows is worse than no column.
+#[derive(Debug, Serialize, ts_rs::TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct PathwayDetailResponse {
+    #[serde(flatten)]
+    pub pathway: PathwayResponse,
+    pub total_learners: i32,
+    pub live_cohort_learners: i32,
+    pub self_paced_learners: i32,
+}
+
 /// What the Create Pathway wizard sends.
 ///
 /// The COLUMNS ONLY — deliberately not the whole draft. The wizard also
