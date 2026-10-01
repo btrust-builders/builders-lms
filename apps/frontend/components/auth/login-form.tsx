@@ -13,8 +13,6 @@ export interface LoginFormProps {
   title: string;
   description: string;
   forgotPasswordHref: string;
-  /** Set when the OAuth callback bounced back with ?error=oauth_failed. */
-  oauthFailed?: boolean;
 }
 
 /**
@@ -28,7 +26,6 @@ export function LoginForm({
   title,
   description,
   forgotPasswordHref,
-  oauthFailed = false,
 }: LoginFormProps) {
   const [state, formAction, pending] = useActionState<ActionState, FormData>(login, null);
 
@@ -38,7 +35,7 @@ export function LoginForm({
         title={title}
         description={description}
         headingSize="xl"
-        error={state?.error ?? (oauthFailed ? "Social login failed. Please try again." : null)}
+        error={state?.error}
         submitLabel="Login"
         pending={pending}
       >

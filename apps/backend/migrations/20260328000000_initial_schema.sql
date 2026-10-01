@@ -8,6 +8,12 @@
 --   20260417203431_switch_reset_to_code   reset hash widened, attempts added
 --   20260925002533_add_user_profile_fields
 --
+-- Social login was removed afterwards. `add_oauth` is still named above because
+-- it is what happened, but only its `password_hash` nullability survives here —
+-- the `oauth_accounts` table it created was dropped with the feature. Editing
+-- this file rather than adding a migration means every database that already
+-- recorded this version needs its stored checksum repaired; see tasks/todo.md.
+--
 -- The one thing that did NOT survive the squash is the data step in
 -- switch_reset_to_code, which nulled outstanding SHA256 reset hashes when the
 -- verification scheme changed to argon2. There are no rows to fix on a fresh
@@ -25,8 +31,10 @@ CREATE TABLE users (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
     email VARCHAR(255) UNIQUE NOT NULL,
     name VARCHAR(255) NOT NULL,
-    -- Nullable: a user created through the OAuth path (handlers/oauth.rs) has
-    -- no password at all.
+    -- Nullable: a row may legitimately have no password — a seeded fixture, or
+    -- a hash cleared by hand. Login refuses such a row outright, so its only
+    -- way in is the /auth/forgot-password reset flow, which resolves by email
+    -- and needs no existing password.
     password_hash VARCHAR(255),
     roles TEXT[] NOT NULL DEFAULT '{student}',
 
@@ -42,8 +50,7 @@ CREATE TABLE users (
 
     -- Profile details collected by the onboarding wizard.
     --
-    -- All nullable: users created through the OAuth path never supply them,
-    -- and rows predating the wizard do not have them.
+    -- All nullable: rows predating the onboarding wizard do not have them.
     --
     -- Stored as the raw machine values the frontend already holds, not display
     -- labels: ISO 3166-1 alpha-2 for country, an IANA zone for timezone, and
@@ -74,14 +81,3 @@ CREATE TABLE users (
 CREATE INDEX idx_users_email ON users(email);
 CREATE INDEX idx_users_password_reset_token_hash ON users(password_reset_token_hash)
     WHERE password_reset_token_hash IS NOT NULL;
-
-CREATE TABLE oauth_accounts (
-    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
-    user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-    provider VARCHAR(20) NOT NULL,
-    provider_account_id VARCHAR(255) NOT NULL,
-    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    CONSTRAINT oauth_accounts_provider_unique UNIQUE (provider, provider_account_id)
-);
-
-CREATE INDEX idx_oauth_accounts_user_id ON oauth_accounts(user_id);

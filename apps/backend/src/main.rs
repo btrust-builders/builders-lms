@@ -56,8 +56,8 @@ async fn main() {
 
     // The first point at which anything can be said out loud: `parse_env` runs
     // inside `Config::from_env`, before the subscriber exists. An unrecognised
-    // value falls back to `Local`, which quietly drops `Secure` from the OAuth
-    // cookies and opens `is_seedable()` — so it is worth a line in the log
+    // value falls back to `Local`, which swaps the JSON log formatter for the
+    // pretty one and opens `is_seedable()` — so it is worth a line in the log
     // rather than silence.
     if !AppEnv::is_recognised(&cfg.app_env_raw) {
         tracing::warn!(
@@ -105,12 +105,6 @@ async fn main() {
             .timeout(std::time::Duration::from_secs(30))
             .build()
             .expect("Failed to build HTTP client"),
-        oauth_http_client: reqwest::Client::builder()
-            .redirect(reqwest::redirect::Policy::none())
-            .connect_timeout(std::time::Duration::from_secs(5))
-            .timeout(std::time::Duration::from_secs(30))
-            .build()
-            .expect("Failed to build OAuth HTTP client"),
         config: Arc::new(cfg),
     };
 
@@ -119,7 +113,6 @@ async fn main() {
     let app = Router::new()
         .route("/health", get(health))
         .merge(api::routes::auth::auth_routes())
-        .merge(api::routes::oauth::oauth_routes())
         .with_state(state.clone())
         .layer(cors)
         .layer(TraceLayer::new_for_http());

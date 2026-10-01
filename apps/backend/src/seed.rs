@@ -9,8 +9,8 @@
 //!
 //! ## What it will and will not touch
 //!
-//! Accounts only. The schema has two tables, `users` and `oauth_accounts`;
-//! every cohort, pathway, group, notice and event on the admin screens lives in
+//! Accounts only. The schema has one table, `users`; every cohort, pathway,
+//! group, notice and event on the admin screens lives in
 //! the frontend's own process memory (`apps/frontend/lib/mock/*`) and has no
 //! table behind it. Seeding an account is the one thing those fixtures cannot
 //! fake.
@@ -71,13 +71,14 @@
 //!
 //! ## The email domain is a security decision
 //!
-//! `handlers::oauth::link_oauth_account` resolves a provider sign-in with a
-//! plain `SELECT ... WHERE email = $1` and links to whatever row it finds. Seed
-//! a real address and the real owner signing in with Google lands *in the
-//! seeded row* — inheriting its roles, with the seeded password still live as a
-//! second credential. `example.com` is RFC 2606 reserved: unroutable, and
-//! nobody can hold it at Google, GitHub or Discord, so that path is closed by
-//! construction. Do not change these to a domain anyone can receive mail at.
+//! This argument used to be about OAuth account linking. Removing social login
+//! did not retire it, only changed the mechanism: `handlers::auth::forgot_password`
+//! also resolves by a plain `SELECT ... WHERE email = $1`, with no precondition
+//! beyond receiving the mail. Seed a real address and whoever reads that inbox
+//! can take the row over through the reset flow — inheriting its roles, admin
+//! included. `example.com` is RFC 2606 reserved and unroutable, so nobody can
+//! receive the code and the path is closed by construction. Do not change these
+//! to a domain anyone can receive mail at.
 
 use sqlx::PgPool;
 
@@ -97,9 +98,9 @@ struct SeedUser {
     email: &'static str,
     name: &'static str,
     roles: &'static [&'static str],
-    /// `false` gives a NULL `password_hash`, which is what an OAuth-created
-    /// user looks like. Login rejects those with its "OAuth-only account"
-    /// branch, which nothing else in the codebase reaches.
+    /// `false` gives a NULL `password_hash`. Login refuses such a row outright,
+    /// so the account's only way in is `/auth/forgot-password` — and this
+    /// fixture is the only thing that exercises that branch end to end.
     has_password: bool,
 }
 
@@ -123,8 +124,8 @@ const SEED_USERS: &[SeedUser] = &[
         has_password: true,
     },
     SeedUser {
-        email: "oauth-only@example.com",
-        name: "Olive OAuth",
+        email: "no-password@example.com",
+        name: "Nora Nopassword",
         roles: &[ROLE_STUDENT],
         has_password: false,
     },

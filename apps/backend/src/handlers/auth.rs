@@ -157,8 +157,18 @@ pub async fn login(
         return Err(StatusCode::UNAUTHORIZED);
     };
 
+    // The row has no password. `password_hash` stays nullable because a row can
+    // legitimately have none — a seeded fixture, or a hash cleared by hand.
+    // There is nothing for this branch to do but refuse: `forgot_password`
+    // below resolves by email alone with no password precondition, so such an
+    // account recovers itself through the reset flow.
+    //
+    // Deliberately the same 401 and the same generic message as a wrong
+    // password. A distinct response here would confirm the address is
+    // registered, and the login screen already renders a "Forgot Password?"
+    // link beside the error, so the way out is on screen either way.
     let Some(stored_hash) = user.password_hash.clone() else {
-        tracing::warn!(email = %email, "login failed: OAuth-only account");
+        tracing::warn!(email = %email, "login failed: no password set; recover via reset");
         return Err(StatusCode::UNAUTHORIZED);
     };
 

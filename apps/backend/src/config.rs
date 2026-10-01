@@ -14,9 +14,8 @@ impl AppEnv {
     /// `is_recognised` trimmed while `parse_env` did not, so `APP_ENV`
     /// with a stray trailing space (trivially produced by a paste into the
     /// Railway dashboard) parsed as `Local` while reporting itself recognised.
-    /// That silences the warning below, drops `Secure` from the OAuth cookies
-    /// in `handlers::oauth`, and opens `is_seedable`. Trimming here closes all
-    /// three at once.
+    /// That silences the warning below and opens `is_seedable`. Trimming here
+    /// closes both at once.
     fn parse_known(s: &str) -> Option<Self> {
         match s.trim().to_lowercase().as_str() {
             "local" => Some(Self::Local),
@@ -74,13 +73,6 @@ pub struct Config {
     pub mailgun_api_key: String,
     pub mailgun_domain: String,
     pub mailgun_from: String,
-    pub api_public_url: String,
-    pub oauth_google_client_id: Option<String>,
-    pub oauth_google_client_secret: Option<String>,
-    pub oauth_github_client_id: Option<String>,
-    pub oauth_github_client_secret: Option<String>,
-    pub oauth_discord_client_id: Option<String>,
-    pub oauth_discord_client_secret: Option<String>,
     /// The raw `APP_ENV` string, kept only so `main` can warn when it is not a
     /// spelling `parse_env` recognises. `app_env` above is the parsed value.
     pub app_env_raw: String,
@@ -92,11 +84,10 @@ pub struct Config {
 
 /// An optional secret, treated as absent when blank.
 ///
-/// Every caller needs the empty string to mean "not configured", not
-/// "configured as nothing": `handlers::oauth` decides a provider is available
-/// purely on `Option::is_some`, so a bare `.ok()` would let `FOO=` advertise a
-/// provider that then fails at the token exchange, and `seed::run` would take
-/// an empty `SEED_PASSWORD` as permission to write rows.
+/// The caller needs the empty string to mean "not configured", not "configured
+/// as nothing": `seed::run` gates on `Option::is_some`, so a bare `.ok()` would
+/// let `SEED_PASSWORD=` read as permission to write rows into a database whose
+/// `APP_ENV` was misspelled.
 fn opt_env(key: &str) -> Option<String> {
     env::var(key).ok().filter(|s| !s.trim().is_empty())
 }
@@ -136,14 +127,6 @@ impl Config {
             mailgun_domain: env::var("MAILGUN_DOMAIN").unwrap_or_default(),
             mailgun_from: env::var("MAILGUN_FROM")
                 .unwrap_or_else(|_| "noreply@example.com".to_string()),
-            api_public_url: env::var("API_PUBLIC_URL")
-                .unwrap_or_else(|_| format!("http://localhost:{}", port)),
-            oauth_google_client_id: opt_env("OAUTH_GOOGLE_CLIENT_ID"),
-            oauth_google_client_secret: opt_env("OAUTH_GOOGLE_CLIENT_SECRET"),
-            oauth_github_client_id: opt_env("OAUTH_GITHUB_CLIENT_ID"),
-            oauth_github_client_secret: opt_env("OAUTH_GITHUB_CLIENT_SECRET"),
-            oauth_discord_client_id: opt_env("OAUTH_DISCORD_CLIENT_ID"),
-            oauth_discord_client_secret: opt_env("OAUTH_DISCORD_CLIENT_SECRET"),
             seed_password: opt_env("SEED_PASSWORD"),
             database_url,
             port,

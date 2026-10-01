@@ -23,9 +23,6 @@ COPY apps/frontend ./apps/frontend
 COPY packages/api-types ./packages/api-types
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 
-ARG NEXT_PUBLIC_API_PUBLIC_URL
-ENV NEXT_PUBLIC_API_PUBLIC_URL=$NEXT_PUBLIC_API_PUBLIC_URL
-
 RUN cd apps/frontend && pnpm build
 
 # Runtime stage — minimal

@@ -10,7 +10,3 @@ export const PASSWORD_MAX_LENGTH = 50;
  * every existing account with a 5-character password.
  */
 export const PASSWORD_POLICY_MIN_LENGTH = 8;
-// NOTE: NEXT_PUBLIC_API_PUBLIC_URL is still set in the .env files and consumed
-// by the Docker build, but nothing in the app reads it since the OAuth sign-in
-// links were removed — the design has no social buttons. Re-add an export here
-// when that UI comes back.
