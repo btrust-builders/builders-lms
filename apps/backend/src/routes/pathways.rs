@@ -14,7 +14,8 @@ use crate::handlers::overview::{create_external_link, get_overview};
 use crate::handlers::pathways::{create_pathway, get_pathway, list_pathways, update_pathway};
 use crate::AppState;
 
-/// Everything hangs off `/pathways/`, so one router and no `main.rs` change.
+/// Everything hangs off `/pathways/`. Ungated on its own: the admin gate is
+/// applied once, over every admin router, by `routes::admin_routes`.
 ///
 /// Nested rather than flat `/weeks/{id}`: the frontend always has the slug —
 /// it is the route param — and a flat route would make "does this week belong

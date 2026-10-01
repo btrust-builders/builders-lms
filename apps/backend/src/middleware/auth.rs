@@ -1,11 +1,14 @@
 use axum::{
-    extract::FromRequestParts,
-    http::{header::AUTHORIZATION, request::Parts, StatusCode},
+    extract::{FromRequestParts, Request, State},
+    http::{header::AUTHORIZATION, request::Parts, HeaderMap, StatusCode},
+    middleware::Next,
+    response::Response,
 };
 use jsonwebtoken::{decode, encode, DecodingKey, EncodingKey, Header, Validation};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
+use crate::handlers::curriculum::db_err;
 use crate::models::user::ROLE_ADMIN;
 use crate::AppState;
 
@@ -47,42 +50,25 @@ pub fn validate_token(
 }
 
 /// Bearer header to an authenticated user id — the half `AuthUser` and
-/// `AdminUser` share.
+/// `require_admin` share.
 ///
-/// Sync, returning a future, so the clones come out of `parts` before the
-/// future exists and the future borrows nothing from it. That is the only
-/// reason both extractors are written as `fn -> impl Future` rather than
-/// `async fn`, and it is why this helper has the same shape.
-///
-/// One function rather than two copies because this is one security rule: a
-/// `Bearer` casing fix, a cookie fallback or a clock-skew allowance applied to
-/// one extractor and not the other would leave them answering differently for
-/// the same header, and nothing in the type system would notice.
-fn authenticated_id(
-    parts: &Parts,
-    state: &AppState,
-) -> impl std::future::Future<Output = Result<Uuid, StatusCode>> + Send {
-    let decoding_key = state.decoding_key.clone();
-    let jwt_validation = state.jwt_validation.clone();
-
-    let auth_header = parts
-        .headers
+/// Synchronous: JWT validation is CPU work with nothing to await, so this
+/// borrows the key and the validation rules rather than cloning them into a
+/// future. One function rather than two copies because this is one security
+/// rule: a `Bearer` casing fix, a cookie fallback or a clock-skew allowance
+/// applied to `AuthUser` and not to `require_admin` would leave them answering
+/// differently for the same header, and nothing in the type system would notice.
+fn authenticated_id(headers: &HeaderMap, state: &AppState) -> Result<Uuid, StatusCode> {
+    let token = headers
         .get(AUTHORIZATION)
         .and_then(|v| v.to_str().ok())
-        .map(|s| s.to_string());
+        .and_then(|header| header.strip_prefix("Bearer "))
+        .ok_or(StatusCode::UNAUTHORIZED)?;
 
-    async move {
-        let header = auth_header.ok_or(StatusCode::UNAUTHORIZED)?;
+    let claims = validate_token(token, &state.decoding_key, &state.jwt_validation)
+        .map_err(|_| StatusCode::UNAUTHORIZED)?;
 
-        let token = header
-            .strip_prefix("Bearer ")
-            .ok_or(StatusCode::UNAUTHORIZED)?;
-
-        let claims = validate_token(token, &decoding_key, &jwt_validation)
-            .map_err(|_| StatusCode::UNAUTHORIZED)?;
-
-        Uuid::parse_str(&claims.sub).map_err(|_| StatusCode::UNAUTHORIZED)
-    }
+    Uuid::parse_str(&claims.sub).map_err(|_| StatusCode::UNAUTHORIZED)
 }
 
 #[derive(Debug, Clone)]
@@ -93,47 +79,59 @@ pub struct AuthUser {
 impl FromRequestParts<AppState> for AuthUser {
     type Rejection = StatusCode;
 
-    fn from_request_parts(
-        parts: &mut Parts,
-        state: &AppState,
-    ) -> impl std::future::Future<Output = Result<Self, Self::Rejection>> + Send {
-        let authenticate = authenticated_id(parts, state);
-
-        async move {
-            Ok(AuthUser {
-                id: authenticate.await?,
-            })
-        }
+    async fn from_request_parts(parts: &mut Parts, state: &AppState) -> Result<Self, Self::Rejection> {
+        Ok(AuthUser {
+            id: authenticated_id(&parts.headers, state)?,
+        })
     }
 }
 
-/// As `AuthUser`, plus the admin role.
+/// The admin gate, as router middleware — applied once, over every admin
+/// router, by `routes::admin_routes`.
 ///
-/// Roles are read from the DATABASE, not from `claims.roles`, even though the
-/// JWT carries them and a lookup would be free to skip. The JWT is the
-/// authentication; `users.roles` is the authorization.
+/// Roles come from the DATABASE, not from `claims.roles`. The JWT is the
+/// authentication; `users.roles` is the authorization. Measured, not
+/// theoretical: the first real session this gate saw was a user holding
+/// `{student,admin}` whose token predated the grant, and a JWT check refused
+/// an admin with no way for them to tell why. Reading the row means a granted
+/// role works at once and a revoked one stops at once, instead of after
+/// `JWT_EXPIRY` (seven days). One primary-key lookup per admin request — what
+/// `/auth/me` already pays on every admin page render.
 ///
-/// Measured, not theoretical: the first real session this gate saw was a user
-/// holding `{student,admin}` in the database whose token predated the grant.
-/// `/auth/me` reads roles from the database, so the frontend's `requireAdmin`
-/// let them onto /admin/pathways — and a JWT-based check here refused the
-/// fetch, giving an admin a broken page with no way to tell why. Granting a
-/// role by SQL and having it not work until the user happens to log out is a
-/// bad enough trap on its own; having the two gates disagree about the same
-/// request is worse.
+/// 401 for a missing, invalid or dead credential (no row for a valid token
+/// means the account was deleted); 403 for a valid caller who is not an
+/// admin — 401 there would tell the frontend the session is stale, and invite
+/// it to bin a perfectly good one.
+pub async fn require_admin(
+    State(state): State<AppState>,
+    mut request: Request,
+    next: Next,
+) -> Result<Response, StatusCode> {
+    let user_id = authenticated_id(request.headers(), &state)?;
+
+    let roles: Vec<String> = sqlx::query_scalar!("SELECT roles FROM users WHERE id = $1", user_id)
+        .fetch_optional(&state.db)
+        .await
+        .map_err(db_err)?
+        .ok_or(StatusCode::UNAUTHORIZED)?;
+
+    if !roles.iter().any(|role| role == ROLE_ADMIN) {
+        tracing::warn!(user_id = %user_id, "admin route refused: caller is not an admin");
+        return Err(StatusCode::FORBIDDEN);
+    }
+
+    request.extensions_mut().insert(AdminUser { id: user_id });
+    Ok(next.run(request).await)
+}
+
+/// The admin who passed `require_admin`, read back from the request — in
+/// effect `Extension<AdminUser>` with a logged rejection.
 ///
-/// The cost is one primary-key lookup per admin request, which is what
-/// `/auth/me` already pays on every admin page render. In exchange a revoked
-/// role takes effect immediately rather than after `JWT_EXPIRY` (seven days).
-///
-/// This is the shape for two endpoints, not the end state. An extractor beats
-/// a route-group layer here because the gate is in the handler's signature and
-/// cannot be forgotten, where a layer protects only what someone remembered to
-/// nest — the fail-open shape `proxy.ts`'s route list already taught us. At
-/// twenty endpoints invert it: `nest("/admin", ...)` with a `from_fn` that
-/// does the lookup once and puts the result in request extensions, and keep a
-/// cheap extractor that reads it back. Copy that reasoning, not this sentence.
-/// The trigger is `AdminUser` appearing in a third handler module.
+/// Free: the gate already did the lookup. Handlers keep taking it because it
+/// FAILS CLOSED — a handler mounted outside `admin_routes` finds no extension
+/// and answers 500, loudly, rather than serving the route — and because it
+/// puts the gate in the signature, where a reader looks. `id` has no reader
+/// yet; it is there for the first handler that records who acted.
 #[derive(Debug, Clone)]
 pub struct AdminUser {
     pub id: Uuid,
@@ -142,35 +140,16 @@ pub struct AdminUser {
 impl FromRequestParts<AppState> for AdminUser {
     type Rejection = StatusCode;
 
-    fn from_request_parts(
+    async fn from_request_parts(
         parts: &mut Parts,
-        state: &AppState,
-    ) -> impl std::future::Future<Output = Result<Self, Self::Rejection>> + Send {
-        let authenticate = authenticated_id(parts, state);
-        let db = state.db.clone();
-
-        async move {
-            let user_id = authenticate.await?;
-
-            let roles: Vec<String> =
-                sqlx::query_scalar!("SELECT roles FROM users WHERE id = $1", user_id)
-                    .fetch_optional(&db)
-                    .await
-                    .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?
-                    // No row for a valid token means the account was deleted. That is
-                    // a dead credential, so 401 — unlike the role check below.
-                    .ok_or(StatusCode::UNAUTHORIZED)?;
-
-            // 403, not 401. The caller proved who they are and it was not
-            // enough; 401 would say "your credentials are missing or stale",
-            // which is a lie and would invite the frontend to bin a perfectly
-            // good session.
-            if !roles.iter().any(|role| role == ROLE_ADMIN) {
-                tracing::warn!(user_id = %user_id, "admin route refused: caller is not an admin");
-                return Err(StatusCode::FORBIDDEN);
-            }
-
-            Ok(AdminUser { id: user_id })
-        }
+        _state: &AppState,
+    ) -> Result<Self, Self::Rejection> {
+        parts.extensions.get::<AdminUser>().cloned().ok_or_else(|| {
+            tracing::error!(
+                path = %parts.uri.path(),
+                "AdminUser extracted on a route without require_admin; refusing"
+            );
+            StatusCode::INTERNAL_SERVER_ERROR
+        })
     }
 }

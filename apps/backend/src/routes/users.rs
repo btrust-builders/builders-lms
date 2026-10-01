@@ -6,7 +6,7 @@ use axum::{
 use crate::handlers::users::{invite_users, list_users};
 use crate::AppState;
 
-/// The admin user directory. Every handler takes `AdminUser`.
+/// The admin user directory. Gated by `routes::admin_routes`.
 pub fn user_routes() -> Router<AppState> {
     Router::new()
         .route("/users", get(list_users))
