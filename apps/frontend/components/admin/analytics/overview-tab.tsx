@@ -1,22 +1,20 @@
 import { AtRiskCard } from "@/components/admin/analytics/at-risk-card";
-import { EngagementCard } from "@/components/admin/analytics/engagement-card";
+import { EnrolmentsCard } from "@/components/admin/analytics/enrolments-card";
 import { GradeDistributionCard } from "@/components/admin/analytics/grade-distribution-card";
 import { PathwayPerformanceCard } from "@/components/admin/analytics/pathway-performance-card";
 import { Award01, BookOpen01, Users01, UsersCheck } from "@/components/icons";
 import { StatCard } from "@/components/ui/stat-card";
 import { shareOf } from "@/lib/analytics-display";
-import { programOverview } from "@/lib/mock/analytics";
+import type { ProgramOverview } from "@/lib/types/analytics";
 
-/** Program Overview — Figma 12489:92497. */
-export function OverviewTab() {
-  const data = programOverview();
-
+/** Program Overview — Figma 12489:92497, from `GET /analytics/overview`. */
+export function OverviewTab({ data }: { data: ProgramOverview }) {
   return (
     <>
       <div className="grid grid-cols-4 gap-4">
         <StatCard
           label="Total Enrollments"
-          value={data.totalEnrollments.toLocaleString("en-US")}
+          value={data.totalEnrolments.toLocaleString("en-US")}
           icon={Users01}
           tone="blue"
           caption={`${data.liveLearners} Live. ${data.selfPacedLearners} Self Paced`}
@@ -26,21 +24,22 @@ export function OverviewTab() {
           value={data.activeLearners.toLocaleString("en-US")}
           icon={UsersCheck}
           tone="green"
-          caption={`${shareOf(data.activeLearners, data.totalEnrollments)}% of all learners`}
+          caption={`${shareOf(data.activeLearners, data.totalEnrolments)}% of all learners`}
         />
         <StatCard
+          // Progress, labelled as the comp labels it: no grades are recorded.
           label="Average grade"
-          value={`${data.averageGrade}%`}
+          value={`${data.averageProgress}%`}
           icon={BookOpen01}
           tone="blue"
-          caption="Across all pathways"
+          caption="Mean progress, all pathways"
         />
         <StatCard
           label="Completion Rate"
-          value={`${shareOf(data.completedLearners, data.totalEnrollments)}%`}
+          value={`${shareOf(data.completedLearners, data.totalEnrolments)}%`}
           icon={Award01}
           tone="teal"
-          caption={`${data.completedLearners} of ${data.totalEnrollments} completed`}
+          caption={`${data.completedLearners} of ${data.totalEnrolments} completed`}
         />
       </div>
 
@@ -50,12 +49,12 @@ export function OverviewTab() {
           already uses. */}
       <div className="grid grid-cols-[727fr_360fr] items-start gap-4">
         <div className="flex flex-col gap-4">
-          <EngagementCard data={data.engagement} />
-          <PathwayPerformanceCard rows={data.pathwayPerformance} />
+          <EnrolmentsCard data={data.enrolmentsByMonth} />
+          <PathwayPerformanceCard rows={data.pathwayProgress} />
         </div>
         <div className="flex flex-col gap-4">
           <GradeDistributionCard buckets={data.gradeBuckets} />
-          <AtRiskCard learners={data.atRisk} />
+          <AtRiskCard learners={data.atRisk} total={data.atRiskTotal} />
         </div>
       </div>
     </>

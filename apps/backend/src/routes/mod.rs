@@ -3,6 +3,7 @@ use axum::{middleware, Router};
 use crate::middleware::auth::require_admin;
 use crate::AppState;
 
+pub mod analytics;
 pub mod auth;
 pub mod cohorts;
 pub mod events;
@@ -27,6 +28,7 @@ pub mod users;
 /// 500 — see `AdminUser`.
 pub fn admin_routes(state: AppState) -> Router<AppState> {
     let admin = Router::new()
+        .merge(analytics::analytics_routes())
         .merge(cohorts::cohort_routes())
         .merge(events::event_routes())
         .merge(groups::group_routes())

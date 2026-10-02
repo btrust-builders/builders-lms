@@ -1,37 +1,19 @@
+import { Calendar } from "@/components/icons";
 import { Card, CardHeader } from "@/components/ui/card";
-import { ProgressBar } from "@/components/ui/progress-bar";
-import { completionTone } from "@/lib/analytics-display";
-import type { MetricRow } from "@/lib/types/analytics";
+import { EmptyState } from "@/components/ui/empty-state";
+import { NOT_TRACKED } from "@/lib/validation/analytics-options";
 
 /**
  * "Office Hour Attendance" — Figma 12489:93044.
  *
- * The one card that puts its value INLINE after the bar rather than up on the
- * label line, which is why it is not `MetricBarList`. Seeded: nothing in the
- * app records session attendance.
- *
- * Three weeks with no fourth and no scroll, as drawn.
+ * Office-hours events exist; who attended them is recorded nowhere, so the
+ * card says so rather than drawing three weeks of chosen percentages.
  */
-export function OfficeHoursCard({ rows }: { rows: MetricRow[] }) {
+export function OfficeHoursCard() {
   return (
     <Card className="flex flex-col gap-6 px-6 py-8 shadow-xs">
       <CardHeader title="Office Hour Attendance" />
-      <ul className="flex flex-col gap-4">
-        {rows.map((row) => (
-          <li key={row.key} className="flex flex-col gap-2">
-            <p className="text-sm text-gray-600">{row.label}</p>
-            <div className="flex items-center gap-3">
-              <ProgressBar
-                value={row.percent}
-                label={`${row.label} attendance`}
-                className="min-w-0 flex-1"
-                barClassName={completionTone(row.percent)}
-              />
-              <span className="shrink-0 text-sm font-medium text-gray-700">{row.percent}%</span>
-            </div>
-          </li>
-        ))}
-      </ul>
+      <EmptyState icon={Calendar} message={NOT_TRACKED} />
     </Card>
   );
 }

@@ -7,39 +7,21 @@ import {
 } from "@/lib/validation/analytics-options";
 
 /**
- * Everything the analytics figures imply for display. Pure, fixture-free and
- * client-safe — the shape of `lib/event-display.ts`.
+ * Everything the analytics figures imply for display. Pure and client-safe —
+ * the shape of `lib/event-display.ts`.
  *
  * The chart's geometry is NOT here: it is pure arithmetic over `CHART`'s own
  * numbers, so it lives beside `CHART` in `lib/validation/analytics-options.ts`
  * rather than importing three constants back across a file boundary.
  *
- * The formatters below are hoisted and pinned to UTC per the rule in
- * `lib/date.ts`; twelve axis labels and ten table rows would otherwise build
- * one apiece.
+ * The formatter below is hoisted and pinned to UTC per the rule in
+ * `lib/date.ts`; twelve axis labels would otherwise build one apiece.
  */
 
 const MONTH_SHORT = new Intl.DateTimeFormat("en-US", { month: "short", timeZone: "UTC" });
 
-const LAST_ACTIVE = new Intl.DateTimeFormat("en-GB", {
-  day: "numeric",
-  month: "short",
-  year: "numeric",
-  timeZone: "UTC",
-});
-
 /** "2026-01" -> "Jan". */
 export const monthTick = (ym: string) => MONTH_SHORT.format(utc(`${ym}-01`));
-
-/**
- * "2026-09-26" -> "26 Sept 2026".
- *
- * The comp prints `24-6-2024` on all fourteen table rows — non-ISO, unpadded,
- * and the same date everywhere. Stored ISO, display derived. Nothing else in
- * the repo produces this form: `SHORT_DATE` in `lib/admin-display.ts` is the
- * closest and omits the year.
- */
-export const lastActiveLabel = (iso: string) => LAST_ACTIVE.format(utc(iso));
 
 /**
  * `1 learner` / `2 learners`, because the comp prints "1 Learners" twice and
@@ -62,10 +44,6 @@ export function completionTone(percent: number) {
   if (percent >= COMPLETION_SHORT_THRESHOLD) return COMPLETION_TONES.short;
   return COMPLETION_TONES.failing;
 }
-
-/** Mean, rounded, guarded against an empty population. */
-export const meanPercent = (values: readonly number[]) =>
-  values.length === 0 ? 0 : Math.round(values.reduce((a, b) => a + b, 0) / values.length);
 
 /** A count as a share of a total, rounded, guarded against a zero total. */
 export const shareOf = (count: number, total: number) =>

@@ -29,7 +29,9 @@ export function PathwayPerformanceCard({ rows }: { rows: MetricRow[] }) {
     <Card className="flex flex-col gap-6 p-6">
       <CardHeader
         title="Pathway Performance"
-        description="Completion Rate"
+        // The comp says "Completion Rate"; the bars are mean progress per
+        // pathway, so the caption says that.
+        description="Average progress"
         divider
         actions={
           <p className="text-sm text-gray-500">

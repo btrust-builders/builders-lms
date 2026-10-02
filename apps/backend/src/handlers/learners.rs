@@ -37,24 +37,36 @@ pub struct ExportQuery {
 
 /// Which enrolments a roster lists.
 ///
-/// Every roster — the pathway's, a cohort's, a group's — is the same columns
-/// over a different filter, so they share the queries below rather than each
-/// carrying a copy of the SELECT. Six copies had already drifted apart (an
-/// INNER JOIN in one, a correlated subquery in another).
+/// Every roster — the pathway's, a cohort's, a group's, one engagement mode's
+/// across every pathway — is the same columns over a different filter, so they
+/// share the queries below rather than each carrying a copy of the SELECT. Six
+/// copies had already drifted apart (an INNER JOIN in one, a correlated
+/// subquery in another).
 #[derive(Clone, Copy)]
 pub(crate) enum Roster<'a> {
     Pathway(&'a str),
     Cohort(Uuid),
     Group(Uuid),
+    /// Every enrolment in one mode, on any pathway — the Analytics tabs.
+    Mode(&'a str),
+}
+
+/// A roster as the queries' optional filters: exactly one is set.
+#[derive(Default)]
+struct RosterFilters<'a> {
+    pathway: Option<&'a str>,
+    cohort: Option<Uuid>,
+    group: Option<Uuid>,
+    mode: Option<&'a str>,
 }
 
 impl<'a> Roster<'a> {
-    /// The scope as the queries' optional filters: exactly one is set.
-    fn filters(self) -> (Option<&'a str>, Option<Uuid>, Option<Uuid>) {
+    fn filters(self) -> RosterFilters<'a> {
         match self {
-            Roster::Pathway(slug) => (Some(slug), None, None),
-            Roster::Cohort(id) => (None, Some(id), None),
-            Roster::Group(id) => (None, None, Some(id)),
+            Roster::Pathway(slug) => RosterFilters { pathway: Some(slug), ..Default::default() },
+            Roster::Cohort(id) => RosterFilters { cohort: Some(id), ..Default::default() },
+            Roster::Group(id) => RosterFilters { group: Some(id), ..Default::default() },
+            Roster::Mode(mode) => RosterFilters { mode: Some(mode), ..Default::default() },
         }
     }
 }
@@ -69,16 +81,18 @@ pub(crate) async fn roster_page(
     roster: Roster<'_>,
     page: Option<i64>,
 ) -> Result<LearnerPageResponse, StatusCode> {
-    let (pathway, cohort, group) = roster.filters();
+    let f = roster.filters();
     let total = sqlx::query_scalar!(
         r#"SELECT count(*) AS "count!"
              FROM enrolments
             WHERE ($1::text IS NULL OR pathway_slug = $1)
               AND ($2::uuid IS NULL OR cohort_id = $2)
-              AND ($3::uuid IS NULL OR group_id = $3)"#,
-        pathway,
-        cohort,
-        group,
+              AND ($3::uuid IS NULL OR group_id = $3)
+              AND ($4::text IS NULL OR mode = $4)"#,
+        f.pathway,
+        f.cohort,
+        f.group,
+        f.mode,
     )
     .fetch_one(&state.db)
     .await
@@ -128,7 +142,7 @@ async fn roster_rows(
     limit: Option<i64>,
     offset: i64,
 ) -> Result<Vec<LearnerResponse>, StatusCode> {
-    let (pathway, cohort, group) = roster.filters();
+    let f = roster.filters();
     sqlx::query_as!(
         LearnerResponse,
         r#"SELECT e.id, e.user_id, u.name, u.email,
@@ -143,12 +157,14 @@ async fn roster_rows(
             WHERE ($1::text IS NULL OR e.pathway_slug = $1)
               AND ($2::uuid IS NULL OR e.cohort_id = $2)
               AND ($3::uuid IS NULL OR e.group_id = $3)
-              AND ($4::uuid[] IS NULL OR e.id = ANY($4))
+              AND ($4::text IS NULL OR e.mode = $4)
+              AND ($5::uuid[] IS NULL OR e.id = ANY($5))
          ORDER BY e.enrolled_on DESC, e.id
-            LIMIT $5 OFFSET $6"#,
-        pathway,
-        cohort,
-        group,
+            LIMIT $6 OFFSET $7"#,
+        f.pathway,
+        f.cohort,
+        f.group,
+        f.mode,
         ids,
         limit,
         offset,

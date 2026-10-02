@@ -2,18 +2,16 @@ import {
   ActionsCell,
   ActionsHeaderCell,
   ColWidths,
-  LastActiveCell,
   LearnerCell,
   LearnerTableHead,
   ProgressCell,
   StatusCell,
-  TextCell,
+  UntrackedCell,
 } from "@/components/admin/analytics/learner-cells";
 import { Users01 } from "@/components/icons";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Table, TableHeaderCell, TableRow } from "@/components/ui/table";
-import { plural } from "@/lib/analytics-display";
-import type { LearnerAnalyticsRow } from "@/lib/types/analytics";
+import type { LearnerRow } from "@/lib/types/learners";
 
 /**
  * The Live Cohort tab's table — Figma 12489:92780.
@@ -22,10 +20,15 @@ import type { LearnerAnalyticsRow } from "@/lib/types/analytics";
  * the same first column at 371 for the same fixtures; 300 is taken for both and
  * the difference recorded.
  *
+ * The comp's Progress column reads "N of 3 completed" modules; nothing records
+ * per-module completion, so it is the enrolment's progress, the bar the
+ * Self-Paced table already draws. Avg Score, Last Active and Attendance have
+ * nothing behind them and read "—".
+ *
  * The comp has no empty state for either table. One is built and recorded — a
  * cohort with no learners is one click away.
  */
-export function LiveCohortTable({ rows }: { rows: LearnerAnalyticsRow[] }) {
+export function LiveCohortTable({ rows }: { rows: LearnerRow[] }) {
   if (rows.length === 0) {
     return <EmptyState icon={Users01} message="No live cohort learners yet" className="py-12" />;
   }
@@ -47,14 +50,13 @@ export function LiveCohortTable({ rows }: { rows: LearnerAnalyticsRow[] }) {
           <TableRow key={row.id}>
             <LearnerCell row={row} />
             <ProgressCell
-              // The fraction, not the percentage column's bar — see ProgressCell.
-              percent={Math.round((row.modulesCompleted / row.modulesTotal) * 100)}
-              caption={`${row.modulesCompleted} of ${row.modulesTotal} completed`}
-              label={`${row.name} module progress`}
+              percent={row.progress}
+              caption={`${row.progress}%`}
+              label={`${row.name} progress`}
             />
-            <TextCell>{row.avgScore === null ? "-" : `${row.avgScore}%`}</TextCell>
-            <LastActiveCell iso={row.lastActive} />
-            <TextCell>{plural(row.attendance, "lesson")}</TextCell>
+            <UntrackedCell />
+            <UntrackedCell />
+            <UntrackedCell />
             <StatusCell status={row.status} />
             <ActionsCell name={row.name} />
           </TableRow>

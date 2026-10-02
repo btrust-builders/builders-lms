@@ -1,16 +1,22 @@
 import { monthTick } from "@/lib/analytics-display";
-import type { EngagementMonth } from "@/lib/types/analytics";
+import type { EnrolmentMonth } from "@/lib/types/analytics";
 import {
   barHeight,
   barX,
   CHART,
-  CHART_TICKS,
   CHART_SERIES,
+  chartMax,
+  chartTicks,
   valueY,
 } from "@/lib/validation/analytics-options";
 
 /**
- * The engagement chart — Figma 12489:92539, the only chart in the product.
+ * The enrolments chart — Figma 12489:92539 ("LMS Platform Engagement"), the
+ * only chart in the product.
+ *
+ * The comp plots weekly active learners, which nothing records. This plots
+ * what IS recorded: enrolments started each month, by mode, over the twelve
+ * months ending with this one — the same two series, the same twelve bars.
  *
  * Hand-rolled SVG, and a SERVER component. The Figma export is literally twelve
  * stacked rects, six rules and two rows of text; a charting library would buy
@@ -22,7 +28,7 @@ import {
  *
  *  1. The comp's Y axis reads 1000/750/500/250/50/0 at EQUAL spacing, which is
  *     not a scale — no bar drawn against it can be read. This uses a linear
- *     0..1000 in six even steps.
+ *     axis in six even steps, its top scaled to the tallest bar (`chartMax`).
  *  2. The comp stacks THREE segments but its legend names two. The unnamed
  *     gray-200 cap is dropped: where geometry and label disagree, the label
  *     wins (lesson 38), and the platform has exactly two engagement modes.
@@ -32,7 +38,6 @@ import {
  * is faithful and the numbers come from the data.
  */
 
-const BASELINE = valueY(0);
 const SERIES_LABELS = CHART_SERIES.map((s) => s.label).join(" and ");
 
 /**
@@ -57,8 +62,10 @@ function topRoundedRect(x: number, y: number, w: number, h: number, r: number) {
   ].join("");
 }
 
-export function EngagementChart({ data }: { data: EngagementMonth[] }) {
+export function EnrolmentsChart({ data }: { data: EnrolmentMonth[] }) {
   const labels = data.map((month) => monthTick(month.month));
+  const max = chartMax(Math.max(0, ...data.map((month) => month.live + month.selfPaced)));
+  const baseline = valueY(0, max);
 
   return (
     <>
@@ -66,10 +73,10 @@ export function EngagementChart({ data }: { data: EngagementMonth[] }) {
         viewBox={`0 0 ${CHART.width} ${CHART.height}`}
         className="w-full"
         role="img"
-        aria-label={`Weekly active learners by month, ${SERIES_LABELS}`}
+        aria-label={`Enrolments started by month, ${SERIES_LABELS}`}
       >
         {/* Gridlines only — the comp draws no axis spine. */}
-        {CHART_TICKS.map((tick) => (
+        {chartTicks(max).map((tick) => (
           <g key={tick.value}>
             <line
               x1={CHART.padLeft + CHART.gridInset}
@@ -93,9 +100,9 @@ export function EngagementChart({ data }: { data: EngagementMonth[] }) {
 
         {data.map((month, index) => {
           const x = barX(index);
-          const live = barHeight(month.live);
-          const selfPaced = barHeight(month.selfPaced);
-          const liveY = BASELINE - live;
+          const live = barHeight(month.live, max);
+          const selfPaced = barHeight(month.selfPaced, max);
+          const liveY = baseline - live;
 
           return (
             <g key={month.month}>
@@ -129,7 +136,7 @@ export function EngagementChart({ data }: { data: EngagementMonth[] }) {
               )}
               <text
                 x={x + CHART.barWidth / 2}
-                y={BASELINE + 24}
+                y={baseline + 24}
                 textAnchor="middle"
                 className="fill-gray-600 text-[12px]"
               >
@@ -149,9 +156,9 @@ export function EngagementChart({ data }: { data: EngagementMonth[] }) {
         </text>
         <text
           x={12}
-          y={BASELINE / 2}
+          y={baseline / 2}
           textAnchor="middle"
-          transform={`rotate(-90 12 ${BASELINE / 2})`}
+          transform={`rotate(-90 12 ${baseline / 2})`}
           className="fill-gray-600 text-[12px] font-medium"
         >
           Students
@@ -162,7 +169,7 @@ export function EngagementChart({ data }: { data: EngagementMonth[] }) {
           there is nothing for a screen reader to read. Same `sr-only` device
           the event calendar's caption uses. */}
       <table className="sr-only">
-        <caption>Weekly active learners by month</caption>
+        <caption>Enrolments started by month</caption>
         <thead>
           <tr>
             <th scope="col">Month</th>

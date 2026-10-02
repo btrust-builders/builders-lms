@@ -2,18 +2,19 @@ import { LearnerTableCard } from "@/components/admin/analytics/learner-table-car
 import { LiveCohortTable } from "@/components/admin/analytics/live-cohort-table";
 import { Award01, BookOpen01, CheckCircle, Users01 } from "@/components/icons";
 import { StatCard } from "@/components/ui/stat-card";
-import { analyticsHref, shareOf } from "@/lib/analytics-display";
-import { liveCohortTab } from "@/lib/mock/analytics";
+import { analyticsHref } from "@/lib/analytics-display";
+import type { ModeAnalytics } from "@/lib/api/analytics";
+import { NOT_TRACKED } from "@/lib/validation/analytics-options";
 
 /**
- * Live Cohort — Figma 12489:92687.
+ * Live Cohort — Figma 12489:92687, from `GET /analytics/learners?mode=live-cohort`.
  *
- * `liveCohortTab` builds the roster ONCE and returns the stats and the page
- * together; the page it serves comes back clamped, so nothing here re-derives
- * it. That is also the shape of the endpoint this becomes.
+ * Attendance and submissions are recorded nowhere, so those two tiles say so
+ * rather than relabelling another figure. The page served comes back clamped
+ * from the server, so nothing here re-derives it.
  */
-export function LiveCohortTab({ page }: { page: number }) {
-  const { stats, table } = liveCohortTab(page);
+export function LiveCohortTab({ data }: { data: ModeAnalytics }) {
+  const { stats, learners } = data;
 
   return (
     <>
@@ -23,28 +24,28 @@ export function LiveCohortTab({ page }: { page: number }) {
           value={stats.size.toLocaleString("en-US")}
           icon={Users01}
           tone="blue"
-          caption="Live students in syllabus"
+          caption="Live cohort enrolments"
         />
         <StatCard
           label="Live Attendance"
-          value={`${shareOf(stats.active, stats.size)}%`}
+          value="—"
           icon={CheckCircle}
           tone="green"
-          caption="Joined live cycle session"
+          caption={NOT_TRACKED}
         />
         <StatCard
           label="Submission Rate"
-          value={`${stats.averageProgress}%`}
+          value="—"
           icon={BookOpen01}
           tone="blue"
-          caption="Across all live pathways"
+          caption={NOT_TRACKED}
         />
         <StatCard
           label="Cohort Average"
           value={`${stats.averageProgress}%`}
           icon={Award01}
           tone="teal"
-          caption="Mean grading index"
+          caption="Mean progress"
         />
       </div>
 
@@ -52,12 +53,12 @@ export function LiveCohortTab({ page }: { page: number }) {
         id="live-cohort-search"
         title="Cohort Learners"
         description="Complete database of enrolled live cohort members. Search, filter by grades or submissions, and trigger flags."
-        total={table.total}
-        page={table.page}
-        pages={table.pages}
+        total={learners.total}
+        page={learners.page}
+        pages={learners.totalPages}
         hrefFor={(p) => analyticsHref("live", p)}
       >
-        <LiveCohortTable rows={table.rows} />
+        <LiveCohortTable rows={learners.learners} />
       </LearnerTableCard>
     </>
   );

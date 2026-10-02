@@ -1,3 +1,4 @@
+pub mod analytics;
 pub mod audience;
 pub mod cohort;
 pub mod curriculum;

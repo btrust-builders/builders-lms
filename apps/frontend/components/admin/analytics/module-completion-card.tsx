@@ -1,19 +1,17 @@
-import { MetricBarList } from "@/components/admin/analytics/metric-bar-list";
+import { BarChartSquare02 } from "@/components/icons";
 import { Card, CardHeader } from "@/components/ui/card";
-import type { MetricRow } from "@/lib/types/analytics";
+import { EmptyState } from "@/components/ui/empty-state";
+import { NOT_TRACKED } from "@/lib/validation/analytics-options";
 
 /**
  * "Module Completion Heatmap" — Figma 12489:92957.
  *
- * IT IS NOT A HEATMAP. It is the same horizontal bar list as Pathway
- * Performance, built from the same component, with no grid of tinted cells
- * anywhere. Built as drawn; the name is raised with the designer rather than
- * quietly corrected, because renaming a card is the designer's call.
- *
- * The comp also drew a slider here, hidden (`12489:92966`) — a discarded
- * variant, so not built.
+ * Nothing records a learner finishing a module — only an enrolment's overall
+ * progress — so the card says so rather than drawing bars someone chose. It
+ * comes back as the comp's bar list (not a heatmap, whatever the title says;
+ * raised with the designer) once per-module completion is recorded.
  */
-export function ModuleCompletionCard({ rows }: { rows: MetricRow[] }) {
+export function ModuleCompletionCard() {
   return (
     <Card className="flex flex-col gap-6 p-6">
       <CardHeader
@@ -21,7 +19,7 @@ export function ModuleCompletionCard({ rows }: { rows: MetricRow[] }) {
         description="Module completion percentages showing where self-paced learners abandon courseware."
         divider
       />
-      <MetricBarList rows={rows} suffix="% completion" />
+      <EmptyState icon={BarChartSquare02} message={NOT_TRACKED} />
     </Card>
   );
 }

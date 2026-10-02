@@ -1,0 +1,28 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO enrolments (user_id, pathway_slug, mode, status, progress,\n                                       enrolled_on, completed_at)\n                    SELECT u.id, p.slug, $3, $4, $5,\n                           $6::text::date + TIME '12:00',\n                           $6::text::date + TIME '12:00' + make_interval(days => $7::int)\n                      FROM users u, pathways p\n                     WHERE u.email = $1 AND p.slug = $2\n               ON CONFLICT (user_id, pathway_slug) DO NOTHING\n                 RETURNING id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Varchar",
+        "Text",
+        "Int4",
+        "Text",
+        "Int4"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "b93865fbf43dd867c52b1d715841954e4ba76b6bbf40fbb60bdfb2823808e771"
+}

@@ -1,0 +1,41 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT count(*) AS \"size!\",\n                          count(*) FILTER (WHERE status <> 'suspended') AS \"active!\",\n                          COALESCE(round(avg(progress)), 0)::int AS \"average_progress!\",\n                          count(*) FILTER (WHERE status = ANY($2)) AS \"at_risk!\"\n                     FROM enrolments\n                    WHERE mode = $1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "size!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 1,
+        "name": "active!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 2,
+        "name": "average_progress!",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 3,
+        "name": "at_risk!",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "TextArray"
+      ]
+    },
+    "nullable": [
+      null,
+      null,
+      null,
+      null
+    ]
+  },
+  "hash": "292704d02bac7b4323b5de4040d1e58ac5ef53d1c029022986aed77eb296eb68"
+}

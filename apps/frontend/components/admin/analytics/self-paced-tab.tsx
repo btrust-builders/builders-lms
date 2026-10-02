@@ -6,26 +6,35 @@ import { SelfPacedTable } from "@/components/admin/analytics/self-paced-table";
 import { Award01, CheckCircle, TrendDown01, Users01 } from "@/components/icons";
 import { StatCard } from "@/components/ui/stat-card";
 import { analyticsHref, shareOf } from "@/lib/analytics-display";
-import {
-  gradeDistribution,
-  MODULE_COMPLETION,
-  OFFICE_HOURS,
-  selfPacedTab,
-} from "@/lib/mock/analytics";
+import type { ModeAnalytics } from "@/lib/api/analytics";
+import type { GradeBucket } from "@/lib/types/analytics";
+import { NOT_TRACKED } from "@/lib/validation/analytics-options";
 
-/** Self-Paced — Figma 12489:92890. */
-export function SelfPacedTab({ page }: { page: number }) {
-  const { stats, table } = selfPacedTab(page);
+/**
+ * Self-Paced — Figma 12489:92890, from `GET /analytics/learners?mode=self-paced`.
+ *
+ * `buckets` is programme-wide, as the comp draws it — the Overview's, and
+ * `null` when that could not be fetched. Activity, check-ins and office-hour
+ * attendance are recorded nowhere, so those tiles say so.
+ */
+export function SelfPacedTab({
+  data,
+  buckets,
+}: {
+  data: ModeAnalytics;
+  buckets: GradeBucket[] | null;
+}) {
+  const { stats, learners } = data;
 
   return (
     <>
       <div className="grid grid-cols-4 gap-4">
         <StatCard
           label="Weekly Active self-paced"
-          value={`${shareOf(stats.active, stats.size)}%`}
+          value="—"
           icon={Users01}
           tone="blue"
-          caption="Interacted in the last 7 days"
+          caption={NOT_TRACKED}
         />
         <StatCard
           label="Syllabus Drop-off"
@@ -36,32 +45,31 @@ export function SelfPacedTab({ page }: { page: number }) {
           // two of four is always green), not semantic — red, since a rising
           // drop-off is the bad direction. Raised with the designer.
           tone="red"
-          caption="Inactive over 14 days"
+          // The comp says "Inactive over 14 days", which nothing measures; this
+          // is the dropout-risk share every other screen counts.
+          caption="At risk or behind"
         />
         <StatCard
           label="Check-In Rate"
-          value={`${stats.averageProgress}%`}
+          value="—"
           icon={CheckCircle}
           tone="blue"
-          caption="Submitted scheduled checkpoints"
+          caption={NOT_TRACKED}
         />
         <StatCard
           label="Office Hours"
-          value={`${OFFICE_HOURS[0].percent}%`}
+          value="—"
           icon={Award01}
           tone="teal"
-          caption="Attended at least one session"
+          caption={NOT_TRACKED}
         />
       </div>
 
       <div className="grid grid-cols-[727fr_360fr] items-start gap-4">
-        <ModuleCompletionCard rows={MODULE_COMPLETION} />
+        <ModuleCompletionCard />
         <div className="flex flex-col gap-4">
-          {/* Programme-wide on both tabs, as the comp draws it — see
-              `gradeDistribution`, which says so rather than leaving it to be
-              inferred from the call site. */}
-          <GradeDistributionCard buckets={gradeDistribution()} />
-          <OfficeHoursCard rows={OFFICE_HOURS} />
+          {buckets ? <GradeDistributionCard buckets={buckets} /> : null}
+          <OfficeHoursCard />
         </div>
       </div>
 
@@ -69,12 +77,12 @@ export function SelfPacedTab({ page }: { page: number }) {
         id="self-paced-search"
         title="Self-Paced Learners"
         description="Complete database of enrolled self-paced learners. Search, filter by grades or submissions, and trigger flags."
-        total={table.total}
-        page={table.page}
-        pages={table.pages}
+        total={learners.total}
+        page={learners.page}
+        pages={learners.totalPages}
         hrefFor={(p) => analyticsHref("self-paced", p)}
       >
-        <SelfPacedTable rows={table.rows} />
+        <SelfPacedTable rows={learners.learners} />
       </LearnerTableCard>
     </>
   );

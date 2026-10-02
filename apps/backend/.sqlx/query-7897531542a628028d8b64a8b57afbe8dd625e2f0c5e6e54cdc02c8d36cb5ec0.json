@@ -1,0 +1,36 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT to_char(m.month, 'YYYY-MM') AS \"month!\",\n                      count(e.id) FILTER (WHERE e.mode = $2)::int AS \"live!\",\n                      count(e.id) FILTER (WHERE e.mode = $3)::int AS \"self_paced!\"\n                 FROM generate_series(\n                          date_trunc('month', current_date) - make_interval(months => $1 - 1),\n                          date_trunc('month', current_date),\n                          interval '1 month'\n                      ) AS m(month)\n                 LEFT JOIN enrolments e ON date_trunc('month', e.enrolled_on) = m.month\n             GROUP BY m.month\n             ORDER BY m.month",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "month!",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 1,
+        "name": "live!",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 2,
+        "name": "self_paced!",
+        "type_info": "Int4"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int4",
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": [
+      null,
+      null,
+      null
+    ]
+  },
+  "hash": "7897531542a628028d8b64a8b57afbe8dd625e2f0c5e6e54cdc02c8d36cb5ec0"
+}

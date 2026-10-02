@@ -4,8 +4,8 @@ import { Avatar } from "@/components/ui/avatar";
 import { Checkbox } from "@/components/ui/checkbox";
 import { ProgressBar } from "@/components/ui/progress-bar";
 import { TableCell, TableHead, TableHeaderCell } from "@/components/ui/table";
-import { lastActiveLabel } from "@/lib/analytics-display";
-import type { LearnerAnalyticsRow } from "@/lib/types/analytics";
+import type { LearnerRow } from "@/lib/types/learners";
+import { NOT_TRACKED } from "@/lib/validation/analytics-options";
 import type { LearnerProgressStatus } from "@/lib/types/learners";
 import { LEARNER_STATUS_SUMMARY } from "@/lib/validation/analytics-options";
 
@@ -56,8 +56,17 @@ export const TextCell = ({ children }: { children: React.ReactNode }) => (
   <TableCell className="px-6 text-sm text-gray-600">{children}</TableCell>
 );
 
-export const LastActiveCell = ({ iso }: { iso: string }) => (
-  <TextCell>{lastActiveLabel(iso)}</TextCell>
+/**
+ * A column the comp draws with nothing behind it — avg score, last active,
+ * attendance, check-ins are recorded nowhere. A dash, which says so to a
+ * screen reader and on hover, rather than a number someone made up.
+ */
+export const UntrackedCell = () => (
+  <TextCell>
+    <span title={NOT_TRACKED} aria-label={NOT_TRACKED}>
+      —
+    </span>
+  </TextCell>
 );
 
 export function StatusCell({ status }: { status: LearnerProgressStatus }) {
@@ -82,7 +91,7 @@ export function StatusCell({ status }: { status: LearnerProgressStatus }) {
  * the comp's own treatment for this table (14/20 SemiBold over 14/20 #475467),
  * not the medium-gray-900-over-gray-500 the users and cohort tables use.
  */
-export function LearnerCell({ row }: { row: LearnerAnalyticsRow }) {
+export function LearnerCell({ row }: { row: Pick<LearnerRow, "name" | "email"> }) {
   return (
     <TableCell className="px-6">
       <div className="flex items-center gap-3">
@@ -104,12 +113,8 @@ export function LearnerCell({ row }: { row: LearnerAnalyticsRow }) {
 }
 
 /**
- * The progress cell, with whatever caption the tab wants beside the bar.
- *
- * The bar is always driven by `percent`. The comp draws "1 of 3 completed" at
- * 30.22% and "2 of 3" at 70.51% — those are the OTHER tab's percentage bars
- * pasted onto a fraction column — and draws "0 of 3" as a 2.82% nub. A zero
- * renders empty here.
+ * The progress cell: the enrolment's progress bar with a caption beside it.
+ * A zero renders empty — the comp draws "0 of 3" as a 2.82% nub.
  */
 export function ProgressCell({
   percent,

@@ -18,11 +18,12 @@
 //! The six pathways here are a transcription of that fixture, which stays in
 //! the repo and stays authoritative for everything else: only the LIST moved.
 //! The pathway detail page, its curriculum, learners, overview and stats are
-//! still mock, and so are the admin dashboard's pathway tile, the cohorts
-//! pathway dropdown and `lib/mock/analytics.ts`. Cohorts, groups, notices and
-//! events have tables now (`seed_cohorts`, `seed_groups`, `seed_notices`,
-//! `seed_events`); what remains in the frontend's own process memory is in
-//! `apps/frontend/lib/mock/*`.
+//! still mock, and so are the admin dashboard's pathway tile and the cohorts
+//! pathway dropdown. Cohorts, groups, notices and events have tables now
+//! (`seed_cohorts`, `seed_groups`, `seed_notices`, `seed_events`), and
+//! Analytics counts the enrolments these seed — self-paced ones included
+//! (`seed_self_paced_enrolments`); what remains in the frontend's own process
+//! memory is in `apps/frontend/lib/mock/*`.
 //!
 //! ## The guards, and why each is load-bearing
 //!
@@ -189,6 +190,7 @@ async fn seed(pool: &PgPool, cfg: &Config) -> Result<(), sqlx::Error> {
     seed_faculty_users(&mut tx).await?;
     seed_learners(&mut tx).await?;
     seed_enrolments(&mut tx).await?;
+    seed_self_paced_enrolments(&mut tx).await?;
     // After the enrolments it places into "MB - Cohort 1", and after the
     // faculty accounts it assigns.
     seed_cohorts(&mut tx).await?;
@@ -666,8 +668,9 @@ struct SeedLearner {
 /// rows that exist.
 ///
 /// Consequence worth knowing: "Total Learners Graduated **this quarter**"
-/// therefore reads 0, because `enrolled_on` is anchored in June 2024 and these
-/// completions land weeks later. The comp says 320. 0 is what the rows say.
+/// reads 0 from October 2026, because `enrolled_on` is anchored in June–July
+/// 2026 and these completions land in August–September. The comp says 320. 0
+/// is what the rows say.
 const SEED_COMPLETION_DAYS: [i32; 3] = [38, 41, 45];
 
 /// Twenty learners: the seven the roster drew, transcribed from the fixture
@@ -679,9 +682,9 @@ const SEED_COMPLETION_DAYS: [i32; 3] = [38, 41, 45];
 /// pagination the design draws, and a roster is the one screen where "does
 /// page two work" is worth being able to answer.
 ///
-/// All still live-cohort, so the Self-paced tab keeps showing the empty state
-/// the design specifies. Splitting them across modes is a one-line change if
-/// both tabs should be populated.
+/// All live-cohort on Mastering Bitcoin. Self-paced enrolments on OTHER
+/// pathways are `SEED_SELF_PACED`, so a learner can be on both — one row per
+/// (learner, pathway), which is the table's own rule.
 ///
 /// Passwordless, like `no-password@example.com`: login refuses a NULL hash
 /// outright, so these cannot be signed into, and they therefore need no
@@ -993,10 +996,11 @@ async fn seed_enrolments(tx: &mut sqlx::PgTransaction<'_>) -> Result<(), sqlx::E
             None
         };
 
-        // Each row a second older than the one above, so `ORDER BY enrolled_on
-        // DESC` reproduces the fixture's roster order — the same trick the
-        // pathway seed uses for the grid. Anchored at midday so subtracting
-        // seconds cannot roll the displayed date back to the 23rd.
+        // Each row two days older than the one above, so `ORDER BY
+        // enrolled_on DESC` reproduces the fixture's roster order, and the
+        // twenty spread across June and July 2026 — before "MB - Cohort 1"
+        // starts on 3 August, and inside the Analytics chart's twelve months.
+        // Literal, not `NOW()`-relative (lesson 49).
         //
         // All live-cohort. The fixture handed the SAME learner array to both
         // modes, so all seven showed under each — impossible against a table
@@ -1009,12 +1013,12 @@ async fn seed_enrolments(tx: &mut sqlx::PgTransaction<'_>) -> Result<(), sqlx::E
             r#"INSERT INTO enrolments (user_id, pathway_slug, mode, status, progress,
                                        enrolled_on, completed_at)
                     VALUES ($1, $2, $3, $4, $5,
-                            TIMESTAMPTZ '2024-06-24 12:00:00+00'
-                              - make_interval(secs => $6),
+                            TIMESTAMPTZ '2026-07-20 12:00:00+00'
+                              - make_interval(days => $6),
                             -- `make_interval` is STRICT, so a NULL $7 makes the
                             -- whole sum NULL: not-completed needs no CASE.
-                            TIMESTAMPTZ '2024-06-24 12:00:00+00'
-                              - make_interval(secs => $6)
+                            TIMESTAMPTZ '2026-07-20 12:00:00+00'
+                              - make_interval(days => $6)
                               + make_interval(days => $7::int))
                ON CONFLICT (user_id, pathway_slug) DO NOTHING
                  RETURNING id"#,
@@ -1023,7 +1027,7 @@ async fn seed_enrolments(tx: &mut sqlx::PgTransaction<'_>) -> Result<(), sqlx::E
             MODE_LIVE_COHORT,
             learner.status,
             learner.progress,
-            index as f64,
+            index as i32 * 2,
             completed_days,
         )
         .fetch_optional(&mut **tx)
@@ -1042,6 +1046,86 @@ async fn seed_enrolments(tx: &mut sqlx::PgTransaction<'_>) -> Result<(), sqlx::E
         );
     }
 
+    Ok(())
+}
+
+/// Self-paced enrolments: the extra thirteen seed learners plus one, on the
+/// three other pathways that offer self-paced. They give the Analytics
+/// Self-paced tab, its per-pathway bars and the monthly enrolments chart real
+/// rows; the fixture's self-paced population was invented.
+///
+/// `enrolled_on` dates are literals spread from October 2025 to September
+/// 2026 (lesson 49), so the chart's twelve months have bars. `completed_days`
+/// is required exactly when the status is `completed` —
+/// `enrolments_completed_at_valid`.
+struct SeedSelfPaced {
+    email: &'static str,
+    pathway_slug: &'static str,
+    status: &'static str,
+    progress: i32,
+    enrolled_on: &'static str,
+    completed_days: Option<i32>,
+}
+
+const SEED_SELF_PACED: &[SeedSelfPaced] = &[
+    SeedSelfPaced { email: "samuelmwangi@example.com", pathway_slug: "bitcoin-from-cli", status: "completed", progress: 100, enrolled_on: "2025-10-14", completed_days: Some(52) },
+    SeedSelfPaced { email: "ngozieze@example.com", pathway_slug: "bitcoin-from-cli", status: "on-track", progress: 82, enrolled_on: "2025-11-03", completed_days: None },
+    SeedSelfPaced { email: "yawmensah@example.com", pathway_slug: "language-clubs", status: "on-track", progress: 64, enrolled_on: "2025-12-09", completed_days: None },
+    SeedSelfPaced { email: "leratodlamini@example.com", pathway_slug: "start-your-career-in-boss-challenge", status: "behind", progress: 38, enrolled_on: "2026-01-20", completed_days: None },
+    SeedSelfPaced { email: "ibrahimtraore@example.com", pathway_slug: "bitcoin-from-cli", status: "at-risk", progress: 12, enrolled_on: "2026-02-11", completed_days: None },
+    SeedSelfPaced { email: "graceachieng@example.com", pathway_slug: "language-clubs", status: "completed", progress: 100, enrolled_on: "2026-02-25", completed_days: Some(61) },
+    SeedSelfPaced { email: "tendaimoyo@example.com", pathway_slug: "start-your-career-in-boss-challenge", status: "on-track", progress: 91, enrolled_on: "2026-03-17", completed_days: None },
+    SeedSelfPaced { email: "hawasesay@example.com", pathway_slug: "bitcoin-from-cli", status: "on-track", progress: 73, enrolled_on: "2026-04-08", completed_days: None },
+    SeedSelfPaced { email: "emekaobi@example.com", pathway_slug: "language-clubs", status: "suspended", progress: 20, enrolled_on: "2026-04-29", completed_days: None },
+    SeedSelfPaced { email: "miriamhaile@example.com", pathway_slug: "start-your-career-in-boss-challenge", status: "on-track", progress: 57, enrolled_on: "2026-05-19", completed_days: None },
+    SeedSelfPaced { email: "amaranwosu@example.com", pathway_slug: "bitcoin-from-cli", status: "behind", progress: 44, enrolled_on: "2026-06-23", completed_days: None },
+    SeedSelfPaced { email: "thabomolefe@example.com", pathway_slug: "language-clubs", status: "on-track", progress: 68, enrolled_on: "2026-07-28", completed_days: None },
+    SeedSelfPaced { email: "aishabello@example.com", pathway_slug: "start-your-career-in-boss-challenge", status: "at-risk", progress: 9, enrolled_on: "2026-08-18", completed_days: None },
+    SeedSelfPaced { email: "gloria@example.com", pathway_slug: "language-clubs", status: "on-track", progress: 30, enrolled_on: "2026-09-08", completed_days: None },
+];
+
+/// The self-paced enrolments. All-or-nothing on "no self-paced enrolment
+/// exists yet" — one query on a warm boot — and `ON CONFLICT DO NOTHING` per
+/// row besides. A missing learner or pathway skips its row.
+async fn seed_self_paced_enrolments(tx: &mut sqlx::PgTransaction<'_>) -> Result<(), sqlx::Error> {
+    let seeded = sqlx::query_scalar!(
+        r#"SELECT EXISTS (SELECT 1 FROM enrolments WHERE mode = $1) AS "seeded!""#,
+        MODE_SELF_PACED,
+    )
+    .fetch_one(&mut **tx)
+    .await?;
+    if seeded {
+        return Ok(());
+    }
+
+    let mut created = 0usize;
+    for row in SEED_SELF_PACED {
+        let inserted = sqlx::query_scalar!(
+            r#"INSERT INTO enrolments (user_id, pathway_slug, mode, status, progress,
+                                       enrolled_on, completed_at)
+                    SELECT u.id, p.slug, $3, $4, $5,
+                           $6::text::date + TIME '12:00',
+                           $6::text::date + TIME '12:00' + make_interval(days => $7::int)
+                      FROM users u, pathways p
+                     WHERE u.email = $1 AND p.slug = $2
+               ON CONFLICT (user_id, pathway_slug) DO NOTHING
+                 RETURNING id"#,
+            row.email,
+            row.pathway_slug,
+            MODE_SELF_PACED,
+            row.status,
+            row.progress,
+            row.enrolled_on,
+            row.completed_days,
+        )
+        .fetch_optional(&mut **tx)
+        .await?;
+        created += usize::from(inserted.is_some());
+    }
+
+    if created > 0 {
+        tracing::info!(count = created, "Seeded self-paced enrolments");
+    }
     Ok(())
 }
 

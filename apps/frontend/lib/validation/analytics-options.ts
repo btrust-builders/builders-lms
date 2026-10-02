@@ -34,11 +34,12 @@ export const asAnalyticsTab = (value: string | undefined) =>
 /**
  * The date-range row, drawn on all three frames.
  *
- * Only the first is reachable. Nothing behind the others can filter: no learner
- * carries a timestamp, and there is NO Custom date picker anywhere in the Figma
- * file — Cohorts got one (12489:92490), Analytics did not. So these render as
- * drawn and disabled rather than as hrefs that change nothing, which is the
- * same call the event calendar's Week and Day tabs get.
+ * Only "All time" is reachable, because it is what every figure is: a count
+ * over every enrolment as it stands. The comp selects "Last 7 days", but
+ * nothing records activity to window by, and there is NO Custom date picker
+ * anywhere in the Figma file — Cohorts got one (12489:92490), Analytics did
+ * not. So the rest render as drawn and disabled rather than as hrefs that
+ * change nothing, the same call the event calendar's Week and Day tabs get.
  */
 export const RANGE_TABS = [
   "Last 7 days",
@@ -48,7 +49,14 @@ export const RANGE_TABS = [
   "Custom",
 ] as const;
 
-export const ACTIVE_RANGE = RANGE_TABS[0];
+export const ACTIVE_RANGE = "All time" satisfies (typeof RANGE_TABS)[number];
+
+/**
+ * What an unbacked figure says instead of a number: scores, attendance,
+ * check-ins, last active and module completion are recorded nowhere, and an
+ * invented number on an analytics page is worse than none.
+ */
+export const NOT_TRACKED = "Not tracked yet";
 
 /* ------------------------------- Completion ------------------------------- */
 
@@ -78,14 +86,15 @@ export const COMPLETION_SHORT_THRESHOLD = 55;
 /* --------------------------- Grade distribution --------------------------- */
 
 /**
- * The three buckets, with BOTH boundaries as data rather than as comparisons
- * written out at the call site — so the count, the label and the predicate
- * cannot disagree, and the numbers read the same as the labels beside them.
+ * The three buckets, in the order the card draws them. The boundaries are
+ * counted server-side — `PROGRESS_OUTSTANDING` (90) and `PROGRESS_PASSING`
+ * (70) in `apps/backend/src/models/analytics.rs` — and the labels here state
+ * them, so change both together. "Grade" is progress: no grades are recorded.
  */
 export const GRADE_BUCKETS = [
-  { key: "outstanding", label: "Outstanding (Grade >= 90%)", min: 90, max: 100, bar: "bg-accent-600" },
-  { key: "passing", label: "Passing (Grade 70% - 89%)", min: 70, max: 89, bar: "bg-secondary-600" },
-  { key: "support", label: "Needs Support (< 70% or inactive)", min: 0, max: 69, bar: "bg-red-600" },
+  { key: "outstanding", label: "Outstanding (Grade >= 90%)", bar: "bg-accent-600" },
+  { key: "passing", label: "Passing (Grade 70% - 89%)", bar: "bg-secondary-600" },
+  { key: "support", label: "Needs Support (< 70%)", bar: "bg-red-600" },
 ] as const;
 
 /** Key to bar fill, hoisted — the map is invariant, so it is not per-render. */
@@ -101,9 +110,9 @@ export const GRADE_BUCKET_TONES: Record<string, string> = Object.fromEntries(
  *
  * DELIBERATE, and it diverges from `components/admin/learners-table.tsx`, which
  * prints all five. Collapsing `behind` into "At risk" is what makes this badge
- * agree with `isAtRisk()` in `lib/mock/analytics.ts`, which counts `behind` +
- * `at-risk` for the At-Risk card — a learner the card flags must not read
- * "Behind" in the table beside it.
+ * agree with the At-Risk card, which counts `behind` + `at-risk`
+ * (`DROPOUT_RISK_STATUSES` in the backend) — a learner the card flags must not
+ * read "Behind" in the table beside it.
  *
  * The cost, recorded rather than hidden: the SAME learner reads "Behind"
  * (yellow) on the cohort roster and "At risk" (red) here. Raised with the
@@ -145,9 +154,9 @@ export const CHART = {
    * The comp's own axis reads 1000/750/500/250/50/0 at EQUAL spacing, which is
    * not a scale — 250 to 50 is 200 units in the same distance that 1000 to 750
    * is 250, and 50 to 0 is 50 units in the same distance again. No bar drawn
-   * against it can be read. Replaced with a linear 0..1000 in six even steps.
+   * against it can be read. Replaced with a linear axis in six even steps,
+   * its top scaled to the data — see `chartMax`.
    */
-  max: 1000,
   ticks: 6,
 } as const;
 
@@ -168,23 +177,34 @@ export const barGutter = (BAR_STRIP - CHART.bars * CHART.barWidth) / (CHART.bars
 export const barX = (index: number) =>
   CHART.padLeft + CHART.barPadX + index * (CHART.barWidth + barGutter);
 
-/** A value in 0..max as a height in pixels. Linear — see CHART.max. */
-export const barHeight = (value: number) =>
-  (Math.max(0, value) / CHART.max) * CHART_PLOT_HEIGHT;
+/**
+ * The axis top for a tallest bar of `peak`: the smallest multiple of five
+ * "nice" steps (1, 2 or 5 × 10ⁿ) that holds it, so every rule lands on a
+ * whole number of enrolments. Never below 5, so an empty year still draws a
+ * readable axis.
+ */
+export function chartMax(peak: number) {
+  const intervals = CHART.ticks - 1;
+  const raw = Math.max(1, Math.ceil(peak / intervals));
+  const magnitude = 10 ** Math.floor(Math.log10(raw));
+  const step = [1, 2, 5, 10].map((m) => m * magnitude).find((s) => s >= raw) ?? raw;
+  return step * intervals;
+}
+
+/** A value in 0..max as a height in pixels. Linear. */
+export const barHeight = (value: number, max: number) =>
+  (Math.max(0, value) / max) * CHART_PLOT_HEIGHT;
 
 /** The y of a horizontal rule at `value`, measured from the top of the SVG. */
-export const valueY = (value: number) =>
-  CHART.padTop + CHART_PLOT_HEIGHT - barHeight(value);
+export const valueY = (value: number, max: number) =>
+  CHART.padTop + CHART_PLOT_HEIGHT - barHeight(value, max);
 
-/**
- * The six axis rules, top to bottom: 1000 … 0, each with the y it sits at.
- * Both are static, so they are computed once here rather than three times per
- * tick per render (gridline y1, y2, and the label's y).
- */
-export const CHART_TICKS = Array.from({ length: CHART.ticks }, (_, i) => {
-  const value = CHART.max - (i * CHART.max) / (CHART.ticks - 1);
-  return { value, y: valueY(value) };
-});
+/** The six axis rules, top to bottom: `max` … 0, each with the y it sits at. */
+export const chartTicks = (max: number) =>
+  Array.from({ length: CHART.ticks }, (_, i) => {
+    const value = max - (i * max) / (CHART.ticks - 1);
+    return { value, y: valueY(value, max) };
+  });
 
 /**
  * Two series, not the three the comp stacks.

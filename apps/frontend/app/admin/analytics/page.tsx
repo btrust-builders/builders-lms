@@ -3,9 +3,12 @@ import { AnalyticsTabs } from "@/components/admin/analytics/analytics-tabs";
 import { LiveCohortTab } from "@/components/admin/analytics/live-cohort-tab";
 import { OverviewTab } from "@/components/admin/analytics/overview-tab";
 import { SelfPacedTab } from "@/components/admin/analytics/self-paced-tab";
-import { Download01 } from "@/components/icons";
+import { AlertTriangle, Download01 } from "@/components/icons";
 import { Button } from "@/components/ui/button";
-import { one, type SearchParams } from "@/lib/search-params";
+import { Card } from "@/components/ui/card";
+import { EmptyState } from "@/components/ui/empty-state";
+import { getAnalyticsOverview, getModeAnalytics } from "@/lib/api/analytics";
+import { asPageNumber, one, type SearchParams } from "@/lib/search-params";
 import { requireAdmin } from "@/lib/session";
 import { asAnalyticsTab } from "@/lib/validation/analytics-options";
 
@@ -13,25 +16,41 @@ export const metadata = { title: "Program Analytics" };
 
 /**
  * Program Analytics — Figma "Admin Dashboard > Analytics V2" (12489:92497,
- * 92687, 92890).
+ * 92687, 92890), from `GET /analytics/overview` and
+ * `GET /analytics/learners?mode=`.
  *
  * All three frames carry the SAME name and are three states of one page, not
  * three pages: the segmented pill selects between them, so this is one route
  * with `?tab=`. Narrowed per lesson 43 — `asAnalyticsTab` clamps to `overview`
  * rather than 404ing, because an out-of-range param is a stale link. `?page=`
- * is clamped by the fixture that serves the page and returned on the payload,
- * so it is narrowed exactly once.
+ * is shape-checked here and CLAMPED by the server, which echoes the page it
+ * served.
  *
- * Entirely server-rendered apart from two dialogs and the row kebab; no form,
- * no mutation and no zod anywhere in the band.
+ * Each tab fetches only what it draws, concurrently and with its own
+ * `.catch`: a failure is an inline error, never a confident page of zeros.
+ * Entirely server-rendered apart from two dialogs and the row kebab.
  */
 export default async function AdminAnalyticsPage({ searchParams }: { searchParams: SearchParams }) {
-  // The page guards itself — app/admin/layout.tsx is a backstop, not a gate.
-  await requireAdmin();
-
   const query = await searchParams;
   const tab = asAnalyticsTab(one(query, "tab"));
-  const page = Number(one(query, "page")) || 1;
+  const page = asPageNumber(one(query, "page"));
+
+  // The page guards itself — app/admin/layout.tsx is a backstop, not a gate.
+  // The Self-paced tab also needs the Overview: its Grade Distribution is
+  // programme-wide, as the comp draws it.
+  const [, overview, mode] = await Promise.all([
+    requireAdmin(),
+    tab === "live" ? null : getAnalyticsOverview().catch(() => null),
+    tab === "overview"
+      ? null
+      : getModeAnalytics(tab === "live" ? "live-cohort" : "self-paced", page).catch(() => null),
+  ]);
+
+  const failed = (
+    <Card className="p-6">
+      <EmptyState icon={AlertTriangle} message="Could not load analytics. Refresh to try again." />
+    </Card>
+  );
 
   return (
     <AdminShell
@@ -51,9 +70,15 @@ export default async function AdminAnalyticsPage({ searchParams }: { searchParam
     >
       <AnalyticsTabs active={tab} />
 
-      {tab === "overview" ? <OverviewTab /> : null}
-      {tab === "live" ? <LiveCohortTab page={page} /> : null}
-      {tab === "self-paced" ? <SelfPacedTab page={page} /> : null}
+      {tab === "overview" ? overview ? <OverviewTab data={overview} /> : failed : null}
+      {tab === "live" ? mode ? <LiveCohortTab data={mode} /> : failed : null}
+      {tab === "self-paced" ? (
+        mode ? (
+          <SelfPacedTab data={mode} buckets={overview?.gradeBuckets ?? null} />
+        ) : (
+          failed
+        )
+      ) : null}
     </AdminShell>
   );
 }
