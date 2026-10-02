@@ -86,7 +86,10 @@ async fn group_rows(
         by_group
             .entry(m.group_id)
             .or_default()
-            .push(GroupMemberRefResponse { id: m.id, name: m.name });
+            .push(GroupMemberRefResponse {
+                id: m.id,
+                name: m.name,
+            });
     }
 
     Ok(rows
@@ -140,7 +143,9 @@ pub async fn list_group_members(
     Query(query): Query<LearnerQuery>,
 ) -> Result<Json<LearnerPageResponse>, StatusCode> {
     let group_id = group_id(&state, &slug).await?;
-    roster_page(&state, Roster::Group(group_id), query.page).await.map(Json)
+    roster_page(&state, Roster::Group(group_id), query.page)
+        .await
+        .map(Json)
 }
 
 /// A Discord channel as stored: trimmed, without a leading `#`, no
@@ -153,7 +158,8 @@ fn discord_channel(raw: Option<&str>) -> Result<Option<String>, StatusCode> {
     if channel.is_empty() {
         return Ok(None);
     }
-    if channel.chars().any(char::is_whitespace) || channel.chars().count() > DISCORD_CHANNEL_MAX_LENGTH
+    if channel.chars().any(char::is_whitespace)
+        || channel.chars().count() > DISCORD_CHANNEL_MAX_LENGTH
     {
         return Err(StatusCode::BAD_REQUEST);
     }
@@ -224,11 +230,14 @@ pub async fn create_group(
         return Err(StatusCode::BAD_REQUEST);
     }
 
-    let cohort = sqlx::query!("SELECT id, title FROM cohorts WHERE slug = $1", &req.cohort_slug)
-        .fetch_optional(&state.db)
-        .await
-        .map_err(db_err)?
-        .ok_or(StatusCode::NOT_FOUND)?;
+    let cohort = sqlx::query!(
+        "SELECT id, title FROM cohorts WHERE slug = $1",
+        &req.cohort_slug
+    )
+    .fetch_optional(&state.db)
+    .await
+    .map_err(db_err)?
+    .ok_or(StatusCode::NOT_FOUND)?;
 
     let mut tx = state.db.begin().await.map_err(db_err)?;
     let (group_id, slug) = insert_group(
@@ -384,7 +393,12 @@ pub async fn auto_generate_groups(
     let assigned = enrolments.len() as i32;
 
     tx.commit().await.map_err(db_err)?;
-    tracing::info!(created, assigned, cohorts = touched, "groups auto-generated");
+    tracing::info!(
+        created,
+        assigned,
+        cohorts = touched,
+        "groups auto-generated"
+    );
     Ok(Json(AutoGenerateGroupsResponse {
         created,
         assigned,

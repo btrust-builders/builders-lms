@@ -84,7 +84,9 @@ mod tests {
     fn candidates_skip_reserved_and_fit_the_column() {
         assert_eq!(candidates("history", &["history"])[0], "history-2");
         let long = "a".repeat(80);
-        assert!(candidates(&long, &[]).iter().all(|s| s.len() <= SLUG_MAX_LENGTH));
+        assert!(candidates(&long, &[])
+            .iter()
+            .all(|s| s.len() <= SLUG_MAX_LENGTH));
         assert_eq!(candidates("x", &[]).len(), SLUG_MAX_ATTEMPTS as usize);
         assert!(!candidates("a-".repeat(40).as_str(), &[])[0].ends_with('-'));
     }

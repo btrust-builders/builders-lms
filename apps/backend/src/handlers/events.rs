@@ -232,7 +232,12 @@ mod tests {
 
     #[test]
     fn window_spans_the_data_and_today_with_a_month_of_slack() {
-        let w = month_window(None, d("2026-10-02"), Some(d("2026-07-01")), Some(d("2026-10-14")));
+        let w = month_window(
+            None,
+            d("2026-10-02"),
+            Some(d("2026-07-01")),
+            Some(d("2026-10-14")),
+        );
         assert_eq!(
             w,
             MonthWindow {
@@ -247,7 +252,10 @@ mod tests {
     fn requested_month_is_clamped_and_the_arrows_stop_at_the_bounds() {
         let today = d("2026-10-02");
         let (first, last) = (Some(d("2026-07-01")), Some(d("2026-10-14")));
-        assert_eq!(month_window(Some(d("2026-07-01")), today, first, last).month, d("2026-07-01"));
+        assert_eq!(
+            month_window(Some(d("2026-07-01")), today, first, last).month,
+            d("2026-07-01")
+        );
 
         let late = month_window(Some(d("2030-01-01")), today, first, last);
         assert_eq!((late.month, late.next), (d("2026-11-01"), None));

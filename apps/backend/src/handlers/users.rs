@@ -193,7 +193,11 @@ pub async fn invite_users(
     emails.sort();
     emails.dedup();
 
-    let message = req.message.as_deref().map(str::trim).filter(|m| !m.is_empty());
+    let message = req
+        .message
+        .as_deref()
+        .map(str::trim)
+        .filter(|m| !m.is_empty());
 
     if emails.is_empty()
         || emails.len() > MAX_INVITES

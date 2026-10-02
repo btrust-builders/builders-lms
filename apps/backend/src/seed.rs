@@ -1056,20 +1056,118 @@ struct SeedSelfPaced {
 }
 
 const SEED_SELF_PACED: &[SeedSelfPaced] = &[
-    SeedSelfPaced { email: "samuelmwangi@example.com", pathway_slug: "bitcoin-from-cli", status: "completed", progress: 100, enrolled_on: "2025-10-14", completed_days: Some(52) },
-    SeedSelfPaced { email: "ngozieze@example.com", pathway_slug: "bitcoin-from-cli", status: "on-track", progress: 82, enrolled_on: "2025-11-03", completed_days: None },
-    SeedSelfPaced { email: "yawmensah@example.com", pathway_slug: "language-clubs", status: "on-track", progress: 64, enrolled_on: "2025-12-09", completed_days: None },
-    SeedSelfPaced { email: "leratodlamini@example.com", pathway_slug: "start-your-career-in-boss-challenge", status: "behind", progress: 38, enrolled_on: "2026-01-20", completed_days: None },
-    SeedSelfPaced { email: "ibrahimtraore@example.com", pathway_slug: "bitcoin-from-cli", status: "at-risk", progress: 12, enrolled_on: "2026-02-11", completed_days: None },
-    SeedSelfPaced { email: "graceachieng@example.com", pathway_slug: "language-clubs", status: "completed", progress: 100, enrolled_on: "2026-02-25", completed_days: Some(61) },
-    SeedSelfPaced { email: "tendaimoyo@example.com", pathway_slug: "start-your-career-in-boss-challenge", status: "on-track", progress: 91, enrolled_on: "2026-03-17", completed_days: None },
-    SeedSelfPaced { email: "hawasesay@example.com", pathway_slug: "bitcoin-from-cli", status: "on-track", progress: 73, enrolled_on: "2026-04-08", completed_days: None },
-    SeedSelfPaced { email: "emekaobi@example.com", pathway_slug: "language-clubs", status: "suspended", progress: 20, enrolled_on: "2026-04-29", completed_days: None },
-    SeedSelfPaced { email: "miriamhaile@example.com", pathway_slug: "start-your-career-in-boss-challenge", status: "on-track", progress: 57, enrolled_on: "2026-05-19", completed_days: None },
-    SeedSelfPaced { email: "amaranwosu@example.com", pathway_slug: "bitcoin-from-cli", status: "behind", progress: 44, enrolled_on: "2026-06-23", completed_days: None },
-    SeedSelfPaced { email: "thabomolefe@example.com", pathway_slug: "language-clubs", status: "on-track", progress: 68, enrolled_on: "2026-07-28", completed_days: None },
-    SeedSelfPaced { email: "aishabello@example.com", pathway_slug: "start-your-career-in-boss-challenge", status: "at-risk", progress: 9, enrolled_on: "2026-08-18", completed_days: None },
-    SeedSelfPaced { email: "gloria@example.com", pathway_slug: "language-clubs", status: "on-track", progress: 30, enrolled_on: "2026-09-08", completed_days: None },
+    SeedSelfPaced {
+        email: "samuelmwangi@example.com",
+        pathway_slug: "bitcoin-from-cli",
+        status: "completed",
+        progress: 100,
+        enrolled_on: "2025-10-14",
+        completed_days: Some(52),
+    },
+    SeedSelfPaced {
+        email: "ngozieze@example.com",
+        pathway_slug: "bitcoin-from-cli",
+        status: "on-track",
+        progress: 82,
+        enrolled_on: "2025-11-03",
+        completed_days: None,
+    },
+    SeedSelfPaced {
+        email: "yawmensah@example.com",
+        pathway_slug: "language-clubs",
+        status: "on-track",
+        progress: 64,
+        enrolled_on: "2025-12-09",
+        completed_days: None,
+    },
+    SeedSelfPaced {
+        email: "leratodlamini@example.com",
+        pathway_slug: "start-your-career-in-boss-challenge",
+        status: "behind",
+        progress: 38,
+        enrolled_on: "2026-01-20",
+        completed_days: None,
+    },
+    SeedSelfPaced {
+        email: "ibrahimtraore@example.com",
+        pathway_slug: "bitcoin-from-cli",
+        status: "at-risk",
+        progress: 12,
+        enrolled_on: "2026-02-11",
+        completed_days: None,
+    },
+    SeedSelfPaced {
+        email: "graceachieng@example.com",
+        pathway_slug: "language-clubs",
+        status: "completed",
+        progress: 100,
+        enrolled_on: "2026-02-25",
+        completed_days: Some(61),
+    },
+    SeedSelfPaced {
+        email: "tendaimoyo@example.com",
+        pathway_slug: "start-your-career-in-boss-challenge",
+        status: "on-track",
+        progress: 91,
+        enrolled_on: "2026-03-17",
+        completed_days: None,
+    },
+    SeedSelfPaced {
+        email: "hawasesay@example.com",
+        pathway_slug: "bitcoin-from-cli",
+        status: "on-track",
+        progress: 73,
+        enrolled_on: "2026-04-08",
+        completed_days: None,
+    },
+    SeedSelfPaced {
+        email: "emekaobi@example.com",
+        pathway_slug: "language-clubs",
+        status: "suspended",
+        progress: 20,
+        enrolled_on: "2026-04-29",
+        completed_days: None,
+    },
+    SeedSelfPaced {
+        email: "miriamhaile@example.com",
+        pathway_slug: "start-your-career-in-boss-challenge",
+        status: "on-track",
+        progress: 57,
+        enrolled_on: "2026-05-19",
+        completed_days: None,
+    },
+    SeedSelfPaced {
+        email: "amaranwosu@example.com",
+        pathway_slug: "bitcoin-from-cli",
+        status: "behind",
+        progress: 44,
+        enrolled_on: "2026-06-23",
+        completed_days: None,
+    },
+    SeedSelfPaced {
+        email: "thabomolefe@example.com",
+        pathway_slug: "language-clubs",
+        status: "on-track",
+        progress: 68,
+        enrolled_on: "2026-07-28",
+        completed_days: None,
+    },
+    SeedSelfPaced {
+        email: "aishabello@example.com",
+        pathway_slug: "start-your-career-in-boss-challenge",
+        status: "at-risk",
+        progress: 9,
+        enrolled_on: "2026-08-18",
+        completed_days: None,
+    },
+    SeedSelfPaced {
+        email: "gloria@example.com",
+        pathway_slug: "language-clubs",
+        status: "on-track",
+        progress: 30,
+        enrolled_on: "2026-09-08",
+        completed_days: None,
+    },
 ];
 
 /// The self-paced enrolments. All-or-nothing on "no self-paced enrolment
@@ -1637,17 +1735,83 @@ struct SeedGroup {
 }
 
 const SEED_GROUPS: &[SeedGroup] = &[
-    SeedGroup { cohort_title: "MB - Cohort 1", name: "Homegroup A", capacity: 7, discord: Some("mb-cohort1-a"), scheduled: true },
-    SeedGroup { cohort_title: "MB - Cohort 1", name: "Homegroup B", capacity: 8, discord: Some("mb-cohort1-b"), scheduled: true },
-    SeedGroup { cohort_title: "MB - Cohort 1", name: "Homegroup C", capacity: 10, discord: None, scheduled: true },
-    SeedGroup { cohort_title: "MB - Cohort 1", name: "Homegroup D", capacity: 8, discord: Some("mb-cohort1-d"), scheduled: true },
-    SeedGroup { cohort_title: "MB - Cohort 1", name: "Homegroup E", capacity: 7, discord: None, scheduled: true },
-    SeedGroup { cohort_title: "BC - Cohort 2", name: "Homegroup A", capacity: 8, discord: Some("bc-cohort2-a"), scheduled: false },
-    SeedGroup { cohort_title: "BC - Cohort 2", name: "Homegroup B", capacity: 12, discord: None, scheduled: false },
-    SeedGroup { cohort_title: "RB - Cohort 1", name: "Homegroup A", capacity: 6, discord: None, scheduled: false },
-    SeedGroup { cohort_title: "LC - Cohort 3", name: "Homegroup A", capacity: 5, discord: Some("lc-cohort3-a"), scheduled: false },
-    SeedGroup { cohort_title: "LC - Cohort 3", name: "Homegroup B", capacity: 3, discord: None, scheduled: false },
-    SeedGroup { cohort_title: "SB - Cohort 1", name: "Homegroup A", capacity: 5, discord: None, scheduled: false },
+    SeedGroup {
+        cohort_title: "MB - Cohort 1",
+        name: "Homegroup A",
+        capacity: 7,
+        discord: Some("mb-cohort1-a"),
+        scheduled: true,
+    },
+    SeedGroup {
+        cohort_title: "MB - Cohort 1",
+        name: "Homegroup B",
+        capacity: 8,
+        discord: Some("mb-cohort1-b"),
+        scheduled: true,
+    },
+    SeedGroup {
+        cohort_title: "MB - Cohort 1",
+        name: "Homegroup C",
+        capacity: 10,
+        discord: None,
+        scheduled: true,
+    },
+    SeedGroup {
+        cohort_title: "MB - Cohort 1",
+        name: "Homegroup D",
+        capacity: 8,
+        discord: Some("mb-cohort1-d"),
+        scheduled: true,
+    },
+    SeedGroup {
+        cohort_title: "MB - Cohort 1",
+        name: "Homegroup E",
+        capacity: 7,
+        discord: None,
+        scheduled: true,
+    },
+    SeedGroup {
+        cohort_title: "BC - Cohort 2",
+        name: "Homegroup A",
+        capacity: 8,
+        discord: Some("bc-cohort2-a"),
+        scheduled: false,
+    },
+    SeedGroup {
+        cohort_title: "BC - Cohort 2",
+        name: "Homegroup B",
+        capacity: 12,
+        discord: None,
+        scheduled: false,
+    },
+    SeedGroup {
+        cohort_title: "RB - Cohort 1",
+        name: "Homegroup A",
+        capacity: 6,
+        discord: None,
+        scheduled: false,
+    },
+    SeedGroup {
+        cohort_title: "LC - Cohort 3",
+        name: "Homegroup A",
+        capacity: 5,
+        discord: Some("lc-cohort3-a"),
+        scheduled: false,
+    },
+    SeedGroup {
+        cohort_title: "LC - Cohort 3",
+        name: "Homegroup B",
+        capacity: 3,
+        discord: None,
+        scheduled: false,
+    },
+    SeedGroup {
+        cohort_title: "SB - Cohort 1",
+        name: "Homegroup A",
+        capacity: 5,
+        discord: None,
+        scheduled: false,
+    },
 ];
 
 /// Groups, and their members.
@@ -1664,12 +1828,14 @@ async fn seed_groups(tx: &mut sqlx::PgTransaction<'_>) -> Result<(), sqlx::Error
         .iter()
         .map(|group| slugify(&format!("{} {}", group.cohort_title, group.name), "group"))
         .collect();
-    let existing: std::collections::HashSet<String> =
-        sqlx::query_scalar!("SELECT slug FROM cohort_groups WHERE slug = ANY($1)", &slugs)
-            .fetch_all(&mut **tx)
-            .await?
-            .into_iter()
-            .collect();
+    let existing: std::collections::HashSet<String> = sqlx::query_scalar!(
+        "SELECT slug FROM cohort_groups WHERE slug = ANY($1)",
+        &slugs
+    )
+    .fetch_all(&mut **tx)
+    .await?
+    .into_iter()
+    .collect();
     let mut created = 0usize;
 
     for (group, slug) in SEED_GROUPS.iter().zip(&slugs) {

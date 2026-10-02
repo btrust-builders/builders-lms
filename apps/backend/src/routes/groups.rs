@@ -20,5 +20,8 @@ pub fn group_routes() -> Router<AppState> {
         .route("/groups/{slug}", get(get_group).delete(delete_group))
         .route("/groups/{slug}/members", get(list_group_members))
         .route("/groups/{slug}/members/remove", post(remove_group_members))
-        .route("/cohorts/{slug}/learner-options", get(list_cohort_learner_options))
+        .route(
+            "/cohorts/{slug}/learner-options",
+            get(list_cohort_learner_options),
+        )
 }

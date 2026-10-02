@@ -19,8 +19,17 @@ pub fn cohort_routes() -> Router<AppState> {
         .route("/cohorts", get(list_cohorts).post(create_cohort))
         .route("/cohorts/{slug}", get(get_cohort).patch(update_cohort))
         .route("/cohorts/{slug}/learners", get(list_cohort_learners))
-        .route("/cohorts/{slug}/learners/export", get(export_cohort_learners))
-        .route("/cohorts/{slug}/learners/remove", post(remove_cohort_learners))
-        .route("/cohorts/{slug}/faculty/{id}", delete(remove_cohort_faculty))
+        .route(
+            "/cohorts/{slug}/learners/export",
+            get(export_cohort_learners),
+        )
+        .route(
+            "/cohorts/{slug}/learners/remove",
+            post(remove_cohort_learners),
+        )
+        .route(
+            "/cohorts/{slug}/faculty/{id}",
+            delete(remove_cohort_faculty),
+        )
         .route("/faculty", get(list_faculty))
 }

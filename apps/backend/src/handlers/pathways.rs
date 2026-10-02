@@ -9,10 +9,10 @@ use crate::middleware::auth::AdminUser;
 use crate::models::enrolment::{percent, DROPOUT_RISK_STATUSES};
 use crate::models::overview::{MAX_OBJECTIVES, OBJECTIVE_MAX_LENGTH};
 use crate::models::pathway::{
-    CreatePathwayRequest, ModeStatsResponse, PathwayDetailResponse,
-    PathwayResponse, UpdatePathwayRequest, DESCRIPTION_MAX_LENGTH, ENGAGEMENT_MODES, MAX_DURATION_WEEKS,
-    MIN_DURATION_WEEKS, MODE_LIVE_COHORT, MODE_SELF_PACED, PATHWAY_LEVELS, PATHWAY_STATUSES, RESERVED_SLUGS,
-    STATUS_DRAFT, TITLE_MAX_LENGTH,
+    CreatePathwayRequest, ModeStatsResponse, PathwayDetailResponse, PathwayResponse,
+    UpdatePathwayRequest, DESCRIPTION_MAX_LENGTH, ENGAGEMENT_MODES, MAX_DURATION_WEEKS,
+    MIN_DURATION_WEEKS, MODE_LIVE_COHORT, MODE_SELF_PACED, PATHWAY_LEVELS, PATHWAY_STATUSES,
+    RESERVED_SLUGS, STATUS_DRAFT, TITLE_MAX_LENGTH,
 };
 use crate::services::slug::{candidates, slugify};
 use crate::AppState;

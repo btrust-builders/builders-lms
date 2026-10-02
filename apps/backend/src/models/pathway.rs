@@ -52,7 +52,6 @@ pub const DESCRIPTION_MAX_LENGTH: usize = 100;
 pub const MIN_DURATION_WEEKS: i32 = 1;
 pub const MAX_DURATION_WEEKS: i32 = 52;
 
-
 /// One card in the Academy Pathways grid — the API shape of `Pathway` in
 /// `apps/frontend/lib/types/pathways.ts`.
 ///

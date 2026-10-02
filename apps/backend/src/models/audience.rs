@@ -15,7 +15,9 @@ pub const AUDIENCE_LABELS: [&str; 6] = [
 /// "All users" alone — it already includes everyone.
 pub fn valid_audience(audience: &[String]) -> bool {
     !audience.is_empty()
-        && audience.iter().all(|a| AUDIENCE_LABELS.contains(&a.as_str()))
+        && audience
+            .iter()
+            .all(|a| AUDIENCE_LABELS.contains(&a.as_str()))
         && (audience.len() == 1 || !audience.iter().any(|a| a == AUDIENCE_LABELS[0]))
 }
 

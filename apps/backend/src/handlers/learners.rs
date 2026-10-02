@@ -7,12 +7,12 @@ use serde::Deserialize;
 use uuid::Uuid;
 
 use crate::handlers::curriculum::db_err;
+use crate::handlers::pagination::page_window;
 use crate::middleware::auth::AdminUser;
 use crate::models::enrolment::{
     DeleteEnrolmentsRequest, LearnerPageResponse, LearnerResponse, UpdateEnrolmentRequest,
     LEARNERS_PAGE_SIZE, LEARNER_STATUSES,
 };
-use crate::handlers::pagination::page_window;
 use crate::AppState;
 
 /// `?page=`, optional — on every paged roster route.
@@ -63,10 +63,22 @@ struct RosterFilters<'a> {
 impl<'a> Roster<'a> {
     fn filters(self) -> RosterFilters<'a> {
         match self {
-            Roster::Pathway(slug) => RosterFilters { pathway: Some(slug), ..Default::default() },
-            Roster::Cohort(id) => RosterFilters { cohort: Some(id), ..Default::default() },
-            Roster::Group(id) => RosterFilters { group: Some(id), ..Default::default() },
-            Roster::Mode(mode) => RosterFilters { mode: Some(mode), ..Default::default() },
+            Roster::Pathway(slug) => RosterFilters {
+                pathway: Some(slug),
+                ..Default::default()
+            },
+            Roster::Cohort(id) => RosterFilters {
+                cohort: Some(id),
+                ..Default::default()
+            },
+            Roster::Group(id) => RosterFilters {
+                group: Some(id),
+                ..Default::default()
+            },
+            Roster::Mode(mode) => RosterFilters {
+                mode: Some(mode),
+                ..Default::default()
+            },
         }
     }
 }
@@ -181,7 +193,9 @@ pub async fn list_learners(
     Path(slug): Path<String>,
     Query(query): Query<LearnerQuery>,
 ) -> Result<Json<LearnerPageResponse>, StatusCode> {
-    roster_page(&state, Roster::Pathway(&slug), query.page).await.map(Json)
+    roster_page(&state, Roster::Pathway(&slug), query.page)
+        .await
+        .map(Json)
 }
 
 /// The selected rows of a pathway's roster, for the CSV export.
@@ -192,7 +206,9 @@ pub async fn export_learners(
     Query(query): Query<ExportQuery>,
 ) -> Result<Json<Vec<LearnerResponse>>, StatusCode> {
     let ids = parse_id_list(query.ids.as_deref())?;
-    roster_export(&state, Roster::Pathway(&slug), &ids).await.map(Json)
+    roster_export(&state, Roster::Pathway(&slug), &ids)
+        .await
+        .map(Json)
 }
 
 /// `?ids=a,b,c` to UUIDs: empty for absent or blank, 400 for any malformed

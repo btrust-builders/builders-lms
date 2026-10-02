@@ -18,8 +18,7 @@ use crate::models::cohort::{
     MAX_FACULTY_PER_COHORT, MIN_COHORT_CAPACITY, RESERVED_COHORT_SLUGS,
 };
 use crate::models::enrolment::{
-    percent, DeleteEnrolmentsRequest, LearnerPageResponse, LearnerResponse,
-    DROPOUT_RISK_STATUSES,
+    percent, DeleteEnrolmentsRequest, LearnerPageResponse, LearnerResponse, DROPOUT_RISK_STATUSES,
 };
 use crate::models::user::{PersonOptionResponse, ROLE_INSTRUCTOR};
 use crate::services::slug::{candidates, slugify};
@@ -93,15 +92,18 @@ async fn cohort_rows(
 
     let mut by_cohort: HashMap<Uuid, Vec<CohortFacultyResponse>> = HashMap::new();
     for f in faculty {
-        by_cohort.entry(f.cohort_id).or_default().push(CohortFacultyResponse {
-            id: f.id,
-            user_id: f.user_id,
-            name: f.name,
-            handle: f.handle,
-            role: f.role,
-            status: f.status,
-            added_on: f.added_on,
-        });
+        by_cohort
+            .entry(f.cohort_id)
+            .or_default()
+            .push(CohortFacultyResponse {
+                id: f.id,
+                user_id: f.user_id,
+                name: f.name,
+                handle: f.handle,
+                role: f.role,
+                status: f.status,
+                added_on: f.added_on,
+            });
     }
 
     Ok(rows
@@ -302,7 +304,9 @@ pub async fn list_cohort_learners(
     Query(query): Query<LearnerQuery>,
 ) -> Result<Json<LearnerPageResponse>, StatusCode> {
     let cohort_id = cohort_id(&state, &slug).await?;
-    roster_page(&state, Roster::Cohort(cohort_id), query.page).await.map(Json)
+    roster_page(&state, Roster::Cohort(cohort_id), query.page)
+        .await
+        .map(Json)
 }
 
 /// The selected roster rows, unpaged, for the CSV export.
@@ -314,7 +318,9 @@ pub async fn export_cohort_learners(
 ) -> Result<Json<Vec<LearnerResponse>>, StatusCode> {
     let ids = parse_id_list(query.ids.as_deref())?;
     let cohort_id = cohort_id(&state, &slug).await?;
-    roster_export(&state, Roster::Cohort(cohort_id), &ids).await.map(Json)
+    roster_export(&state, Roster::Cohort(cohort_id), &ids)
+        .await
+        .map(Json)
 }
 
 /// Take learners OUT OF THE COHORT. Their pathway enrolment survives — this

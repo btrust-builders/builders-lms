@@ -52,12 +52,15 @@ pub async fn list_integrations(
 
     let mut by_provider: HashMap<String, Vec<IntegrationEventResponse>> = HashMap::new();
     for e in events {
-        by_provider.entry(e.provider).or_default().push(IntegrationEventResponse {
-            id: e.id,
-            action: e.action,
-            actor: e.actor,
-            created_at: e.created_at,
-        });
+        by_provider
+            .entry(e.provider)
+            .or_default()
+            .push(IntegrationEventResponse {
+                id: e.id,
+                action: e.action,
+                actor: e.actor,
+                created_at: e.created_at,
+            });
     }
 
     Ok(Json(
@@ -128,7 +131,11 @@ pub async fn disconnect_integration(
         .fetch_one(&mut *tx)
         .await
         .map_err(db_err)?;
-        return Err(if known { StatusCode::CONFLICT } else { StatusCode::NOT_FOUND });
+        return Err(if known {
+            StatusCode::CONFLICT
+        } else {
+            StatusCode::NOT_FOUND
+        });
     }
 
     log_event(&mut tx, &provider, ACTION_DISCONNECTED, admin.id).await?;
