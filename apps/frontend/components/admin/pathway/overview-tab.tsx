@@ -261,10 +261,6 @@ function FacultyCard({ faculty }: { faculty: PathwayOverview["faculty"] }) {
                   <Button variant="secondary" size="sm" disabled>
                     Send Message
                   </Button>
-                  {/* Stays disabled: the cohort screen's faculty kebab is live,
-                      but PathwayOverview.faculty lives inside the shared
-                      LIVE_COHORT fixture object, so a delete here would remove
-                      the person from every pathway that resolves to it. */}
                   <Button
                     variant="ghost"
                     size="icon-sm"

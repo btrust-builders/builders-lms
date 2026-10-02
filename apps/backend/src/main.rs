@@ -113,6 +113,7 @@ async fn main() {
     let app = Router::new()
         .route("/health", get(health))
         .merge(api::routes::auth::auth_routes())
+        .merge(api::routes::catalogue::catalogue_routes())
         .merge(api::routes::admin_routes(state.clone()))
         .with_state(state.clone())
         .layer(cors)

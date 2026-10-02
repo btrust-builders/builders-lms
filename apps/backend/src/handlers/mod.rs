@@ -1,5 +1,6 @@
 pub mod analytics;
 pub mod auth;
+pub mod catalogue;
 pub mod cohorts;
 pub mod curriculum;
 pub mod dashboard;

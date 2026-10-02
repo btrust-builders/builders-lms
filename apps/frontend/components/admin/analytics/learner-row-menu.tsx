@@ -13,10 +13,9 @@ import { Button } from "@/components/ui/button";
  *  - "View profile" has no destination. There is no `/admin/users/[id]` route
  *    and no learner-detail frame anywhere on the board; session 4 disabled the
  *    same item on the same missing screen.
- *  - "GitHub Link" / "Discord Link" are copy affordances over a value that does
- *    not exist. `LearnerRow` does carry `githubHandle` and `discordHandle`, but
- *    they are fixture strings derived from the name, not real accounts, so
- *    copying one puts a fabricated handle on the admin's clipboard.
+ *  - "GitHub Link" / "Discord Link" copy a handle, and nothing verifies one:
+ *    a handle is whatever was typed at onboarding (or seeded), not a linked
+ *    account.
  *  - "Message" has no messaging surface, the same call the cohort and group
  *    "Send Message" items get.
  *  - "Resolve Flag" / "Flag Concern" describe a learner-flag state machine with

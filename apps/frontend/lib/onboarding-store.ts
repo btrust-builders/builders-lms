@@ -30,6 +30,9 @@ export interface OnboardingData {
   email: string;
   fullName: string;
   pathway: string;
+  /** The pathway's title, resolved at step 1 from the catalogue so the later
+      steps can name it without fetching it again. */
+  pathwayTitle: string;
   engagementMode: string;
   country: string;
   /** Display name for `country`, resolved at step 1 so the Confirm step does
@@ -54,6 +57,7 @@ export const EMPTY_ONBOARDING: OnboardingData = {
   email: "",
   fullName: "",
   pathway: "",
+  pathwayTitle: "",
   engagementMode: "",
   country: "",
   countryName: "",

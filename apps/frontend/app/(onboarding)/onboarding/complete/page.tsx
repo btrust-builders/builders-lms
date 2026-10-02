@@ -2,7 +2,7 @@
 
 import { useEffect } from "react";
 import { SuccessScreen } from "@/components/ui/success-screen";
-import { engagementModeLabel, pathwayLabel } from "@/lib/data/pathways";
+import { engagementModeLabel } from "@/lib/data/pathways";
 import { useOnboarding } from "@/components/onboarding/use-onboarding";
 import { clearPersistedDraft } from "@/lib/onboarding-store";
 
@@ -24,7 +24,7 @@ export default function OnboardingCompletePage() {
     clearPersistedDraft();
   }, []);
 
-  const pathway = data.pathway ? pathwayLabel(data.pathway) : "";
+  const pathway = data.pathwayTitle || data.pathway;
   const mode = data.engagementMode ? engagementModeLabel(data.engagementMode) : "";
   const description =
     pathway && mode

@@ -5,6 +5,7 @@ use crate::AppState;
 
 pub mod analytics;
 pub mod auth;
+pub mod catalogue;
 pub mod cohorts;
 pub mod dashboard;
 pub mod events;

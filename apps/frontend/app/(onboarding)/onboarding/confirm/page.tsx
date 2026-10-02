@@ -8,7 +8,7 @@ import { SummaryCard, type SummaryItem } from "@/components/ui/summary-card";
 import { TextLink } from "@/components/ui/text-link";
 import { StepShell } from "@/components/onboarding/step-shell";
 import { useOnboarding, useStepGuard } from "@/components/onboarding/use-onboarding";
-import { engagementModeLabel, pathwayLabel } from "@/lib/data/pathways";
+import { engagementModeLabel } from "@/lib/data/pathways";
 
 // The country and time-zone display labels are resolved at step 1 and carried
 // in the draft, so this screen does not pull the 280- and 418-entry data
@@ -28,7 +28,7 @@ export default function OnboardingConfirmPage() {
   const items: SummaryItem[] = [
     { label: "Email", value: data.email },
     { label: "Full Name", value: data.fullName },
-    { label: "Pathway", value: pathwayLabel(data.pathway) },
+    { label: "Pathway", value: data.pathwayTitle || data.pathway },
     { label: "Engagement Mode", value: engagementModeLabel(data.engagementMode) },
     {
       label: "Country",

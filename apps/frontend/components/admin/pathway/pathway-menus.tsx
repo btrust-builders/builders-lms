@@ -303,8 +303,7 @@ export function PublishMenu({ pathwayId }: { pathwayId: string }) {
  * button sits in the card header while the checkboxes live in the table.
  *
  * Two of the four items work. Export asks the server for CSV text and hands it
- * to the browser — no file storage needed, and no round trip of bytes. Delete
- * goes through the fixtures like every other write here.
+ * to the browser — no file storage needed, and no round trip of bytes.
  * Assign pathway and Change role each need a value, so they need a picker
  * dialog, and they stay disabled until there is one.
  */

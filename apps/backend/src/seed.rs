@@ -1,4 +1,4 @@
-//! Test users for dev and staging.
+//! Seed data for dev and staging: the pathway catalogue and test content.
 //!
 //! ## Why this exists
 //!
@@ -9,21 +9,17 @@
 //!
 //! ## What it will and will not touch
 //!
-//! Accounts and the pathway catalogue — the two tables the schema has. Both
-//! are things the frontend cannot fake for itself: nobody can sign in to a
-//! fresh database, and `/admin/pathways` now renders rows rather than
-//! `lib/mock/pathways.ts`, so an unseeded database draws an empty grid under a
-//! "0 pathways" badge.
+//! Nothing at all in production: its catalogue is whatever admins create, and
+//! the onboarding picker lists only what they publish.
 //!
-//! The six pathways here are a transcription of that fixture, which stays in
-//! the repo and stays authoritative for everything else: only the LIST moved.
-//! The pathway detail page, its curriculum, learners, overview and stats are
-//! still mock, and so are the admin dashboard's pathway tile and the cohorts
-//! pathway dropdown. Cohorts, groups, notices and events have tables now
-//! (`seed_cohorts`, `seed_groups`, `seed_notices`, `seed_events`), and
-//! Analytics counts the enrolments these seed — self-paced ones included
-//! (`seed_self_paced_enrolments`); what remains in the frontend's own process
-//! memory is in `apps/frontend/lib/mock/*`.
+//! **The pathway catalogue** (`seed_catalogue`), which the onboarding picker
+//! reads through `GET /catalogue/pathways`. It runs once: if `pathways` holds
+//! ANY row it does nothing, so a catalogue someone has curated is never
+//! touched, and a deleted seed pathway is not resurrected on the next boot.
+//!
+//! **The test content**: accounts, learners, curriculum, enrolments, cohorts,
+//! groups, notices and events — what every admin screen reads, all of it from
+//! tables now (no screen reads a frontend fixture any more).
 //!
 //! ## The guards, and why each is load-bearing
 //!
@@ -31,13 +27,10 @@
 //!    `APP_ENV` falls back to `Local` and a deny-list would then seed a
 //!    misconfigured production box.
 //! 2. `SEED_PASSWORD` unset means skip — THE ACCOUNTS. It does not gate the
-//!    pathway catalogue, which needs no password, so a box with a misspelled
-//!    `APP_ENV` would get six pathway rows on guard 1 alone. A deliberate
-//!    trade: those rows are public, non-privileged content on fixed slugs,
-//!    `ON CONFLICT DO NOTHING` means they can never overwrite a real pathway,
-//!    and gating a catalogue on a password variable would make
-//!    `SEED_PASSWORD` mean two unrelated things. An account carrying the admin
-//!    role deserves a second guard; a draft pathway does not.
+//!    catalogue or the rest of the dev content, which need no password: gating learners and
+//!    cohorts on a password variable would make `SEED_PASSWORD` mean two
+//!    unrelated things. An account carrying the admin role deserves a second
+//!    guard; a fictional learner does not.
 //!
 //!    For accounts it is the guard that actually
 //!    protects a production database, and it is worth being precise about why:
@@ -159,6 +152,10 @@ pub async fn run(pool: &PgPool, cfg: &Config) {
         return;
     }
 
+    if let Err(err) = seed_catalogue(pool).await {
+        tracing::error!(error = %err, "Seeding the pathway catalogue failed; continuing without it");
+    }
+
     if let Err(err) = seed(pool, cfg).await {
         // Deliberately not fatal — see guard 4.
         tracing::error!(error = %err, "Seeding failed; continuing without it");
@@ -181,11 +178,10 @@ async fn seed(pool: &PgPool, cfg: &Config) -> Result<(), sqlx::Error> {
         return Ok(());
     }
 
-    // All unconditional: none of this needs a password, and an unseeded
-    // database draws an empty grid, an empty curriculum and a "0 users"
-    // roster. Order matters — curriculum needs its pathway, enrolments need
+    // None of this needs a password, and an unseeded database draws an empty
+    // curriculum and a "0 users" roster. Order matters — curriculum needs its
+    // pathway (seeded by `seed_catalogue`, which ran first), enrolments need
     // both their learner and their pathway.
-    seed_pathways(&mut tx).await?;
     seed_curriculum(&mut tx).await?;
     seed_faculty_users(&mut tx).await?;
     seed_learners(&mut tx).await?;
@@ -256,8 +252,8 @@ async fn seed_users(tx: &mut sqlx::PgTransaction<'_>, password: &str) -> Result<
     for user in missing {
         let roles: Vec<String> = user.roles.iter().map(|r| r.to_string()).collect();
 
-        // `ON CONFLICT` as well as the filter above: another replica may have
-        // inserted between the two.
+        // `ON CONFLICT` as well as the emptiness check: the lock makes a race
+        // unlikely, and this makes it harmless.
         let inserted = sqlx::query_scalar!(
             r#"INSERT INTO users (email, name, password_hash, roles)
                VALUES ($1, $2, $3, $4)
@@ -370,30 +366,47 @@ const SEED_PATHWAYS: &[SeedPathway] = &[
     },
 ];
 
+/// The pathway catalogue — its own locked transaction, ahead of the test
+/// content, so its "only into an empty table" rule stands apart from the
+/// per-row top-ups the other passes do. See the module docs.
+async fn seed_catalogue(pool: &PgPool) -> Result<(), sqlx::Error> {
+    let mut tx = pool.begin().await?;
+
+    let locked: bool = sqlx::query_scalar!("SELECT pg_try_advisory_xact_lock($1)", SEED_LOCK_KEY)
+        .fetch_one(&mut *tx)
+        .await?
+        .unwrap_or(false);
+    if !locked {
+        tracing::info!("Another process holds the seed lock; skipping the catalogue");
+        return Ok(());
+    }
+
+    seed_pathways(&mut tx).await?;
+    tx.commit().await?;
+    Ok(())
+}
+
+/// The six pathways, only into an EMPTY table. Any row at all means the
+/// catalogue exists — seeded earlier, or built by an admin — and is left
+/// exactly as it is: no top-up of missing slugs, no resurrecting a pathway
+/// someone deleted. One query on every later boot.
 async fn seed_pathways(tx: &mut sqlx::PgTransaction<'_>) -> Result<(), sqlx::Error> {
-    let slugs: Vec<&str> = SEED_PATHWAYS.iter().map(|p| p.slug).collect();
-    let existing: std::collections::HashSet<String> = sqlx::query_scalar!(
-        "SELECT slug FROM pathways WHERE slug = ANY($1)",
-        &slugs as &[&str]
-    )
-    .fetch_all(&mut **tx)
-    .await?
-    .into_iter()
-    .collect();
+    let any = sqlx::query_scalar!(r#"SELECT EXISTS (SELECT 1 FROM pathways) AS "any!""#)
+        .fetch_one(&mut **tx)
+        .await?;
+    if any {
+        return Ok(());
+    }
 
     let mut created = Vec::new();
 
     for (index, pathway) in SEED_PATHWAYS.iter().enumerate() {
-        if existing.contains(pathway.slug) {
-            continue;
-        }
-
         let modes: Vec<String> = pathway.modes.iter().map(|m| m.to_string()).collect();
         let cover_url = format!("/images/pathways/{}.webp", pathway.slug);
         let age_minutes = index as i32;
 
-        // `ON CONFLICT` as well as the filter above: another replica may have
-        // inserted between the two.
+        // `ON CONFLICT` as well as the emptiness check: the lock makes a race
+        // unlikely, and this makes it harmless.
         let inserted = sqlx::query_scalar!(
             r#"INSERT INTO pathways (slug, title, description, level, status,
                                      duration_weeks, modes, cover_url,

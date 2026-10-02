@@ -177,3 +177,14 @@ pub struct UpdatePathwayRequest {
     #[serde(default)]
     pub status: Option<String>,
 }
+
+/// A pathway as the public onboarding picker offers it — the slug the form
+/// submits and the title it shows. Published pathways only: a draft is not
+/// something an applicant can join.
+#[derive(Debug, Serialize, ts_rs::TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct PathwayOptionResponse {
+    pub slug: String,
+    pub title: String,
+}

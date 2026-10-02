@@ -48,6 +48,7 @@ export type { CreateNoticeRequest } from "./CreateNoticeRequest";
 export type { EventResponse } from "./EventResponse";
 export type { EventCalendarResponse } from "./EventCalendarResponse";
 export type { CreateEventRequest } from "./CreateEventRequest";
+export type { PathwayOptionResponse } from "./PathwayOptionResponse";
 export type { DashboardResponse } from "./DashboardResponse";
 export type { PathwayLearnersResponse } from "./PathwayLearnersResponse";
 export type { IntegrationResponse } from "./IntegrationResponse";
