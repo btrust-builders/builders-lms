@@ -58,7 +58,9 @@ export function buttonClasses({
     // borders inside the box (48px tall including the 1px stroke) whereas CSS
     // adds them outside, so `py-3` + a 24px line-height would render 50px.
     "inline-flex items-center justify-center gap-2 rounded-lg border",
-    "font-medium",
+    // Every size is one fixed-height line, so a label that wraps spills out
+    // of the box instead of growing it. Never wrap.
+    "font-medium whitespace-nowrap",
     "transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-secondary-500",
     "disabled:pointer-events-none disabled:opacity-50",
     SIZES[size],
