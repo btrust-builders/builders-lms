@@ -19,9 +19,9 @@
 //! the repo and stays authoritative for everything else: only the LIST moved.
 //! The pathway detail page, its curriculum, learners, overview and stats are
 //! still mock, and so are the admin dashboard's pathway tile, the cohorts
-//! pathway dropdown and `lib/mock/analytics.ts`. Every cohort, group, notice
-//! and event on the admin screens still lives in the frontend's own process
-//! memory (`apps/frontend/lib/mock/*`) with no table behind it.
+//! pathway dropdown and `lib/mock/analytics.ts`. Cohorts and groups have
+//! tables now (`seed_cohorts`, `seed_groups`); notices and events still live
+//! in the frontend's own process memory (`apps/frontend/lib/mock/*`).
 //!
 //! ## The guards, and why each is load-bearing
 //!
@@ -188,9 +188,12 @@ async fn seed(pool: &PgPool, cfg: &Config) -> Result<(), sqlx::Error> {
     seed_faculty_users(&mut tx).await?;
     seed_learners(&mut tx).await?;
     seed_enrolments(&mut tx).await?;
-    // After the enrolments, not before: breakout groups are derived from the
-    // homegroups those rows carry.
+    // After the enrolments it places into "MB - Cohort 1", and after the
+    // faculty accounts it assigns.
+    seed_cohorts(&mut tx).await?;
     seed_overview(&mut tx).await?;
+    // After the cohorts its groups belong to.
+    seed_groups(&mut tx).await?;
 
     // Guard 2 covers accounts only — see the module docs.
     match cfg.seed_password.as_deref() {
@@ -997,16 +1000,18 @@ async fn seed_enrolments(tx: &mut sqlx::PgTransaction<'_>) -> Result<(), sqlx::E
         // self-paced tab therefore shows the empty state the design already
         // draws, and the header reads live 7 / self 0 / total 7 from real rows.
         let inserted = sqlx::query_scalar!(
+            // No group here: groups belong to cohorts, which are seeded after
+            // this. `seed_groups` places each learner by `learner.homegroup`.
             r#"INSERT INTO enrolments (user_id, pathway_slug, mode, status, progress,
-                                       homegroup, enrolled_on, completed_at)
-                    VALUES ($1, $2, $3, $4, $5, $6,
+                                       enrolled_on, completed_at)
+                    VALUES ($1, $2, $3, $4, $5,
                             TIMESTAMPTZ '2024-06-24 12:00:00+00'
-                              - make_interval(secs => $7),
-                            -- `make_interval` is STRICT, so a NULL $8 makes the
+                              - make_interval(secs => $6),
+                            -- `make_interval` is STRICT, so a NULL $7 makes the
                             -- whole sum NULL: not-completed needs no CASE.
                             TIMESTAMPTZ '2024-06-24 12:00:00+00'
-                              - make_interval(secs => $7)
-                              + make_interval(days => $8::int))
+                              - make_interval(secs => $6)
+                              + make_interval(days => $7::int))
                ON CONFLICT (user_id, pathway_slug) DO NOTHING
                  RETURNING id"#,
             user_id,
@@ -1014,7 +1019,6 @@ async fn seed_enrolments(tx: &mut sqlx::PgTransaction<'_>) -> Result<(), sqlx::E
             MODE_LIVE_COHORT,
             learner.status,
             learner.progress,
-            learner.homegroup,
             index as f64,
             completed_days,
         )
@@ -1041,7 +1045,7 @@ async fn seed_enrolments(tx: &mut sqlx::PgTransaction<'_>) -> Result<(), sqlx::E
  * Overview tab
  * -------------------------------------------------------------------------- */
 
-/// The five people `apps/frontend/lib/data/faculty.ts` hardcoded, as real
+/// The five instructors the frontend once hardcoded as faculty slugs, as real
 /// accounts with the `instructor` role.
 ///
 /// `@example.com` for the same reason the learners are: `forgot_password`
@@ -1336,26 +1340,6 @@ async fn seed_overview(tx: &mut sqlx::PgTransaction<'_>) -> Result<(), sqlx::Err
         .await?;
     }
 
-    // Groups come FROM the roster rather than from a list here: `seed_learners`
-    // already assigns every learner a homegroup, and a second hardcoded list
-    // would be a chance to name a group nobody is in. The comp draws three;
-    // the roster has five, and five is the truth.
-    sqlx::query!(
-        r#"INSERT INTO pathway_groups
-               (pathway_slug, mode, name, meets_on, starts_at, ends_at, timezone_label)
-            SELECT DISTINCT e.pathway_slug, e.mode, e.homegroup,
-                   DATE '2026-06-11', $2::text::time, $3::text::time, $4
-              FROM enrolments e
-             WHERE e.pathway_slug = $1 AND e.homegroup <> ''
-        ON CONFLICT (pathway_slug, mode, name) DO NOTHING"#,
-        SEED_CURRICULUM_SLUG,
-        SESSION_STARTS_AT,
-        SESSION_ENDS_AT,
-        SESSION_TIMEZONE_LABEL,
-    )
-    .execute(&mut **tx)
-    .await?;
-
     // One faculty assignment, as the comp draws: Josh Joshua on the live
     // cohort. The other four are accounts without an assignment, which is the
     // state the "Add" picker will work against.
@@ -1374,7 +1358,304 @@ async fn seed_overview(tx: &mut sqlx::PgTransaction<'_>) -> Result<(), sqlx::Err
 
     tracing::info!(
         pathway = SEED_CURRICULUM_SLUG,
-        "Seeded overview: sessions, links, groups, faculty"
+        "Seeded overview: sessions, links, faculty"
     );
+    Ok(())
+}
+
+/* -------------------------------------------------------------------------- *
+ * Cohorts
+ * -------------------------------------------------------------------------- */
+
+/// The six cohorts the fixture drew, one per pathway, chosen so every state
+/// the cards draw is reachable: live, upcoming, two faculty, one, none.
+///
+/// Rosters are REAL: the 20 Mastering Bitcoin enrolments go into
+/// "MB - Cohort 1" and the other five hold nobody, because nobody is enrolled
+/// on those pathways. The fixture's 35 / 40 / 22 … were numbers a roster was
+/// generated to match.
+struct SeedCohort {
+    pathway_slug: &'static str,
+    title: &'static str,
+    start: &'static str,
+    end: &'static str,
+    capacity: i32,
+    published: bool,
+    /// (faculty email, job title on this cohort)
+    faculty: &'static [(&'static str, &'static str)],
+}
+
+const SEED_COHORTS: &[SeedCohort] = &[
+    SeedCohort {
+        pathway_slug: SEED_CURRICULUM_SLUG,
+        title: "MB - Cohort 1",
+        start: "2026-08-03",
+        end: "2026-11-06",
+        capacity: 40,
+        published: true,
+        faculty: &[
+            ("joshjoshua@example.com", "Bitcoin Developer"),
+            ("mathewanders@example.com", "Developer Advocate"),
+        ],
+    },
+    SeedCohort {
+        pathway_slug: "bitcoin-from-cli",
+        title: "BC - Cohort 2",
+        start: "2026-09-01",
+        end: "2026-12-18",
+        capacity: 40,
+        published: true,
+        faculty: &[("conorstraff@example.com", "Bitcoin Developer")],
+    },
+    SeedCohort {
+        pathway_slug: "rust-for-bitcoiners",
+        title: "RB - Cohort 1",
+        start: "2026-07-13",
+        end: "2026-10-16",
+        capacity: 30,
+        published: false,
+        faculty: &[],
+    },
+    SeedCohort {
+        pathway_slug: "language-clubs",
+        title: "LC - Cohort 3",
+        start: "2026-10-12",
+        end: "2027-01-15",
+        capacity: 50,
+        published: false,
+        faculty: &[
+            ("abdulwahab@example.com", "Developer Advocate"),
+            ("umarkol@example.com", "Bitcoin Developer"),
+        ],
+    },
+    SeedCohort {
+        pathway_slug: "open-source-fellowship",
+        title: "OS - Cohort 1",
+        start: "2026-11-02",
+        end: "2027-02-05",
+        capacity: 25,
+        published: false,
+        faculty: &[("joshjoshua@example.com", "Bitcoin Developer")],
+    },
+    SeedCohort {
+        pathway_slug: "start-your-career-in-boss-challenge",
+        title: "SB - Cohort 1",
+        start: "2026-12-01",
+        end: "2027-03-05",
+        capacity: 60,
+        published: false,
+        faculty: &[
+            ("mathewanders@example.com", "Developer Advocate"),
+            ("conorstraff@example.com", "Bitcoin Developer"),
+        ],
+    },
+];
+
+/// Cohorts, their faculty, and the Mastering Bitcoin roster.
+///
+/// Idempotent per slug through `ON CONFLICT DO NOTHING ... RETURNING`, and
+/// the faculty and the roster are written ONLY for a cohort this boot just
+/// created. Re-applying them every boot would fight the admin: a learner
+/// removed from the cohort, or a faculty member unassigned, would come back
+/// on the next `cargo watch` rebuild.
+///
+/// The slugs already present are read up front, so a warm boot — every
+/// `cargo watch` rebuild — costs one query rather than one per cohort.
+async fn seed_cohorts(tx: &mut sqlx::PgTransaction<'_>) -> Result<(), sqlx::Error> {
+    let slugs: Vec<String> = SEED_COHORTS
+        .iter()
+        .map(|cohort| crate::services::slug::slugify(cohort.title, "cohort"))
+        .collect();
+    let existing: std::collections::HashSet<String> =
+        sqlx::query_scalar!("SELECT slug FROM cohorts WHERE slug = ANY($1)", &slugs)
+            .fetch_all(&mut **tx)
+            .await?
+            .into_iter()
+            .collect();
+    let mut created = Vec::new();
+
+    for (index, (cohort, slug)) in SEED_COHORTS.iter().zip(&slugs).enumerate() {
+        if existing.contains(slug) {
+            continue;
+        }
+        // No row back means the pathway is missing (the SELECT is empty) or
+        // the slug was taken since the read; either way, nothing to place.
+        let id = sqlx::query_scalar!(
+            // `created_at` a second older per row: every insert in one
+            // transaction shares NOW(), and the grid's newest-first sort
+            // would fall through to random UUIDs. Staggered, it reproduces
+            // the fixture's order — the pathway seed's trick.
+            r#"INSERT INTO cohorts (slug, title, pathway_slug, start_date, end_date,
+                                    capacity, published, created_at)
+                SELECT $1, $2, p.slug, $4::text::date, $5::text::date, $6, $7,
+                       NOW() - make_interval(secs => $8)
+                  FROM pathways p WHERE p.slug = $3
+               ON CONFLICT (slug) DO NOTHING
+                 RETURNING id"#,
+            slug,
+            cohort.title,
+            cohort.pathway_slug,
+            cohort.start,
+            cohort.end,
+            cohort.capacity,
+            cohort.published,
+            index as f64,
+        )
+        .fetch_optional(&mut **tx)
+        .await?;
+
+        let Some(cohort_id) = id else { continue };
+        created.push(cohort.title);
+
+        for (email, role) in cohort.faculty {
+            sqlx::query!(
+                "INSERT INTO cohort_faculty (cohort_id, user_id, role, added_on)
+                      SELECT $1, id, $2, DATE '2026-06-24' FROM users WHERE email = $3
+                 ON CONFLICT (cohort_id, user_id) DO NOTHING",
+                cohort_id,
+                role,
+                email,
+            )
+            .execute(&mut **tx)
+            .await?;
+        }
+
+        // The pathway's live-cohort learners nobody has placed yet. Only MB
+        // has any; for the others this touches nothing.
+        sqlx::query!(
+            "UPDATE enrolments SET cohort_id = $1
+              WHERE pathway_slug = $2 AND mode = 'live-cohort' AND cohort_id IS NULL",
+            cohort_id,
+            cohort.pathway_slug,
+        )
+        .execute(&mut **tx)
+        .await?;
+    }
+
+    if !created.is_empty() {
+        tracing::info!(cohorts = %created.join(", "), "Seeded cohorts");
+    }
+    Ok(())
+}
+
+/* -------------------------------------------------------------------------- *
+ * Groups
+ * -------------------------------------------------------------------------- */
+
+/// The eleven homegroups the fixture drew, across five of the six cohorts —
+/// "OS - Cohort 1" gets none, which is the per-tab empty state.
+///
+/// Only Mastering Bitcoin's have members, because only Mastering Bitcoin has
+/// learners: `SEED_LEARNERS.homegroup` says who is in which. The others are
+/// real, empty groups.
+struct SeedGroup {
+    /// The seeded cohort's title; its slug is minted from it, and the group
+    /// finds its cohort by that slug — titles are not unique.
+    cohort_title: &'static str,
+    name: &'static str,
+    capacity: i32,
+    discord: Option<&'static str>,
+    /// MB's groups keep the meeting slot the Overview's Breakout Groups card
+    /// draws; the fixture gave the others none.
+    scheduled: bool,
+}
+
+const SEED_GROUPS: &[SeedGroup] = &[
+    SeedGroup { cohort_title: "MB - Cohort 1", name: "Homegroup A", capacity: 7, discord: Some("mb-cohort1-a"), scheduled: true },
+    SeedGroup { cohort_title: "MB - Cohort 1", name: "Homegroup B", capacity: 8, discord: Some("mb-cohort1-b"), scheduled: true },
+    SeedGroup { cohort_title: "MB - Cohort 1", name: "Homegroup C", capacity: 10, discord: None, scheduled: true },
+    SeedGroup { cohort_title: "MB - Cohort 1", name: "Homegroup D", capacity: 8, discord: Some("mb-cohort1-d"), scheduled: true },
+    SeedGroup { cohort_title: "MB - Cohort 1", name: "Homegroup E", capacity: 7, discord: None, scheduled: true },
+    SeedGroup { cohort_title: "BC - Cohort 2", name: "Homegroup A", capacity: 8, discord: Some("bc-cohort2-a"), scheduled: false },
+    SeedGroup { cohort_title: "BC - Cohort 2", name: "Homegroup B", capacity: 12, discord: None, scheduled: false },
+    SeedGroup { cohort_title: "RB - Cohort 1", name: "Homegroup A", capacity: 6, discord: None, scheduled: false },
+    SeedGroup { cohort_title: "LC - Cohort 3", name: "Homegroup A", capacity: 5, discord: Some("lc-cohort3-a"), scheduled: false },
+    SeedGroup { cohort_title: "LC - Cohort 3", name: "Homegroup B", capacity: 3, discord: None, scheduled: false },
+    SeedGroup { cohort_title: "SB - Cohort 1", name: "Homegroup A", capacity: 5, discord: None, scheduled: false },
+];
+
+/// Groups, and their members.
+///
+/// Idempotent per (cohort, name), and members are placed ONLY into a group
+/// this boot just created — so a learner an admin has moved or removed is not
+/// put back on the next rebuild. Placement is by name from
+/// `SEED_LEARNERS.homegroup`, restricted to learners in the group's cohort
+/// with no group yet. Like the cohorts, a warm boot is one query.
+async fn seed_groups(tx: &mut sqlx::PgTransaction<'_>) -> Result<(), sqlx::Error> {
+    use crate::services::slug::slugify;
+
+    let slugs: Vec<String> = SEED_GROUPS
+        .iter()
+        .map(|group| slugify(&format!("{} {}", group.cohort_title, group.name), "group"))
+        .collect();
+    let existing: std::collections::HashSet<String> =
+        sqlx::query_scalar!("SELECT slug FROM cohort_groups WHERE slug = ANY($1)", &slugs)
+            .fetch_all(&mut **tx)
+            .await?
+            .into_iter()
+            .collect();
+    let mut created = 0usize;
+
+    for (group, slug) in SEED_GROUPS.iter().zip(&slugs) {
+        if existing.contains(slug) {
+            continue;
+        }
+        let (meets_on, starts_at, ends_at, timezone) = if group.scheduled {
+            (
+                Some("2026-06-11"),
+                Some(SESSION_STARTS_AT),
+                Some(SESSION_ENDS_AT),
+                SESSION_TIMEZONE_LABEL,
+            )
+        } else {
+            (None, None, None, "")
+        };
+        let id = sqlx::query_scalar!(
+            r#"INSERT INTO cohort_groups
+                   (cohort_id, name, slug, capacity, discord_channel,
+                    meets_on, starts_at, ends_at, timezone_label)
+                SELECT c.id, $2, $3, $4, $5,
+                       $6::text::date, $7::text::time, $8::text::time, $9
+                  FROM cohorts c WHERE c.slug = $1
+           ON CONFLICT DO NOTHING
+             RETURNING id"#,
+            slugify(group.cohort_title, "cohort"),
+            group.name,
+            slug,
+            group.capacity,
+            group.discord,
+            meets_on,
+            starts_at,
+            ends_at,
+            timezone,
+        )
+        .fetch_optional(&mut **tx)
+        .await?;
+
+        let Some(group_id) = id else { continue };
+        created += 1;
+
+        let emails: Vec<&str> = SEED_LEARNERS
+            .iter()
+            .filter(|l| l.homegroup == group.name)
+            .map(|l| l.email)
+            .collect();
+
+        sqlx::query!(
+            "UPDATE enrolments e SET group_id = $1
+               FROM users u, cohort_groups g
+              WHERE u.id = e.user_id AND g.id = $1
+                AND e.cohort_id = g.cohort_id AND e.group_id IS NULL
+                AND u.email = ANY($2)",
+            group_id,
+            &emails as &[&str],
+        )
+        .execute(&mut **tx)
+        .await?;
+    }
+
+    if created > 0 {
+        tracing::info!(groups = created, "Seeded cohort groups");
+    }
     Ok(())
 }

@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO cohort_faculty (cohort_id, user_id, role, added_on)\n                      SELECT $1, id, $2, DATE '2026-06-24' FROM users WHERE email = $3\n                 ON CONFLICT (cohort_id, user_id) DO NOTHING",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Varchar",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "c44f526253ab8972f82925e99da0806b6c793445cc54ce238f9162453ae7a64b"
+}

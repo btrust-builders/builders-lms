@@ -42,12 +42,8 @@ export const createGroupSchema = z
       .trim()
       .min(1, "Give the group a title")
       .max(MAX_GROUP_NAME_CHARS, `Keep the title under ${MAX_GROUP_NAME_CHARS} characters`),
-    /**
-     * Not a `z.enum`. Create Cohort mints cohorts at runtime, so an enum over a
-     * frozen list would reject one created ten seconds earlier. Existence is
-     * checked in the action against the live fixture.
-     */
-    cohortId: z.string().trim().min(1, "Choose a cohort"),
+    /** A cohort slug. Existence is the backend's check (404 → a field error). */
+    cohortSlug: z.string().trim().min(1, "Choose a cohort"),
     discordChannel: discordChannel.default(""),
     capacity: z.coerce
       .number()
@@ -55,14 +51,11 @@ export const createGroupSchema = z
       .min(MIN_GROUP_CAPACITY, `Capacity must be at least ${MIN_GROUP_CAPACITY}`)
       .max(MAX_GROUP_CAPACITY, `Capacity cannot exceed ${MAX_GROUP_CAPACITY}`),
     /**
-     * No vocabulary `.refine`, the mirror image of `facultyIds`: faculty are a
-     * closed const the schema can check, learners are an open runtime list. The
-     * action checks them against the chosen cohort's roster.
-     *
-     * No `manualAssign` field either — the toggle only controls whether this
+     * Enrolment ids. That each is in the chosen cohort is the backend's check
+     * (400). No `manualAssign` field — the toggle only controls whether this
      * subtree is mounted, so an unticked one submits nothing.
      */
-    learnerIds: z.array(z.string()).default([]),
+    learnerIds: z.array(z.uuid("Choose learners from the list")).default([]),
   })
   .refine((v) => v.learnerIds.length <= v.capacity, {
     message: "You have picked more learners than the group has seats",
@@ -79,7 +72,7 @@ export type CreateGroupInput = z.infer<typeof createGroupSchema>;
  * by design, so "optional" means "defaulted" rather than "may be blank".
  */
 export const autoGenerateSchema = z.object({
-  cohortId: z.string().trim().min(1, "Choose a cohort"),
+  cohortSlug: z.string().trim().min(1, "Choose a cohort"),
   discordChannel: discordChannel.default(""),
   capacity: z.coerce
     .number()

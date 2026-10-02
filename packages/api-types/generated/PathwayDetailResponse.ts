@@ -20,8 +20,8 @@ import type { ModeStatsResponse } from "./ModeStatsResponse";
  */
 export type PathwayDetailResponse = { totalLearners: number, liveCohortLearners: number, selfPacedLearners: number, 
 /**
- * `count(completed) / count(*)`, rounded. The same definition
- * `lib/mock/cohorts.ts` already uses for a cohort, so the two screens
- * cannot mean different things by one phrase. 0 over an empty roster.
+ * `count(completed) / count(*)`, rounded — `enrolment::percent`, which
+ * the cohort detail shares, so the two screens cannot mean different
+ * things by one phrase. 0 over an empty roster.
  */
 completionRate: number, statsByMode: Array<ModeStatsResponse>, slug: string, title: string, description: string, level: string, status: string, weeks: number, modes: Array<string>, coverUrl: string | null, };

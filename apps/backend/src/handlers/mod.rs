@@ -1,5 +1,7 @@
 pub mod auth;
+pub mod cohorts;
 pub mod curriculum;
+pub mod groups;
 pub mod learners;
 pub mod overview;
 pub mod pagination;

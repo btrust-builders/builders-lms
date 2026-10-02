@@ -1,6 +1,5 @@
 import { PATHWAY_OPTIONS } from "@/lib/data/pathways";
 import { meanPercent, shareOf } from "@/lib/analytics-display";
-import { cohortRoster, cohortRows } from "@/lib/mock/cohorts";
 import { fixtureEmail, handleOf } from "@/lib/mock/slug";
 import type {
   EngagementMonth,
@@ -31,11 +30,13 @@ import { GRADE_BUCKETS } from "@/lib/validation/analytics-options";
  * This module is deliberately in two halves, because the app's data only
  * supports one of them:
  *
- * DERIVED from `lib/mock/cohorts.ts` — real rows, and they move when a cohort
- * is created: every KPI count, Pathway Performance, the grade buckets, the
- * at-risk list, and the Live Cohort table.
+ * Everything here is SEEDED — this module is fixture data end to end. The
+ * live-cohort population used to be the cohort fixture's invented rosters;
+ * cohorts are a Postgres table now, so that population is built here too,
+ * from the same per-pathway sizes the fixture had. Wiring analytics to real
+ * enrolments is its own slice: it needs a time series nothing records yet.
  *
- * SEEDED here — no fixture in the app can produce these:
+ * Also SEEDED:
  *   - The twelve-month engagement series. `Notice.createdAt` and `Event.date`
  *     are the ONLY real timestamps in the codebase, and neither is a learner
  *     metric, so there is nothing to bucket by month.
@@ -115,29 +116,45 @@ const SELF_PACED_ENROLMENT: Record<string, number> = {
   "start-your-career-in-boss-challenge": 8,
 };
 
+/**
+ * How many live-cohort learners each pathway carries — the sizes the cohort
+ * fixture's rosters were generated from, kept so the analytics figures did
+ * not move when the cohorts screens went real. They now DISAGREE with those
+ * screens (MB - Cohort 1 holds 20 real enrolments, not 35) until analytics
+ * reads enrolments too.
+ */
+const LIVE_ENROLMENT: Record<string, number> = {
+  "mastering-bitcoin": 35,
+  "bitcoin-from-cli": 40,
+  "rust-for-bitcoiners": 22,
+  "language-clubs": 12,
+  "open-source-fellowship": 4,
+};
+
 const STATUS_CYCLE = ["on-track", "completed", "behind", "at-risk", "on-track", "suspended"] as const;
 
+type Mode = "live" | "self-paced";
+
 /**
- * Built the way `buildRoster` builds a cohort's: deterministic, not random, so
- * a screenshot repeats. Kept local rather than shared with that function —
- * they mint different ids and the two populations are not the same shape of
- * thing, and two instances is not a pattern.
+ * One population of seeded learners: deterministic, not random, so a
+ * screenshot repeats. The two modes differ in their id prefix, their progress
+ * spread (offset so the two do not draw an identical histogram) and whether
+ * they sit in a homegroup.
  */
-function buildSelfPaced(pathwaySlug: string, count: number): LearnerRow[] {
+function buildPopulation(pathwaySlug: string, count: number, mode: Mode): LearnerRow[] {
+  const live = mode === "live";
   return Array.from({ length: count }, (_, i) => {
     const name = SELF_PACED_NAMES[i % SELF_PACED_NAMES.length];
     const handle = handleOf(name);
     return {
-      id: `${pathwaySlug}-SP${i + 1}`,
+      id: `${pathwaySlug}-${live ? "L" : "SP"}${i + 1}`,
       name,
       email: fixtureEmail(name),
       countryCode: "NG",
       countryName: "Nigeria",
       enrolledOn: "24-6-2026",
-      // Offset from the cohort spread so the two populations do not produce
-      // an identical histogram.
-      progress: (i * 23 + 9) % 101,
-      homegroup: "—",
+      progress: live ? (i * 17) % 101 : (i * 23 + 9) % 101,
+      homegroup: live ? `Homegroup ${"ABCDE"[i % 5]}` : "—",
       status: STATUS_CYCLE[i % STATUS_CYCLE.length],
       githubHandle: handle,
       discordHandle: handle,
@@ -145,13 +162,15 @@ function buildSelfPaced(pathwaySlug: string, count: number): LearnerRow[] {
   });
 }
 
-const SELF_PACED = new Map<string, LearnerRow[]>();
+const POPULATIONS = new Map<string, LearnerRow[]>();
 
-function selfPacedFor(pathwaySlug: string): LearnerRow[] {
-  const cached = SELF_PACED.get(pathwaySlug);
+function populationFor(pathwaySlug: string, mode: Mode): LearnerRow[] {
+  const key = `${mode}:${pathwaySlug}`;
+  const cached = POPULATIONS.get(key);
   if (cached) return cached;
-  const rows = buildSelfPaced(pathwaySlug, SELF_PACED_ENROLMENT[pathwaySlug] ?? 0);
-  SELF_PACED.set(pathwaySlug, rows);
+  const sizes = mode === "live" ? LIVE_ENROLMENT : SELF_PACED_ENROLMENT;
+  const rows = buildPopulation(pathwaySlug, sizes[pathwaySlug] ?? 0, mode);
+  POPULATIONS.set(key, rows);
   return rows;
 }
 
@@ -164,21 +183,19 @@ export interface EnrolledLearner {
   pathwayTitle: string;
 }
 
-/** Every live-cohort learner: the real cohort rosters, flattened. */
+/** Every live-cohort learner. Seeded — see the docblock. */
 export function liveLearners(): EnrolledLearner[] {
-  return cohortRows().flatMap((cohort) =>
-    cohortRoster(cohort.id).map((learner) => ({
-      learner,
-      pathwaySlug: cohort.pathwaySlug,
-      pathwayTitle: cohort.pathwayTitle,
-    })),
-  );
+  return populationOf("live");
 }
 
 /** Every self-paced learner. Seeded — see the docblock. */
 export function selfPacedLearners(): EnrolledLearner[] {
+  return populationOf("self-paced");
+}
+
+function populationOf(mode: Mode): EnrolledLearner[] {
   return PATHWAY_OPTIONS.flatMap((option) =>
-    selfPacedFor(option.value).map((learner) => ({
+    populationFor(option.value, mode).map((learner) => ({
       learner,
       pathwaySlug: option.value,
       pathwayTitle: option.label,
@@ -193,8 +210,8 @@ const allLearners = (): EnrolledLearner[] => [...liveLearners(), ...selfPacedLea
 /**
  * The at-risk predicate, defined ONCE.
  *
- * It is the same one `statsFor()` in `lib/mock/cohorts.ts` uses for
- * `dropoutRisk`, so the cohort detail's figure and this card cannot disagree.
+ * It is the same one the cohort and pathway handlers count as `dropoutRisk`
+ * (`status IN ('at-risk', 'behind')`), so those figures and this card agree.
  * Defining it here rather than inline at two call sites is also what fixes the
  * comp's "7 Flagged" badge sitting over five drawn rows.
  */
@@ -311,8 +328,8 @@ const CHECK_INS_TOTAL = 8;
  * The table columns that have no field behind them anywhere in the app: average
  * score, last active, lessons attended and check-ins.
  *
- * Derived from the learner rather than stored, for the reason `buildRoster`
- * gives for its own `(i * 17) % 101`: deterministic, not random, so a
+ * Derived from the learner rather than stored, for the reason
+ * `buildPopulation` uses `(i * 17) % 101`: deterministic, not random, so a
  * screenshot repeats. `LearnerRow` is deliberately NOT widened to hold these —
  * it is shared with the cohort, group and pathway tables, and adding
  * analytics-only columns there would push seeded data into three shipped
@@ -383,7 +400,7 @@ function tabData(rows: EnrolledLearner[], page: number) {
   };
 }
 
-/** The Live Cohort tab. Real learners. */
+/** The Live Cohort tab. Fixture learners, from `LIVE_ENROLMENT`. */
 export const liveCohortTab = (page = 1) => tabData(liveLearners(), page);
 
 /** The Self-Paced tab. Seeded learners — see the docblock. */

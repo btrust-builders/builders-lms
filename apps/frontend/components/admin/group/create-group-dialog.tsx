@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState, useEffect, useId, useRef, useState } from "react";
-import { cohortLearnerOptionsAction, createGroup, type LearnerOption } from "@/app/actions/groups";
+import { cohortLearnerOptionsAction, createGroup } from "@/app/actions/groups";
 import { CapacityInput } from "@/components/admin/capacity-input";
 import { LearnerPicker } from "@/components/admin/group/learner-picker";
 import { ModalShell } from "@/components/admin/modal-shell";
@@ -17,6 +17,7 @@ import {
   MAX_GROUP_CAPACITY,
   MIN_GROUP_CAPACITY,
 } from "@/lib/validation/group-options";
+import type { PersonOptionResponse } from "@builders-lms/api-types";
 
 /**
  * "Create Group" — Figma 12489:74443 (manual assign on) / 74577 (off).
@@ -38,12 +39,12 @@ export function CreateGroupButton({
   const titleId = useId();
 
   const [name, setName] = useState("");
-  const [cohortId, setCohortId] = useState("");
+  const [cohortSlug, setCohortSlug] = useState("");
   const [discordChannel, setDiscordChannel] = useState("");
   const [capacity, setCapacity] = useState(DEFAULT_GROUP_CAPACITY);
   const [manualAssign, setManualAssign] = useState(false);
   const [learnerIds, setLearnerIds] = useState<string[]>([]);
-  const [learners, setLearners] = useState<LearnerOption[]>([]);
+  const [learners, setLearners] = useState<PersonOptionResponse[]>([]);
   const [loadingLearners, setLoadingLearners] = useState(false);
 
   const cohortRef = useRef<HTMLSelectElement>(null);
@@ -58,7 +59,7 @@ export function CreateGroupButton({
    */
   function close() {
     setName("");
-    setCohortId("");
+    setCohortSlug("");
     setDiscordChannel("");
     setCapacity(DEFAULT_GROUP_CAPACITY);
     setManualAssign(false);
@@ -86,14 +87,14 @@ export function CreateGroupButton({
    */
   useEffect(() => {
     const select = cohortRef.current;
-    if (select && select.value !== cohortId) select.value = cohortId;
-  }, [state, cohortId]);
+    if (select && select.value !== cohortSlug) select.value = cohortSlug;
+  }, [state, cohortSlug]);
 
   // Loaded from the change handler rather than an effect: the cohort can only
   // change through this one control, and setState in an event handler is not
   // subject to the React Compiler's set-state-in-effect rule.
   async function pickCohort(next: string) {
-    setCohortId(next);
+    setCohortSlug(next);
     setLearnerIds([]);
     setLearners([]);
     if (!next) return;
@@ -135,13 +136,13 @@ export function CreateGroupButton({
 
             <Select
               ref={cohortRef}
-              name="cohortId"
+              name="cohortSlug"
               label="Select Cohort"
               placeholder="Select cohort"
               options={cohortOptions}
-              value={cohortId}
+              value={cohortSlug}
               onChange={(event) => void pickCohort(event.target.value)}
-              error={state?.fieldErrors?.cohortId?.[0]}
+              error={state?.fieldErrors?.cohortSlug?.[0]}
               // A native select is sized by its widest option, and a
               // runtime-created cohort title can be long.
               containerClassName="min-w-0"
@@ -183,7 +184,7 @@ export function CreateGroupButton({
                 learners={learners}
                 selected={learnerIds}
                 onChange={setLearnerIds}
-                cohortChosen={Boolean(cohortId)}
+                cohortChosen={Boolean(cohortSlug)}
                 loading={loadingLearners}
               />
             ) : (

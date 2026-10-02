@@ -1,0 +1,28 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT cohort_id AS \"cohort_id!\", id FROM enrolments\n            WHERE cohort_id = ANY($1) AND group_id IS NULL\n         ORDER BY enrolled_on, id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "cohort_id!",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "id",
+        "type_info": "Uuid"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "UuidArray"
+      ]
+    },
+    "nullable": [
+      true,
+      false
+    ]
+  },
+  "hash": "e0517ad99f939cf5f2f6a52342dd9ac8ba32173c43d4428ab486db7145f6e3bc"
+}

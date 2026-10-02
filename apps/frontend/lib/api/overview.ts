@@ -12,7 +12,8 @@ import {
 import { FACULTY_STATUSES } from "@/lib/validation/faculty-options";
 import type { PathwayOverview } from "@/lib/types/pathways";
 import { EXTERNAL_LINK_KINDS, type EngagementMode } from "@/lib/validation/pathway-options";
-import type { OverviewResponse } from "@builders-lms/api-types";
+import type { FacultyResponse, OverviewResponse } from "@builders-lms/api-types";
+import type { FacultyPerson } from "@/lib/types/faculty";
 
 /**
  * The pathway detail page's Overview tab, from the backend.
@@ -70,13 +71,21 @@ function toOverview(dto: OverviewResponse): PathwayOverview {
       schedule: groupScheduleLabel(group),
     })),
 
-    faculty: dto.faculty.map((person) => ({
-      id: person.id,
-      name: person.name,
-      handle: person.handle,
-      role: person.role,
-      status: narrowed("faculty", person.id, "status", person.status, FACULTY_STATUSES, "Active"),
-      addedOn: shortDateLabel(person.addedOn),
-    })),
+    faculty: dto.faculty.map((person) => toFacultyPerson(person, "faculty")),
+  };
+}
+
+/**
+ * A faculty assignment as both cards draw it — the pathway Overview's and the
+ * cohort's. `entity` labels the `narrowed` warning with where it came from.
+ */
+export function toFacultyPerson(dto: FacultyResponse, entity: string): FacultyPerson {
+  return {
+    id: dto.id,
+    name: dto.name,
+    handle: dto.handle,
+    role: dto.role,
+    status: narrowed(entity, dto.id, "status", dto.status, FACULTY_STATUSES, "Active"),
+    addedOn: shortDateLabel(dto.addedOn),
   };
 }

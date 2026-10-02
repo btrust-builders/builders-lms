@@ -58,7 +58,7 @@ pub struct SessionResponse {
 
 /// One row of the Breakout Groups card.
 ///
-/// `learners` is COUNTED from `enrolments.homegroup`, not stored: the group
+/// `learners` is COUNTED from `enrolments.group_id`, not stored: the group
 /// knows its name and its slot, the enrolments know who is in it, and a count
 /// column would be a third answer able to disagree with both.
 #[derive(Debug, Serialize, ts_rs::TS)]

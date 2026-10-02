@@ -1,6 +1,6 @@
 import "server-only";
 import { cache } from "react";
-import { ApiError, serverFetch } from "@/lib/api-client";
+import { nullOn404, serverFetch } from "@/lib/api-client";
 import { narrowed } from "@/lib/api/narrowed";
 import { getAuthCookie } from "@/lib/auth";
 import type { ModeStats, Pathway } from "@/lib/types/pathways";
@@ -101,32 +101,22 @@ export function modeStatsOf(detail: PathwayWithCounts, mode: EngagementMode): Mo
   );
 }
 
-/**
- * One pathway, for the detail page.
- *
- * Only a 404 becomes `null`. A 500 or a timeout means the API is unwell, not
- * that the pathway is missing, and letting those reach `notFound()` would
- * render a confident "this pathway does not exist" over an outage.
- */
+/** One pathway, for the detail page. Only a 404 becomes `null` — see `nullOn404`. */
 export const getPathway = cache(async function getPathway(
   slug: string,
 ): Promise<PathwayWithCounts | null> {
-  const token = await getAuthCookie();
-  try {
-    const dto = await serverFetch<PathwayDetailResponse>(
-      `/pathways/${encodeURIComponent(slug)}`,
-      { token },
-    );
-    return {
-      pathway: toPathway(dto),
-      totalLearners: dto.totalLearners,
-      liveCohortLearners: dto.liveCohortLearners,
-      selfPacedLearners: dto.selfPacedLearners,
-      completionRate: dto.completionRate,
-      statsByMode: dto.statsByMode,
-    };
-  } catch (error) {
-    if (error instanceof ApiError && error.status === 404) return null;
-    throw error;
-  }
+  const dto = await nullOn404(
+    serverFetch<PathwayDetailResponse>(`/pathways/${encodeURIComponent(slug)}`, {
+      token: await getAuthCookie(),
+    }),
+  );
+  if (!dto) return null;
+  return {
+    pathway: toPathway(dto),
+    totalLearners: dto.totalLearners,
+    liveCohortLearners: dto.liveCohortLearners,
+    selfPacedLearners: dto.selfPacedLearners,
+    completionRate: dto.completionRate,
+    statsByMode: dto.statsByMode,
+  };
 });

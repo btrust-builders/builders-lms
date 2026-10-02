@@ -5,6 +5,7 @@ import { deleteGroupAction } from "@/app/actions/groups";
 import { ModalShell } from "@/components/admin/modal-shell";
 import { Trash01 } from "@/components/icons";
 import { Button } from "@/components/ui/button";
+import { FormError } from "@/components/ui/form-actions";
 import { Dialog } from "@/components/ui/dialog";
 
 /**
@@ -24,18 +25,19 @@ import { Dialog } from "@/components/ui/dialog";
  * sitting beside a white "Cancel".
  */
 export function DeleteGroupButton({
-  groupId,
+  groupSlug,
   groupName,
   memberCount,
   cohortTitle,
 }: {
-  groupId: string;
+  groupSlug: string;
   groupName: string;
   memberCount: number;
   cohortTitle: string;
 }) {
   const [open, setOpen] = useState(false);
   const [pending, start] = useTransition();
+  const [error, setError] = useState<string | null>(null);
   const titleId = useId();
 
   return (
@@ -48,9 +50,12 @@ export function DeleteGroupButton({
       <Dialog open={open} onClose={() => setOpen(false)} labelledBy={titleId}>
         <form
           action={() => {
-            // No try/catch: `deleteGroupAction` redirects, and redirect throws
-            // a NEXT_REDIRECT that a catch would swallow.
-            start(() => deleteGroupAction(groupId));
+            // No try/catch: on success `deleteGroupAction` redirects, and
+            // redirect throws a NEXT_REDIRECT that a catch would swallow. It
+            // only RETURNS on failure, with the message to show.
+            start(async () => {
+              setError((await deleteGroupAction(groupSlug))?.error ?? null);
+            });
           }}
         >
           <ModalShell
@@ -66,7 +71,9 @@ export function DeleteGroupButton({
             submitVariant="danger"
             pending={pending}
             onCancel={() => setOpen(false)}
-          />
+          >
+            <FormError error={error} />
+          </ModalShell>
         </form>
       </Dialog>
     </>

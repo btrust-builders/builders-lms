@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE enrolments e SET group_id = $1\n               FROM users u, cohort_groups g\n              WHERE u.id = e.user_id AND g.id = $1\n                AND e.cohort_id = g.cohort_id AND e.group_id IS NULL\n                AND u.email = ANY($2)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "TextArray"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "0def3fa4c5c7f856a1cedbf39882dd56c340b7880795bc334f24a9e2de0cd3f7"
+}

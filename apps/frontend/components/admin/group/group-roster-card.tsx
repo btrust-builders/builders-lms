@@ -28,14 +28,17 @@ import type { LearnerRow } from "@/lib/types/learners";
  * permanently dead items.
  */
 export function GroupRosterCard({
-  groupId,
+  groupSlug,
+  pathwaySlug,
   members,
   total,
   page,
   totalPages,
   hrefFor,
 }: {
-  groupId: string;
+  groupSlug: string;
+  /** For suspend, which goes through the pathway's enrolment endpoint. */
+  pathwaySlug: string;
   members: LearnerRow[];
   total: number;
   page: number;
@@ -78,7 +81,7 @@ export function GroupRosterCard({
           </div>
         ) : (
           <>
-            <GroupMembersTable members={members} groupId={groupId} />
+            <GroupMembersTable members={members} groupSlug={groupSlug} pathwaySlug={pathwaySlug} />
             <Pagination page={page} totalPages={totalPages} hrefFor={hrefFor} />
           </>
         )}

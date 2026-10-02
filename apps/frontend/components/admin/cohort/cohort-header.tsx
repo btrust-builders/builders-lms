@@ -2,8 +2,8 @@ import { CohortPublishSwitch } from "@/components/admin/cohort/cohort-publish-sw
 import { Edit02, Trash01 } from "@/components/icons";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { cohortStatus, dateRangeLabel } from "@/lib/cohort-display";
-import type { CohortRow } from "@/lib/types/cohorts";
+import { dateRangeLabel } from "@/lib/cohort-display";
+import type { Cohort } from "@/lib/types/cohorts";
 import { COHORT_STATUS_LABELS, COHORT_STATUS_TONES } from "@/lib/validation/cohort-options";
 
 /**
@@ -15,16 +15,8 @@ import { COHORT_STATUS_LABELS, COHORT_STATUS_TONES } from "@/lib/validation/coho
  * comp does not draw one, which also sidesteps the switch-plus-menu duplication
  * that slice flagged to the designer.
  */
-export function CohortHeader({
-  cohort,
-  learnerCount,
-  facultyCount,
-}: {
-  cohort: CohortRow;
-  learnerCount: number;
-  facultyCount: number;
-}) {
-  const status = cohortStatus(cohort);
+export function CohortHeader({ cohort }: { cohort: Cohort }) {
+  const { status } = cohort;
   return (
     <div className="flex items-start justify-between gap-4">
       <div className="flex flex-col gap-2">
@@ -34,13 +26,13 @@ export function CohortHeader({
           <Badge tone={COHORT_STATUS_TONES[status]}>{COHORT_STATUS_LABELS[status]}</Badge>
         </div>
         <p className="text-sm text-gray-500">
-          {dateRangeLabel(cohort.startDate, cohort.endDate)} • {learnerCount} learners •{" "}
-          {facultyCount} Faculty
+          {dateRangeLabel(cohort.startDate, cohort.endDate)} • {cohort.enrolled} learners •{" "}
+          {cohort.faculty.length} Faculty
         </p>
       </div>
 
       <div className="flex shrink-0 items-center gap-2">
-        <CohortPublishSwitch cohortId={cohort.id} published={cohort.published} />
+        <CohortPublishSwitch cohortSlug={cohort.slug} published={cohort.published} />
         <Button variant="secondary" size="icon" disabled aria-label="Edit cohort">
           <Edit02 className="size-5" />
         </Button>

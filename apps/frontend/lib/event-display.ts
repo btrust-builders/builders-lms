@@ -60,7 +60,7 @@ export const eventMetaLine = (event: Pick<Event, "date" | "startTime" | "host">)
  *
  * The comp draws ONE location input and TWO platform palettes, so the palette
  * has to come from the value — a stored `platform` would be a field with no
- * writer, the argument `cohortStatus` already makes.
+ * writer, the argument a cohort's derived status already makes.
  *
  * Host-sniffing is a heuristic and a vanity domain fronting Zoom will read as
  * in-person. The fallback is a neutral pill carrying the raw text, never a

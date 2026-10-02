@@ -10,8 +10,9 @@ import {
   pendingActions,
   pendingActionsCount,
 } from "@/lib/mock/admin";
-import { cohortCounts } from "@/lib/mock/cohorts";
 import { latestNotices } from "@/lib/mock/notices";
+import { plural } from "@/lib/analytics-display";
+import { listCohorts } from "@/lib/api/cohorts";
 import { listPathways } from "@/lib/api/pathways";
 import { countPathways } from "@/lib/types/pathways";
 import { firstName } from "@/lib/admin-display";
@@ -30,10 +31,12 @@ export default async function AdminDashboardPage() {
   // Concurrent for the same reason /admin/pathways is: the two calls are
   // independent, and `listPathways` carries its own `.catch` so a non-admin's
   // rejected fetch cannot race the redirect out of `requireAdmin`.
-  const [user, pathways] = await Promise.all([
+  const [user, pathways, cohortList] = await Promise.all([
     requireAdmin(),
     listPathways().catch(() => null),
+    listCohorts().catch(() => null),
   ]);
+  const cohorts = cohortList?.counts ?? null;
 
   return (
     <AdminShell pathname="/admin" title={`Welcome back, ${firstName(user.name)} 👋🏽`}>
@@ -49,8 +52,8 @@ export default async function AdminDashboardPage() {
           />
           <StatCard
             label="Active Cohorts"
-            value={String(cohortCounts().live)}
-            caption={`Across ${cohortCounts().pathways} pathways`}
+            value={cohorts ? String(cohorts.live) : "—"}
+            caption={cohorts ? `Across ${plural(cohorts.pathways, "pathway")}` : "—"}
             icon={UsersCheck}
             tone="green"
           />
@@ -110,7 +113,7 @@ export default async function AdminDashboardPage() {
         </div>
         <div className="flex flex-col gap-4">
           <LatestNoticesCard notices={latestNotices} />
-          <QuickLinksCard />
+          <QuickLinksCard cohorts={cohorts} />
         </div>
       </div>
     </AdminShell>

@@ -32,7 +32,7 @@ export function GroupHeader({ group, memberCount }: { group: GroupRow; memberCou
           <Edit02 className="size-5" />
         </Button>
         <DeleteGroupButton
-          groupId={group.id}
+          groupSlug={group.slug}
           groupName={group.name}
           memberCount={memberCount}
           cohortTitle={group.cohortTitle}

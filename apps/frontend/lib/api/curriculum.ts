@@ -1,7 +1,7 @@
 import "server-only";
 import { cache } from "react";
 import { narrowed } from "@/lib/api/narrowed";
-import { ApiError, serverFetch } from "@/lib/api-client";
+import { nullOn404, serverFetch } from "@/lib/api-client";
 import { getAuthCookie } from "@/lib/auth";
 import { weekTimingLabel } from "@/lib/pathway-display";
 import {
@@ -102,24 +102,20 @@ export const getLecture = cache(async function getLecture(
   slug: string,
   lectureId: string,
 ): Promise<LectureWithContext | null> {
-  const token = await getAuthCookie();
-  try {
-    const dto = await serverFetch<LectureDetailResponse>(
-      path(slug, `lectures/${encodeURIComponent(lectureId)}`),
-      { token },
-    );
-    return {
-      item: {
-        id: dto.id,
-        title: dto.title,
-        description: dto.description,
-        blocks: dto.blocks.map(toBlock),
-      },
-      weekTitle: dto.weekTitle,
-      pathwayTitle: dto.pathwayTitle,
-    };
-  } catch (error) {
-    if (error instanceof ApiError && error.status === 404) return null;
-    throw error;
-  }
+  const dto = await nullOn404(
+    serverFetch<LectureDetailResponse>(path(slug, `lectures/${encodeURIComponent(lectureId)}`), {
+      token: await getAuthCookie(),
+    }),
+  );
+  if (!dto) return null;
+  return {
+    item: {
+      id: dto.id,
+      title: dto.title,
+      description: dto.description,
+      blocks: dto.blocks.map(toBlock),
+    },
+    weekTitle: dto.weekTitle,
+    pathwayTitle: dto.pathwayTitle,
+  };
 });

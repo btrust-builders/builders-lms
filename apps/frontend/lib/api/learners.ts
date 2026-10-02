@@ -5,7 +5,7 @@ import { serverFetch } from "@/lib/api-client";
 import { getAuthCookie } from "@/lib/auth";
 import { countryLabel } from "@/lib/data/countries";
 import { shortDateLabel } from "@/lib/pathway-display";
-import type { LearnerRow } from "@/lib/types/learners";
+import type { LearnerPage, LearnerRow } from "@/lib/types/learners";
 import { LEARNER_PROGRESS_STATUSES } from "@/lib/validation/learner-options";
 import type { LearnerPageResponse, LearnerResponse } from "@builders-lms/api-types";
 
@@ -18,14 +18,6 @@ import type { LearnerPageResponse, LearnerResponse } from "@builders-lms/api-typ
  * page — a visible change from the comp, and the honest one.
  */
 
-export interface LearnerPage {
-  learners: LearnerRow[];
-  total: number;
-  /** The page the SERVER settled on after clamping — see `asPageNumber`. */
-  page: number;
-  totalPages: number;
-}
-
 /**
  * `id` is the ENROLMENT id, not the user's.
  *
@@ -33,7 +25,7 @@ export interface LearnerPage {
  * removing a learner takes them off this pathway rather than deleting their
  * account.
  */
-function toLearnerRow(dto: LearnerResponse): LearnerRow {
+export function toLearnerRow(dto: LearnerResponse): LearnerRow {
   return {
     id: dto.id,
     name: dto.name,
@@ -58,6 +50,16 @@ function toLearnerRow(dto: LearnerResponse): LearnerRow {
   };
 }
 
+/** One page of any roster — pathway, cohort or group; the backend shares the query. */
+export function toLearnerPage(dto: LearnerPageResponse): LearnerPage {
+  return {
+    learners: dto.rows.map(toLearnerRow),
+    total: dto.total,
+    page: dto.page,
+    totalPages: dto.totalPages,
+  };
+}
+
 export const listPathwayLearners = cache(async function listPathwayLearners(
   slug: string,
   page: number,
@@ -67,16 +69,13 @@ export const listPathwayLearners = cache(async function listPathwayLearners(
     `/pathways/${encodeURIComponent(slug)}/learners?page=${page}`,
     { token },
   );
-  return {
-    learners: dto.rows.map(toLearnerRow),
-    total: dto.total,
-    page: dto.page,
-    totalPages: dto.totalPages,
-  };
+  return toLearnerPage(dto);
 });
 
 /**
- * The rows behind a CSV export.
+ * The rows behind a CSV export, from any roster: `rosterPath` is the paged
+ * route — `/pathways/{slug}/learners`, `/cohorts/{slug}/learners` — and the
+ * export lives beside it.
  *
  * Refetched rather than reusing the page's rows: the action runs in its own
  * request, where React's `cache` is empty, and the alternative — shipping the
@@ -84,7 +83,7 @@ export const listPathwayLearners = cache(async function listPathwayLearners(
  * trip and make the browser the source of truth for an export.
  */
 export async function learnersForExport(
-  slug: string,
+  rosterPath: string,
   ids: readonly string[],
 ): Promise<LearnerRow[]> {
   if (ids.length === 0) return [];
@@ -94,7 +93,7 @@ export async function learnersForExport(
   // used to download the first ten on the roster — the exact truncation the
   // separate export route was built to prevent.
   const rows = await serverFetch<LearnerResponse[]>(
-    `/pathways/${encodeURIComponent(slug)}/learners/export?ids=${ids.map(encodeURIComponent).join(",")}`,
+    `${rosterPath}/export?ids=${ids.map(encodeURIComponent).join(",")}`,
     { token },
   );
   return rows.map(toLearnerRow);

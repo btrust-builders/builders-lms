@@ -1,0 +1,26 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO cohort_groups (cohort_id, name, slug, capacity, discord_channel)\n                    VALUES ($1, $2, $3, $4, $5)\n               ON CONFLICT (slug) DO NOTHING\n                 RETURNING id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Varchar",
+        "Varchar",
+        "Int4",
+        "Varchar"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "a11bddde59e22ae9b2670185607ffc7e26f287fc2516eb9e0e2d963909e8948d"
+}

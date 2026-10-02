@@ -29,3 +29,12 @@ export interface LearnerRow {
   githubHandle: string;
   discordHandle: string;
 }
+
+/** One page of a roster — pathway, cohort or group. */
+export interface LearnerPage {
+  learners: LearnerRow[];
+  total: number;
+  /** The page the SERVER settled on after clamping — see `asPageNumber`. */
+  page: number;
+  totalPages: number;
+}

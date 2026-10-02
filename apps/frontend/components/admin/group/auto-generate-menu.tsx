@@ -39,11 +39,11 @@ type Which = null | "cohort" | "all";
  */
 export function AutoGenerateMenu({
   cohortOptions,
-  defaultCohortId,
+  defaultCohortSlug,
 }: {
   cohortOptions: readonly SelectOption[];
   /** The index's selected tab, so the modal opens on the cohort in view. */
-  defaultCohortId?: string;
+  defaultCohortSlug?: string;
 }) {
   const [open, setOpen] = useState<Which>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
@@ -82,7 +82,7 @@ export function AutoGenerateMenu({
         open={open === "cohort"}
         onClose={close}
         cohortOptions={cohortOptions}
-        defaultCohortId={defaultCohortId}
+        defaultCohortSlug={defaultCohortSlug}
       />
       <AllCohortsDialog open={open === "all"} onClose={close} />
     </>
@@ -93,21 +93,21 @@ function CohortDialog({
   open,
   onClose,
   cohortOptions,
-  defaultCohortId,
+  defaultCohortSlug,
 }: {
   open: boolean;
   onClose: () => void;
   cohortOptions: readonly SelectOption[];
-  defaultCohortId?: string;
+  defaultCohortSlug?: string;
 }) {
   const titleId = useId();
-  const [cohortId, setCohortId] = useState(defaultCohortId ?? "");
+  const [cohortSlug, setCohortSlug] = useState(defaultCohortSlug ?? "");
   const [discordChannel, setDiscordChannel] = useState("");
   const [capacity, setCapacity] = useState(DEFAULT_GROUP_CAPACITY);
   const cohortRef = useRef<HTMLSelectElement>(null);
 
   function close() {
-    setCohortId(defaultCohortId ?? "");
+    setCohortSlug(defaultCohortSlug ?? "");
     setDiscordChannel("");
     setCapacity(DEFAULT_GROUP_CAPACITY);
     onClose();
@@ -128,8 +128,8 @@ function CohortDialog({
   // would then target the wrong cohort.
   useEffect(() => {
     const select = cohortRef.current;
-    if (select && select.value !== cohortId) select.value = cohortId;
-  }, [state, cohortId]);
+    if (select && select.value !== cohortSlug) select.value = cohortSlug;
+  }, [state, cohortSlug]);
 
   return (
     <Dialog open={open} onClose={close} labelledBy={titleId}>
@@ -145,13 +145,13 @@ function CohortDialog({
         >
           <Select
             ref={cohortRef}
-            name="cohortId"
+            name="cohortSlug"
             label="Select Cohort"
             placeholder="Select cohort"
             options={cohortOptions}
-            value={cohortId}
-            onChange={(event) => setCohortId(event.target.value)}
-            error={state?.fieldErrors?.cohortId?.[0]}
+            value={cohortSlug}
+            onChange={(event) => setCohortSlug(event.target.value)}
+            error={state?.fieldErrors?.cohortSlug?.[0]}
             containerClassName="min-w-0"
           />
           {/* One field for a run that makes many groups, so it is a base: each

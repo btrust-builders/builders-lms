@@ -4,8 +4,8 @@ import { Calendar, Edit02 } from "@/components/icons";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ProgressBar } from "@/components/ui/progress-bar";
-import { cohortStatus, dateRangeLabel } from "@/lib/cohort-display";
-import type { CohortRow } from "@/lib/types/cohorts";
+import { dateRangeLabel } from "@/lib/cohort-display";
+import type { Cohort } from "@/lib/types/cohorts";
 import { COHORT_STATUS_LABELS, COHORT_STATUS_TONES } from "@/lib/validation/cohort-options";
 
 /**
@@ -18,9 +18,9 @@ import { COHORT_STATUS_LABELS, COHORT_STATUS_TONES } from "@/lib/validation/coho
  * /admin/cohorts/[id] exists, because a 404 reached from a card's primary
  * action is worse than a greyed control.
  */
-export function CohortCard({ cohort }: { cohort: CohortRow }) {
+export function CohortCard({ cohort }: { cohort: Cohort }) {
   const { title, pathwayTitle, startDate, endDate, capacityTotal, enrolled, faculty } = cohort;
-  const status = cohortStatus(cohort);
+  const { status } = cohort;
   const full = enrolled >= capacityTotal;
   // The schema forbids a zero capacity, but the read path should not divide by
   // a number it did not validate.

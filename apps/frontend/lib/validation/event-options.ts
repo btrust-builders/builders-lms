@@ -46,8 +46,8 @@ export const EVENT_TYPE_TONES: Record<EventType, string> = {
 /**
  * The platform pill's palette. Derived from an event's `location`, because the
  * comp draws ONE location input and TWO platform palettes — a stored
- * `platform` would be a field with no writer, the argument `cohortStatus`
- * already makes.
+ * `platform` would be a field with no writer, the argument a cohort's
+ * derived status already makes.
  *
  * Here rather than in `lib/event-display.ts` so that a designer changing the
  * Zoom pill finds it beside `EVENT_TYPE_TONES`, which is where every other

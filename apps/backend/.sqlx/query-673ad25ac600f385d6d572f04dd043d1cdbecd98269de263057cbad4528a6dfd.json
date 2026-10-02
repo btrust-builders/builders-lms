@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE enrolments SET group_id = $1, updated_at = NOW()\n          WHERE cohort_id = $2 AND id = ANY($3)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "UuidArray"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "673ad25ac600f385d6d572f04dd043d1cdbecd98269de263057cbad4528a6dfd"
+}

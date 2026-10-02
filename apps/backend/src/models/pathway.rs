@@ -47,20 +47,11 @@ pub const RESERVED_SLUGS: [&str; 1] = ["new"];
 
 /// Mirror the column widths and the `createPathwaySchema` bounds, the same
 /// contract as `PROFILE_FIELD_MAX_LENGTH` in `handlers::auth`.
-pub const SLUG_MAX_LENGTH: usize = 60;
 pub const TITLE_MAX_LENGTH: usize = 80;
 pub const DESCRIPTION_MAX_LENGTH: usize = 100;
 pub const MIN_DURATION_WEEKS: i32 = 1;
 pub const MAX_DURATION_WEEKS: i32 = 52;
 
-/// How many slugs to try before giving up: `base`, `base-2` … `base-10`.
-/// `uniqueSlug` goes to 99 then a uuid; ten is plenty for a hand-curated
-/// catalogue and bounds the worst case at ten round trips.
-///
-/// Named for the attempt count rather than the suffix because the suffix is
-/// offset by one — the docs said "base-9" and "nine round trips" while the
-/// code did ten, and the name is what made that easy to get wrong.
-pub const SLUG_MAX_ATTEMPTS: u32 = 10;
 
 /// One card in the Academy Pathways grid — the API shape of `Pathway` in
 /// `apps/frontend/lib/types/pathways.ts`.
@@ -134,9 +125,9 @@ pub struct PathwayDetailResponse {
     pub total_learners: i32,
     pub live_cohort_learners: i32,
     pub self_paced_learners: i32,
-    /// `count(completed) / count(*)`, rounded. The same definition
-    /// `lib/mock/cohorts.ts` already uses for a cohort, so the two screens
-    /// cannot mean different things by one phrase. 0 over an empty roster.
+    /// `count(completed) / count(*)`, rounded — `enrolment::percent`, which
+    /// the cohort detail shares, so the two screens cannot mean different
+    /// things by one phrase. 0 over an empty roster.
     pub completion_rate: i32,
     pub stats_by_mode: Vec<ModeStatsResponse>,
 }
@@ -185,66 +176,4 @@ pub struct CreatePathwayRequest {
 pub struct UpdatePathwayRequest {
     #[serde(default)]
     pub status: Option<String>,
-}
-
-/// Slug policy. Here rather than in `handlers::pathways` because these are
-/// pure functions over the constants above, and a request handler is not where
-/// "what may a slug look like" belongs. Cohorts and groups will want the same
-/// rules — `lib/mock/slug.ts` already serves all three on the frontend — at
-/// which point these move to `services/slug.rs` and take a max length, a
-/// reserved predicate and an attempt cap as parameters. Not generalised yet:
-/// one caller.
-///
-/// Port of `slugify` in `apps/frontend/lib/mock/slug.ts`.
-///
-/// ONE DELIBERATE DIVERGENCE: the JS version runs `.normalize("NFKD")` and
-/// strips combining marks, so "Café" slugifies to "cafe"; std has no NFKD and
-/// this is not worth a dependency, so it becomes "caf" here. The two no longer
-/// have to agree for pathways — only this one runs now — but `uniqueSlug` still
-/// serves cohorts and groups, so do not "unify" them by changing the JS side.
-///
-/// The output always satisfies the `pathways_slug_format` CHECK.
-pub fn slugify(title: &str) -> String {
-    let slug = title
-        .split(|c: char| !c.is_ascii_alphanumeric())
-        .filter(|run| !run.is_empty())
-        .map(str::to_ascii_lowercase)
-        .collect::<Vec<_>>()
-        .join("-");
-
-    // The fallback `addPathway` passed: a title of only emoji or CJK slugifies
-    // to nothing, and an empty segment is a different route.
-    if slug.is_empty() {
-        "pathway".to_string()
-    } else {
-        slug
-    }
-}
-
-/// `base` for suffix 0, then `base-2` … `base-10`.
-///
-/// The base is shortened to make room BEFORE the suffix is appended, which the
-/// JS `uniqueSlug` does not do: it truncates to 60 and then appends, producing
-/// 62 characters. That never mattered without a column width; `slug
-/// VARCHAR(60)` makes it a 22001.
-pub fn candidate_slug(base: &str, suffix: u32) -> String {
-    if suffix == 0 {
-        return truncate_slug(base, SLUG_MAX_LENGTH).to_string();
-    }
-    let tail = format!("-{}", suffix + 1);
-    format!(
-        "{}{}",
-        truncate_slug(base, SLUG_MAX_LENGTH - tail.len()),
-        tail
-    )
-}
-
-/// Truncate, then re-trim: cutting mid-run can leave a trailing hyphen, which
-/// the format CHECK rejects.
-///
-/// No char-boundary arithmetic: the only caller passes `slugify` output, which
-/// emits nothing but ASCII alphanumerics and `-`, so every byte index is a
-/// boundary.
-fn truncate_slug(slug: &str, max: usize) -> &str {
-    slug[..slug.len().min(max)].trim_end_matches('-')
 }

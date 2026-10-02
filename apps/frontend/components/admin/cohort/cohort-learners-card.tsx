@@ -22,14 +22,17 @@ import type { LearnerRow } from "@/lib/types/learners";
  * button sees what the checkboxes tick.
  */
 export function CohortLearnersCard({
-  cohortId,
+  cohortSlug,
+  pathwaySlug,
   learners,
   total,
   page,
   totalPages,
   hrefFor,
 }: {
-  cohortId: string;
+  cohortSlug: string;
+  /** For suspend, which goes through the pathway's enrolment endpoint. */
+  pathwaySlug: string;
   learners: LearnerRow[];
   total: number;
   page: number;
@@ -45,7 +48,7 @@ export function CohortLearnersCard({
             badge={<Badge>{total.toLocaleString("en-US")}</Badge>}
             actions={
               <>
-                <CohortBulkActionsMenu cohortId={cohortId} />
+                <CohortBulkActionsMenu cohortSlug={cohortSlug} />
                 {/* Needs a learner picker, which does not exist. */}
                 <Button size="sm" disabled>
                   <Plus className="size-4" />
@@ -64,7 +67,11 @@ export function CohortLearnersCard({
           </div>
         ) : (
           <>
-            <CohortLearnersTable learners={learners} cohortId={cohortId} />
+            <CohortLearnersTable
+              learners={learners}
+              cohortSlug={cohortSlug}
+              pathwaySlug={pathwaySlug}
+            />
             <Pagination page={page} totalPages={totalPages} hrefFor={hrefFor} />
           </>
         )}

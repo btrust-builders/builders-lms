@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { Award01, BookOpen01, PieChart02, UserPlus02, type IconProps } from "@/components/icons";
 import { Card, CardHeader } from "@/components/ui/card";
-import { cohortCounts } from "@/lib/mock/cohorts";
+import { plural } from "@/lib/analytics-display";
+import type { CohortList } from "@/lib/api/cohorts";
 import { TONES } from "@/components/ui/stat-card";
 import { cn } from "@/lib/utils";
 
@@ -21,12 +22,10 @@ interface QuickLink {
 }
 
 /**
- * A function, not a module const: the cohort caption counts a fixture array
- * that `addCohort` mutates, and a const evaluated at import would report the
- * seed count forever. Same reason as `cohortCounts()`.
+ * `cohorts` is the page's `GET /cohorts` counts, or null when that fetch
+ * failed — the caption then says nothing rather than "0 cohorts".
  */
-function links(): QuickLink[] {
-  const cohorts = cohortCounts();
+function links(cohorts: CohortList["counts"] | null): QuickLink[] {
   return [
     {
       title: "Manage Users",
@@ -37,7 +36,9 @@ function links(): QuickLink[] {
     },
     {
       title: "Manage Cohort",
-      caption: `${cohorts.cohorts} cohorts • ${cohorts.pathways} pathways`,
+      caption: cohorts
+        ? `${plural(cohorts.cohorts, "cohort")} • ${plural(cohorts.pathways, "pathway")}`
+        : "—",
       icon: Award01,
       tone: "teal",
       href: "/admin/cohorts",
@@ -91,12 +92,12 @@ function Tile({ link }: { link: QuickLink }) {
   );
 }
 
-export function QuickLinksCard() {
+export function QuickLinksCard({ cohorts }: { cohorts: CohortList["counts"] | null }) {
   return (
     <Card className="flex flex-col gap-4 p-6">
       <CardHeader title="Quick Links" />
       <div className="grid grid-cols-2 gap-4">
-        {links().map((link) => (
+        {links(cohorts).map((link) => (
           <Tile key={link.title} link={link} />
         ))}
       </div>

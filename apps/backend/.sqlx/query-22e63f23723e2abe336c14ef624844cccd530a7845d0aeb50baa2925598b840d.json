@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT count(*) AS \"count!\"\n             FROM enrolments\n            WHERE pathway_slug = $1",
+  "query": "SELECT count(*) AS \"count!\" FROM users WHERE id = ANY($1) AND $2 = ANY(roles)",
   "describe": {
     "columns": [
       {
@@ -11,6 +11,7 @@
     ],
     "parameters": {
       "Left": [
+        "UuidArray",
         "Text"
       ]
     },
@@ -18,5 +19,5 @@
       null
     ]
   },
-  "hash": "35e969adbd0d2fd21e47862a716581defb1db6bb08e28c8b09a0f01cbb97db73"
+  "hash": "22e63f23723e2abe336c14ef624844cccd530a7845d0aeb50baa2925598b840d"
 }

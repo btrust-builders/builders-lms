@@ -1,0 +1,27 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO cohorts (slug, title, pathway_slug, start_date, end_date, capacity)\n                    VALUES ($1, $2, $3, $4, $5, $6)\n               ON CONFLICT (slug) DO NOTHING\n                 RETURNING id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Varchar",
+        "Varchar",
+        "Varchar",
+        "Date",
+        "Date",
+        "Int4"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "50aaba23c3467882521156c7b77767ec9c412fba1cee5406f13cea2bb0ad3111"
+}

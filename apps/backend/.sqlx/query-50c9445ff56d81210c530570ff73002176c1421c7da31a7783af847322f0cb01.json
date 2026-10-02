@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE cohorts SET published = $2, updated_at = NOW() WHERE slug = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Bool"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "50c9445ff56d81210c530570ff73002176c1421c7da31a7783af847322f0cb01"
+}

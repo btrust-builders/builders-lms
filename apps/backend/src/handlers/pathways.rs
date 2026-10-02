@@ -6,13 +6,15 @@ use axum::{
 
 use crate::handlers::curriculum::db_err;
 use crate::middleware::auth::AdminUser;
+use crate::models::enrolment::{percent, DROPOUT_RISK_STATUSES};
 use crate::models::overview::{MAX_OBJECTIVES, OBJECTIVE_MAX_LENGTH};
 use crate::models::pathway::{
-    candidate_slug, slugify, CreatePathwayRequest, ModeStatsResponse, PathwayDetailResponse,
+    CreatePathwayRequest, ModeStatsResponse, PathwayDetailResponse,
     PathwayResponse, UpdatePathwayRequest, DESCRIPTION_MAX_LENGTH, ENGAGEMENT_MODES, MAX_DURATION_WEEKS,
-    MIN_DURATION_WEEKS, MODE_LIVE_COHORT, MODE_SELF_PACED, PATHWAY_LEVELS, PATHWAY_STATUSES, RESERVED_SLUGS, SLUG_MAX_ATTEMPTS,
+    MIN_DURATION_WEEKS, MODE_LIVE_COHORT, MODE_SELF_PACED, PATHWAY_LEVELS, PATHWAY_STATUSES, RESERVED_SLUGS,
     STATUS_DRAFT, TITLE_MAX_LENGTH,
 };
+use crate::services::slug::{candidates, slugify};
 use crate::AppState;
 
 /// The Academy Pathways grid.
@@ -73,8 +75,7 @@ pub async fn get_pathway(
         r#"SELECT mode,
                   count(*) AS "total!",
                   count(*) FILTER (WHERE status = 'completed') AS "completed!",
-                  count(*) FILTER (WHERE status IN ('at-risk', 'behind'))
-                      AS "dropout_risk!",
+                  count(*) FILTER (WHERE status = ANY($2)) AS "dropout_risk!",
                   count(*) FILTER (
                       WHERE completed_at >= date_trunc('quarter', NOW())
                   ) AS "graduated!",
@@ -84,7 +85,8 @@ pub async fn get_pathway(
              FROM enrolments
             WHERE pathway_slug = $1
          GROUP BY mode"#,
-        &slug
+        &slug,
+        &DROPOUT_RISK_STATUSES as &[&str],
     )
     .fetch_all(&state.db)
     .await
@@ -124,14 +126,9 @@ pub async fn get_pathway(
         total_learners: total as i32,
         live_cohort_learners: total_in(MODE_LIVE_COHORT),
         self_paced_learners: total_in(MODE_SELF_PACED),
-        // Integer percent, zero-guarded, matching `statsFor` in
-        // `lib/mock/cohorts.ts` so a cohort and a pathway mean the same thing
-        // by "completion rate".
-        completion_rate: if total == 0 {
-            0
-        } else {
-            ((completed as f64 / total as f64) * 100.0).round() as i32
-        },
+        // `percent` is shared with the cohort detail, so a cohort and a
+        // pathway mean the same thing by "completion rate".
+        completion_rate: percent(completed, total),
         stats_by_mode,
         pathway,
     }))
@@ -190,14 +187,9 @@ pub async fn create_pathway(
         return Err(StatusCode::BAD_REQUEST);
     }
 
-    let base = slugify(&title);
+    let base = slugify(&title, "pathway");
 
-    for suffix in 0..SLUG_MAX_ATTEMPTS {
-        let slug = candidate_slug(&base, suffix);
-        if RESERVED_SLUGS.contains(&slug.as_str()) {
-            continue;
-        }
-
+    for slug in candidates(&base, &RESERVED_SLUGS) {
         // `ON CONFLICT DO NOTHING` rather than sniffing SQLSTATE 23505 the way
         // signup does: here a collision is the expected path, not a client
         // error, and `fetch_optional` returning `None` is the retry signal.

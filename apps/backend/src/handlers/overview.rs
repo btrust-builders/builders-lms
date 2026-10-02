@@ -102,24 +102,22 @@ pub async fn get_overview(
     .await
     .map_err(db_err)?;
 
-    // The member count is a LEFT JOIN onto enrolments by homegroup NAME, not
-    // by a foreign key — see the migration for why the FK is still blocked.
-    // Left, not inner, so a group nobody has joined still renders with 0
-    // rather than vanishing from the card.
+    // Breakout groups are the homegroups of this pathway's cohorts — groups
+    // belong to a cohort, cohorts are live-cohort intakes, so the self-paced
+    // tab has none. The member count is a LEFT JOIN on `enrolments.group_id`,
+    // left so a group nobody has joined still renders with 0.
     let groups = sqlx::query_as!(
         GroupResponse,
         r#"SELECT g.id, g.name, g.meets_on, g.starts_at, g.ends_at,
                   g.timezone_label,
                   count(e.id)::int AS "learners!"
-             FROM pathway_groups g
-             LEFT JOIN enrolments e
-               ON e.pathway_slug = g.pathway_slug
-              AND e.mode = g.mode
-              AND e.homegroup = g.name
-            WHERE g.pathway_slug = $1 AND g.mode = $2
+             FROM cohort_groups g
+             JOIN cohorts c ON c.id = g.cohort_id
+             LEFT JOIN enrolments e ON e.group_id = g.id
+            WHERE c.pathway_slug = $1 AND $2 = 'live-cohort'
          GROUP BY g.id, g.name, g.meets_on, g.starts_at, g.ends_at,
-                  g.timezone_label, g.created_at
-         ORDER BY g.name, g.created_at, g.id"#,
+                  g.timezone_label, g.created_at, c.start_date
+         ORDER BY c.start_date, g.name, g.id"#,
         &slug,
         &mode
     )

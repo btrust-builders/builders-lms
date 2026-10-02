@@ -2,18 +2,21 @@ import { notFound } from "next/navigation";
 import { AdminShell } from "@/components/admin/admin-shell";
 import { GroupHeader } from "@/components/admin/group/group-header";
 import { GroupRosterCard } from "@/components/admin/group/group-roster-card";
-import { getGroupDetail, groupMemberPages } from "@/lib/mock/groups";
-import { asPage, one, type SearchParams } from "@/lib/search-params";
+import { AlertTriangle } from "@/components/icons";
+import { Card } from "@/components/ui/card";
+import { EmptyState } from "@/components/ui/empty-state";
+import { getGroupDetail } from "@/lib/api/groups";
+import { asPageNumber, one, type SearchParams } from "@/lib/search-params";
 import { requireAdmin } from "@/lib/session";
 
 export const metadata = { title: "Group" };
 
 /**
- * Group detail — Figma 12489:91120.
+ * Group detail — Figma 12489:91120, from `GET /groups/{slug}` and its
+ * members.
  *
- * Two rows and nothing else. There is deliberately NO KPI tile row: the comp's
- * content is about 631 tall and draws none, and the cohort detail next door
- * having five is exactly the argument that would add them here.
+ * Two rows and nothing else — deliberately NO KPI tile row; the comp draws
+ * none. `?page=` is shape-checked here and clamped by the server.
  */
 export default async function GroupDetailPage({
   params,
@@ -22,18 +25,29 @@ export default async function GroupDetailPage({
   params: Promise<{ id: string }>;
   searchParams: SearchParams;
 }) {
-  // The page guards itself — app/admin/layout.tsx is a backstop, not a gate.
-  await requireAdmin();
-
   const { id } = await params;
   const query = await searchParams;
-  // Narrowed against this group's own page count, not only "is a number".
-  const page = asPage(one(query, "page"), groupMemberPages(id));
+  const requestedPage = asPageNumber(one(query, "page"));
 
-  const detail = getGroupDetail(id, page);
-  if (!detail) notFound();
+  // Concurrent, with its own `.catch`. A 404 is `null` (no such group); any
+  // other failure is `undefined` and renders an inline error instead.
+  const [, detail] = await Promise.all([
+    requireAdmin(),
+    getGroupDetail(id, requestedPage).catch(() => undefined),
+  ]);
 
-  const { group, members, memberTotal, memberPages } = detail;
+  if (detail === null) notFound();
+  if (detail === undefined) {
+    return (
+      <AdminShell pathname="/admin/groups" back={{ href: "/admin/groups", label: "Back to groups" }}>
+        <Card className="p-6">
+          <EmptyState icon={AlertTriangle} message="Could not load this group. Refresh to try again." />
+        </Card>
+      </AdminShell>
+    );
+  }
+
+  const { group, roster } = detail;
   const hrefFor = (next: number) =>
     next === 1 ? `/admin/groups/${group.slug}` : `/admin/groups/${group.slug}?page=${next}`;
 
@@ -44,13 +58,14 @@ export default async function GroupDetailPage({
       back={{ href: "/admin/groups", label: "Back to groups" }}
     >
       {/* AdminShell stacks its children with gap-8. */}
-      <GroupHeader group={group} memberCount={memberTotal} />
+      <GroupHeader group={group} memberCount={roster.total} />
       <GroupRosterCard
-        groupId={group.id}
-        members={members}
-        total={memberTotal}
-        page={page}
-        totalPages={memberPages}
+        groupSlug={group.slug}
+        pathwaySlug={group.pathwaySlug}
+        members={roster.learners}
+        total={roster.total}
+        page={roster.page}
+        totalPages={roster.totalPages}
         hrefFor={hrefFor}
       />
     </AdminShell>

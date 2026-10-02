@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "UPDATE enrolments e\n              SET status = $3,\n                  completed_at = CASE\n                      WHEN $3 = 'completed' THEN COALESCE(e.completed_at, NOW())\n                      ELSE NULL\n                  END,\n                  updated_at = NOW()\n             FROM users u\n            WHERE e.id = $2 AND e.pathway_slug = $1 AND u.id = e.user_id\n        RETURNING e.id, e.user_id, e.progress, e.homegroup, e.status, e.mode,\n                  e.enrolled_on, u.name, u.email,\n                  COALESCE(u.country, '')        AS \"country_code!\",\n                  COALESCE(u.github_handle, '')  AS \"github_handle!\",\n                  COALESCE(u.discord_handle, '') AS \"discord_handle!\"",
+  "query": "UPDATE enrolments e\n              SET status = $3,\n                  completed_at = CASE\n                      WHEN $3 = 'completed' THEN COALESCE(e.completed_at, NOW())\n                      ELSE NULL\n                  END,\n                  updated_at = NOW()\n             FROM users u\n            WHERE e.id = $2 AND e.pathway_slug = $1 AND u.id = e.user_id\n        RETURNING e.id, e.user_id, e.progress,\n                  COALESCE((SELECT name FROM cohort_groups WHERE id = e.group_id), '')\n                      AS \"homegroup!\",\n                  e.status, e.mode,\n                  e.enrolled_on, u.name, u.email,\n                  COALESCE(u.country, '')        AS \"country_code!\",\n                  COALESCE(u.github_handle, '')  AS \"github_handle!\",\n                  COALESCE(u.discord_handle, '') AS \"discord_handle!\"",
   "describe": {
     "columns": [
       {
@@ -20,7 +20,7 @@
       },
       {
         "ordinal": 3,
-        "name": "homegroup",
+        "name": "homegroup!",
         "type_info": "Varchar"
       },
       {
@@ -75,7 +75,7 @@
       false,
       false,
       false,
-      false,
+      null,
       false,
       false,
       false,
@@ -86,5 +86,5 @@
       null
     ]
   },
-  "hash": "fe5a379f16e178d8bdd3d47b60f53b990c84bed35fcec6db8aeb2b88a97842b1"
+  "hash": "4c3b90850d121c428d7fcd0bd9aeab9fe187d9f53c36392b96de620e647a2d71"
 }

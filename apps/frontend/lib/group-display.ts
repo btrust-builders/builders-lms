@@ -24,21 +24,3 @@ export function groupFillLabel(memberCount: number, capacity: number) {
 
 export const groupFillTone = (memberCount: number, capacity: number) =>
   GROUP_FILL_TONES[groupFill(memberCount, capacity)];
-
-/**
- * 0 -> A, 25 -> Z, 26 -> AA. Bijective base-26, so a cohort that ends up with
- * more than 26 groups keeps getting distinct names instead of colliding.
- */
-export function groupLetter(index: number) {
-  let n = index + 1;
-  let out = "";
-  while (n > 0) {
-    const rem = (n - 1) % 26;
-    out = String.fromCharCode(65 + rem) + out;
-    n = Math.floor((n - 1) / 26);
-  }
-  return out;
-}
-
-/** The generator names groups itself; the Auto-generate copy says so. */
-export const groupName = (index: number) => `Homegroup ${groupLetter(index)}`;

@@ -13,6 +13,7 @@ import { Select, type SelectOption } from "@/components/ui/select";
 import { Toggle } from "@/components/ui/toggle";
 import type { ActionState } from "@/lib/types/action-state";
 import { MIN_CAPACITY } from "@/lib/validation/cohort-options";
+import type { PersonOptionResponse } from "@builders-lms/api-types";
 
 /**
  * "Create Cohort" — Figma 12489:74924 (Add Faculty off) / 12489:75054 (on).
@@ -20,11 +21,8 @@ import { MIN_CAPACITY } from "@/lib/validation/cohort-options";
  * Like InviteUsersButton and PostNoticeButton, this exports only the trigger,
  * so the Cohorts page stays a server component.
  *
- * `pathwayOptions` arrives as a prop rather than being imported from
- * `lib/data/pathways.ts`: the Create Pathway wizard mints pathways at runtime,
- * and a client component reading the const vocabulary would never offer them.
- * The faculty list is the opposite case — a closed list that cannot grow — so
- * `FacultyPicker` imports it directly.
+ * `pathwayOptions` and `facultyOptions` arrive as props: both are tables now,
+ * the page fetches them, and a client component cannot call the API.
  *
  * DESIGN DEVIATION, agreed with the user: the comp has one "Start & End Date"
  * field opening a two-month range calendar (12489:92490). This is two native
@@ -35,8 +33,12 @@ import { MIN_CAPACITY } from "@/lib/validation/cohort-options";
  */
 export function CreateCohortButton({
   pathwayOptions,
+  facultyOptions,
   ...props
-}: Omit<ButtonProps, "children" | "onClick"> & { pathwayOptions: readonly SelectOption[] }) {
+}: Omit<ButtonProps, "children" | "onClick"> & {
+  pathwayOptions: readonly SelectOption[];
+  facultyOptions: readonly PersonOptionResponse[];
+}) {
   const [open, setOpen] = useState(false);
   const titleId = useId();
 
@@ -193,7 +195,11 @@ export function CreateCohortButton({
             />
 
             {addFaculty ? (
-              <FacultyPicker selected={facultyIds} onChange={setFacultyIds} />
+              <FacultyPicker
+                options={facultyOptions}
+                selected={facultyIds}
+                onChange={setFacultyIds}
+              />
             ) : null}
           </ModalShell>
         </form>

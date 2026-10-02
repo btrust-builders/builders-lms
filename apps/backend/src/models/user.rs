@@ -191,8 +191,8 @@ pub struct DirectoryUserResponse {
 /// The four stat cards over the directory. Computed over EVERY user, not the
 /// filtered page — a search for "gloria" does not make the academy smaller.
 ///
-/// Live Cohorts is absent on purpose: there is no cohorts table, so the page
-/// keeps reading that one figure from its fixture.
+/// Live Cohorts is absent on purpose: it is a cohort figure, and the page
+/// reads it from `GET /cohorts` with the rest of the cohort counts.
 #[derive(Debug, Serialize, ts_rs::TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
@@ -246,4 +246,17 @@ pub struct InviteUsersRequest {
 pub struct InviteUsersResponse {
     pub invited: Vec<String>,
     pub skipped: Vec<String>,
+}
+
+/// A person a picker can offer: the Create Cohort faculty picker and the
+/// Create Group learner picker. `id` is whatever the picker submits — a
+/// `users` id for faculty, an ENROLMENT id for learners (a group's membership
+/// points at the enrolment, not the account).
+#[derive(Debug, Serialize, ts_rs::TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct PersonOptionResponse {
+    pub id: Uuid,
+    pub name: String,
+    pub email: String,
 }

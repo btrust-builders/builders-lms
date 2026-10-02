@@ -20,10 +20,10 @@ import type { FacultyPerson } from "@/lib/types/faculty";
  * control that reads unavailable. Flagged to the designer.
  */
 export function CohortFacultyCard({
-  cohortId,
+  cohortSlug,
   faculty,
 }: {
-  cohortId: string;
+  cohortSlug: string;
   faculty: FacultyPerson[];
 }) {
   return (
@@ -59,7 +59,7 @@ export function CohortFacultyCard({
                   <Button variant="secondary" size="sm" disabled>
                     Send Message
                   </Button>
-                  <CohortFacultyMenu cohortId={cohortId} person={person} />
+                  <CohortFacultyMenu cohortSlug={cohortSlug} person={person} />
                 </>
               }
             />

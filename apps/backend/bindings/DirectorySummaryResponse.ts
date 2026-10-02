@@ -4,8 +4,8 @@
  * The four stat cards over the directory. Computed over EVERY user, not the
  * filtered page — a search for "gloria" does not make the academy smaller.
  *
- * Live Cohorts is absent on purpose: there is no cohorts table, so the page
- * keeps reading that one figure from its fixture.
+ * Live Cohorts is absent on purpose: it is a cohort figure, and the page
+ * reads it from `GET /cohorts` with the rest of the cohort counts.
  */
 export type DirectorySummaryResponse = { 
 /**

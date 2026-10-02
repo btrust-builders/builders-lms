@@ -16,6 +16,21 @@ export class ApiError extends Error {
   }
 }
 
+/**
+ * A read whose 404 means "no such record": `null` for that, rethrown for
+ * anything else. A 500 or a timeout means the API is unwell, not that the
+ * record is missing, and letting those reach `notFound()` would render a
+ * confident "this does not exist" over an outage.
+ */
+export async function nullOn404<T>(request: Promise<T>): Promise<T | null> {
+  try {
+    return await request;
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 404) return null;
+    throw error;
+  }
+}
+
 export async function serverFetch<T>(
   path: string,
   options?: RequestInit & { token?: string },

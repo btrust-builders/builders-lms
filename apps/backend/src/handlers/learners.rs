@@ -6,6 +6,7 @@ use axum::{
 use serde::Deserialize;
 use uuid::Uuid;
 
+use crate::handlers::curriculum::db_err;
 use crate::middleware::auth::AdminUser;
 use crate::models::enrolment::{
     DeleteEnrolmentsRequest, LearnerPageResponse, LearnerResponse, UpdateEnrolmentRequest,
@@ -14,7 +15,7 @@ use crate::models::enrolment::{
 use crate::handlers::pagination::page_window;
 use crate::AppState;
 
-/// `?page=`, optional.
+/// `?page=`, optional — on every paged roster route.
 ///
 /// `deny_unknown_fields` so a misrouted call fails loudly. The CSV export once
 /// sent `?ids=` here instead of to `/learners/export`; this route ignored the
@@ -34,98 +35,162 @@ pub struct ExportQuery {
     pub ids: Option<String>,
 }
 
-/// A page of a pathway's roster.
+/// Which enrolments a roster lists.
+///
+/// Every roster — the pathway's, a cohort's, a group's — is the same columns
+/// over a different filter, so they share the queries below rather than each
+/// carrying a copy of the SELECT. Six copies had already drifted apart (an
+/// INNER JOIN in one, a correlated subquery in another).
+#[derive(Clone, Copy)]
+pub(crate) enum Roster<'a> {
+    Pathway(&'a str),
+    Cohort(Uuid),
+    Group(Uuid),
+}
+
+impl<'a> Roster<'a> {
+    /// The scope as the queries' optional filters: exactly one is set.
+    fn filters(self) -> (Option<&'a str>, Option<Uuid>, Option<Uuid>) {
+        match self {
+            Roster::Pathway(slug) => (Some(slug), None, None),
+            Roster::Cohort(id) => (None, Some(id), None),
+            Roster::Group(id) => (None, None, Some(id)),
+        }
+    }
+}
+
+/// One page of a roster.
 ///
 /// The server clamps `page` and echoes the effective value, because the
 /// frontend cannot: clamping needs the total and the total needs the fetch.
-/// `?page=999` renders page 1 rather than an empty table, which is what
-/// `asPage` already does for the fixture-backed screens.
+/// `?page=999` renders page 1 rather than an empty table.
+pub(crate) async fn roster_page(
+    state: &AppState,
+    roster: Roster<'_>,
+    page: Option<i64>,
+) -> Result<LearnerPageResponse, StatusCode> {
+    let (pathway, cohort, group) = roster.filters();
+    let total = sqlx::query_scalar!(
+        r#"SELECT count(*) AS "count!"
+             FROM enrolments
+            WHERE ($1::text IS NULL OR pathway_slug = $1)
+              AND ($2::uuid IS NULL OR cohort_id = $2)
+              AND ($3::uuid IS NULL OR group_id = $3)"#,
+        pathway,
+        cohort,
+        group,
+    )
+    .fetch_one(&state.db)
+    .await
+    .map_err(db_err)?;
+
+    let (page, total_pages) = page_window(total, page, LEARNERS_PAGE_SIZE);
+    let rows = roster_rows(
+        state,
+        roster,
+        None,
+        Some(LEARNERS_PAGE_SIZE),
+        (page - 1) * LEARNERS_PAGE_SIZE,
+    )
+    .await?;
+
+    Ok(LearnerPageResponse {
+        rows,
+        total: total as i32,
+        total_pages: total_pages as i32,
+        page: page as i32,
+    })
+}
+
+/// The selected rows of a roster — unpaged, on purpose — for a CSV export.
+///
+/// Its own route rather than an `?ids=` mode on the paged one. Folding it in
+/// meant the export still carried `LIMIT 10`, so selecting fifteen learners
+/// and exporting produced a ten-row file with nothing to say it had been
+/// truncated. An id outside the roster is silently not returned.
+pub(crate) async fn roster_export(
+    state: &AppState,
+    roster: Roster<'_>,
+    ids: &[Uuid],
+) -> Result<Vec<LearnerResponse>, StatusCode> {
+    if ids.is_empty() {
+        return Ok(Vec::new());
+    }
+    roster_rows(state, roster, Some(ids), None, 0).await
+}
+
+/// The one roster SELECT. `LIMIT NULL` is no limit, which is what the export
+/// passes.
+async fn roster_rows(
+    state: &AppState,
+    roster: Roster<'_>,
+    ids: Option<&[Uuid]>,
+    limit: Option<i64>,
+    offset: i64,
+) -> Result<Vec<LearnerResponse>, StatusCode> {
+    let (pathway, cohort, group) = roster.filters();
+    sqlx::query_as!(
+        LearnerResponse,
+        r#"SELECT e.id, e.user_id, u.name, u.email,
+                  COALESCE(u.country, '')        AS "country_code!",
+                  COALESCE(u.github_handle, '')  AS "github_handle!",
+                  COALESCE(u.discord_handle, '') AS "discord_handle!",
+                  e.enrolled_on, e.progress,
+                  COALESCE(g.name, '') AS "homegroup!", e.status, e.mode
+             FROM enrolments e
+             JOIN users u ON u.id = e.user_id
+             LEFT JOIN cohort_groups g ON g.id = e.group_id
+            WHERE ($1::text IS NULL OR e.pathway_slug = $1)
+              AND ($2::uuid IS NULL OR e.cohort_id = $2)
+              AND ($3::uuid IS NULL OR e.group_id = $3)
+              AND ($4::uuid[] IS NULL OR e.id = ANY($4))
+         ORDER BY e.enrolled_on DESC, e.id
+            LIMIT $5 OFFSET $6"#,
+        pathway,
+        cohort,
+        group,
+        ids,
+        limit,
+        offset,
+    )
+    .fetch_all(&state.db)
+    .await
+    .map_err(db_err)
+}
+
+/// A page of a pathway's roster.
 pub async fn list_learners(
     State(state): State<AppState>,
     _admin: AdminUser,
     Path(slug): Path<String>,
     Query(query): Query<LearnerQuery>,
 ) -> Result<Json<LearnerPageResponse>, StatusCode> {
-    let total = sqlx::query_scalar!(
-        r#"SELECT count(*) AS "count!"
-             FROM enrolments
-            WHERE pathway_slug = $1"#,
-        &slug,
-    )
-    .fetch_one(&state.db)
-    .await
-    .map_err(crate::handlers::curriculum::db_err)?;
-
-    let (page, total_pages) = page_window(total, query.page, LEARNERS_PAGE_SIZE);
-
-    let rows = sqlx::query_as!(
-        LearnerResponse,
-        r#"SELECT e.id, e.user_id, u.name, u.email,
-                  COALESCE(u.country, '')        AS "country_code!",
-                  COALESCE(u.github_handle, '')  AS "github_handle!",
-                  COALESCE(u.discord_handle, '') AS "discord_handle!",
-                  e.enrolled_on, e.progress, e.homegroup, e.status, e.mode
-             FROM enrolments e
-             JOIN users u ON u.id = e.user_id
-            WHERE e.pathway_slug = $1
-         ORDER BY e.enrolled_on DESC, e.id
-            LIMIT $2 OFFSET $3"#,
-        &slug,
-        LEARNERS_PAGE_SIZE,
-        (page - 1) * LEARNERS_PAGE_SIZE,
-    )
-    .fetch_all(&state.db)
-    .await
-    .map_err(crate::handlers::curriculum::db_err)?;
-
-    Ok(Json(LearnerPageResponse {
-        rows,
-        total: total as i32,
-        total_pages: total_pages as i32,
-        page: page as i32,
-    }))
+    roster_page(&state, Roster::Pathway(&slug), query.page).await.map(Json)
 }
 
-/// The rows behind a CSV export — unpaged, on purpose.
-///
-/// Its own endpoint rather than an `?ids=` mode on the paged one. Folding it
-/// in meant the export still carried `LIMIT 10`, so selecting fifteen
-/// learners and exporting produced a ten-row file with nothing to say it had
-/// been truncated.
+/// The selected rows of a pathway's roster, for the CSV export.
 pub async fn export_learners(
     State(state): State<AppState>,
     _admin: AdminUser,
     Path(slug): Path<String>,
     Query(query): Query<ExportQuery>,
 ) -> Result<Json<Vec<LearnerResponse>>, StatusCode> {
-    let ids: Vec<Uuid> = match query.ids.as_deref() {
-        None | Some("") => return Ok(Json(Vec::new())),
+    let ids = parse_id_list(query.ids.as_deref())?;
+    roster_export(&state, Roster::Pathway(&slug), &ids).await.map(Json)
+}
+
+/// `?ids=a,b,c` to UUIDs: empty for absent or blank, 400 for any malformed
+/// one. Shared by every CSV export route, so a stray space or a bad id is
+/// treated the same on all of them.
+pub(crate) fn parse_id_list(raw: Option<&str>) -> Result<Vec<Uuid>, StatusCode> {
+    match raw.map(str::trim) {
+        None | Some("") => Ok(Vec::new()),
         Some(raw) => raw
             .split(',')
             .map(|id| Uuid::parse_str(id.trim()))
             .collect::<Result<_, _>>()
-            .map_err(|_| StatusCode::BAD_REQUEST)?,
-    };
-
-    let rows = sqlx::query_as!(
-        LearnerResponse,
-        r#"SELECT e.id, e.user_id, u.name, u.email,
-                  COALESCE(u.country, '')        AS "country_code!",
-                  COALESCE(u.github_handle, '')  AS "github_handle!",
-                  COALESCE(u.discord_handle, '') AS "discord_handle!",
-                  e.enrolled_on, e.progress, e.homegroup, e.status, e.mode
-             FROM enrolments e
-             JOIN users u ON u.id = e.user_id
-            WHERE e.pathway_slug = $1 AND e.id = ANY($2)
-         ORDER BY e.enrolled_on DESC, e.id"#,
-        &slug,
-        &ids as &[Uuid]
-    )
-    .fetch_all(&state.db)
-    .await
-    .map_err(crate::handlers::curriculum::db_err)?;
-
-    Ok(Json(rows))
+            .map_err(|_| StatusCode::BAD_REQUEST),
+    }
 }
 
 pub async fn update_enrolment(
@@ -157,7 +222,10 @@ pub async fn update_enrolment(
                   updated_at = NOW()
              FROM users u
             WHERE e.id = $2 AND e.pathway_slug = $1 AND u.id = e.user_id
-        RETURNING e.id, e.user_id, e.progress, e.homegroup, e.status, e.mode,
+        RETURNING e.id, e.user_id, e.progress,
+                  COALESCE((SELECT name FROM cohort_groups WHERE id = e.group_id), '')
+                      AS "homegroup!",
+                  e.status, e.mode,
                   e.enrolled_on, u.name, u.email,
                   COALESCE(u.country, '')        AS "country_code!",
                   COALESCE(u.github_handle, '')  AS "github_handle!",
@@ -168,7 +236,7 @@ pub async fn update_enrolment(
     )
     .fetch_optional(&state.db)
     .await
-    .map_err(crate::handlers::curriculum::db_err)?
+    .map_err(db_err)?
     .ok_or(StatusCode::NOT_FOUND)?;
 
     Ok(Json(LearnerResponse {
@@ -205,7 +273,7 @@ pub async fn delete_enrolment(
     )
     .execute(&state.db)
     .await
-    .map_err(crate::handlers::curriculum::db_err)?;
+    .map_err(db_err)?;
 
     if deleted.rows_affected() == 0 {
         return Err(StatusCode::NOT_FOUND);
@@ -233,7 +301,7 @@ pub async fn delete_enrolments(
     )
     .execute(&state.db)
     .await
-    .map_err(crate::handlers::curriculum::db_err)?;
+    .map_err(db_err)?;
 
     Ok(StatusCode::NO_CONTENT)
 }

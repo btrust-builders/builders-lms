@@ -2,7 +2,6 @@ import { Plus } from "@/components/icons";
 import { Avatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import type { GroupMemberRef } from "@/lib/types/groups";
-import { MAX_GROUP_AVATARS } from "@/lib/validation/group-options";
 
 /**
  * The group card's footer-left: overlapping member avatars, an overflow disc,
@@ -28,12 +27,14 @@ export function GroupMemberAvatars({
   total: number;
   groupName: string;
 }) {
+  // `members` arrives capped at what the row draws (`GROUP_AVATARS` in the
+  // backend); everyone else is the overflow disc.
   const overflow = total - members.length;
   return (
     <div className="flex items-center gap-2">
       {members.length > 0 ? (
         <ul className="flex -space-x-2">
-          {members.slice(0, MAX_GROUP_AVATARS).map((member) => (
+          {members.map((member) => (
             <li key={member.id}>
               <Avatar name={member.name} className="size-8 text-xs ring-[1.5px] ring-white" />
             </li>

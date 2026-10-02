@@ -8,11 +8,25 @@ use uuid::Uuid;
 /// note `lib/types/pathways.ts` carries.
 pub const LEARNER_STATUSES: [&str; 5] = ["on-track", "completed", "behind", "at-risk", "suspended"];
 
-/// Matches the de-facto frontend convention — `PAGE_SIZE = 10` in
-/// `lib/mock/cohorts.ts`, `groups.ts` and `analytics.ts`.
+/// The statuses a "Dropout Risk" tile counts — on the pathway and the cohort
+/// screens alike, so the two cannot disagree on who is at risk.
+pub const DROPOUT_RISK_STATUSES: [&str; 2] = ["at-risk", "behind"];
+
+/// Rows per page on every roster — pathway, cohort and group — which all draw
+/// the one `LearnersTable`.
 pub const LEARNERS_PAGE_SIZE: i64 = 10;
 
-/// One row of a pathway's roster.
+/// An integer percent, zero-guarded: "completion rate" on the pathway and the
+/// cohort screens, written once so the two mean the same thing.
+pub fn percent(part: i64, whole: i64) -> i32 {
+    if whole == 0 {
+        0
+    } else {
+        ((part as f64 / whole as f64) * 100.0).round() as i32
+    }
+}
+
+/// One row of a roster — a pathway's, a cohort's or a group's.
 ///
 /// `id` is the ENROLMENT id, not the user's. That is what the row checkboxes
 /// and the bulk delete carry, matching `LearnerRow.id`, and it is why `userId`
@@ -73,4 +87,17 @@ pub struct UpdateEnrolmentRequest {
 #[ts(export)]
 pub struct DeleteEnrolmentsRequest {
     pub ids: Vec<Uuid>,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::percent;
+
+    #[test]
+    fn percent_rounds_and_guards_zero() {
+        assert_eq!(percent(0, 0), 0);
+        assert_eq!(percent(3, 20), 15);
+        assert_eq!(percent(1, 3), 33);
+        assert_eq!(percent(2, 3), 67);
+    }
 }

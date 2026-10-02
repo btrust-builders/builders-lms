@@ -20,20 +20,25 @@ import type { LearnerRow } from "@/lib/types/learners";
  * "View profile" is disabled on both screens for the same reason: there is no
  * `/admin/users/[id]` route.
  *
- * The callbacks return `ActionState` because on the pathway screen they are
- * now network calls that can fail. A failure used to be impossible — the
- * fixture always succeeded — so closing the menu and redrawing was honest;
- * now it would leave the row unchanged with nothing to explain why. The
- * cohort screen still wraps fixture writes and simply returns null.
+ * The callbacks return `ActionState` because they are network calls that can
+ * fail; closing the menu and redrawing would otherwise leave the row
+ * unchanged with nothing to explain why.
  */
 export function LearnerActionsMenu({
   learner,
   onSuspend,
   onDelete,
+  removeLabel = "Remove from pathway",
 }: {
   learner: LearnerRow;
   onSuspend: () => Promise<ActionState>;
   onDelete: () => Promise<ActionState>;
+  /**
+   * What the destructive item removes the learner FROM, said plainly — the
+   * pathway, the cohort, the group. Every caller removes a membership, never
+   * the account, and the label has to say which.
+   */
+  removeLabel?: string;
 }) {
   const { pending, error, run } = useMenuAction();
   const copy = (text: string) => () => void navigator.clipboard?.writeText(text);
@@ -60,8 +65,7 @@ export function LearnerActionsMenu({
     },
     {
       key: "delete",
-      // Removes the ENROLMENT, not the account — see `deleteLearnerAction`.
-      label: "Remove from pathway",
+      label: removeLabel,
       destructive: true,
       disabled: pending,
       onSelect: run(onDelete),

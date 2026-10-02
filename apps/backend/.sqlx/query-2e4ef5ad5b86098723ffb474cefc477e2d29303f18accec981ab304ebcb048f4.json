@@ -1,0 +1,24 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT count(*) AS \"count!\"\n             FROM enrolments\n            WHERE ($1::text IS NULL OR pathway_slug = $1)\n              AND ($2::uuid IS NULL OR cohort_id = $2)\n              AND ($3::uuid IS NULL OR group_id = $3)",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "count!",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "2e4ef5ad5b86098723ffb474cefc477e2d29303f18accec981ab304ebcb048f4"
+}

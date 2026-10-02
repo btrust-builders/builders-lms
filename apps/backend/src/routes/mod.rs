@@ -4,6 +4,8 @@ use crate::middleware::auth::require_admin;
 use crate::AppState;
 
 pub mod auth;
+pub mod cohorts;
+pub mod groups;
 pub mod pathways;
 pub mod users;
 
@@ -23,6 +25,8 @@ pub mod users;
 /// 500 — see `AdminUser`.
 pub fn admin_routes(state: AppState) -> Router<AppState> {
     let admin = Router::new()
+        .merge(cohorts::cohort_routes())
+        .merge(groups::group_routes())
         .merge(pathways::pathway_routes())
         .merge(users::user_routes());
 

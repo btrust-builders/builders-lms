@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { ApiError, serverFetch } from "@/lib/api-client";
+import { mutate, revalidateEnrolments, seg } from "@/lib/api/mutate";
 import logger from "@/lib/logger";
 import type { CurriculumWeekResponse } from "@builders-lms/api-types";
 import { learnersForExport } from "@/lib/api/learners";
@@ -186,35 +187,8 @@ export async function createPathway(
  * failed costs a re-render and changes nothing.
  * ------------------------------------------------------------------------- */
 
-const seg = encodeURIComponent;
-
-/**
- * One shape for every mutating call: guard, fetch, map the failure.
- *
- * `gone` is the message for a 404, which here always means someone else
- * removed the thing between the page rendering and the menu being clicked —
- * worth saying plainly rather than "something went wrong".
- */
-async function mutate(
-  path: string,
-  init: RequestInit,
-  gone: string,
-  revalidate?: string,
-): Promise<ActionState> {
-  try {
-    await serverFetch<unknown>(path, { ...init, token: await getAuthCookie() });
-    // Inside the try, where success is already known. Eight callers repeated
-    // this as `if (!result) revalidatePathway(id)`, which put the
-    // revalidate-only-on-success rule in eight places instead of one.
-    // `saveLectureContentAction` passes nothing, so its "deliberately does
-    // not revalidate" is enforced by the call site rather than by prose.
-    if (revalidate) revalidatePath(`/admin/pathways/${revalidate}`);
-    return null;
-  } catch (error) {
-    if (error instanceof ApiError && error.status === 404) return { error: gone };
-    return { error: "Something went wrong. Try again." };
-  }
-}
+/** Revalidate one pathway's detail page — the default after a pathway write. */
+const pathwayPage = (pathwayId: string) => () => revalidatePath(`/admin/pathways/${pathwayId}`);
 
 export async function deleteWeekAction(pathwayId: string, weekId: string) {
   await requireAdmin();
@@ -222,7 +196,7 @@ export async function deleteWeekAction(pathwayId: string, weekId: string) {
     `/pathways/${seg(pathwayId)}/weeks/${seg(weekId)}`,
     { method: "DELETE" },
     "That week has already been deleted.",
-    pathwayId,
+    pathwayPage(pathwayId),
   );
 }
 
@@ -232,7 +206,7 @@ export async function duplicateWeekAction(pathwayId: string, weekId: string) {
     `/pathways/${seg(pathwayId)}/weeks/${seg(weekId)}/duplicate`,
     { method: "POST" },
     "That week no longer exists.",
-    pathwayId,
+    pathwayPage(pathwayId),
   );
 }
 
@@ -242,7 +216,7 @@ export async function addWeekItemAction(pathwayId: string, weekId: string, title
     `/pathways/${seg(pathwayId)}/weeks/${seg(weekId)}/lectures`,
     { method: "POST", body: JSON.stringify({ title }) },
     "That week no longer exists.",
-    pathwayId,
+    pathwayPage(pathwayId),
   );
 }
 
@@ -252,7 +226,7 @@ export async function deleteWeekItemAction(pathwayId: string, itemId: string) {
     `/pathways/${seg(pathwayId)}/lectures/${seg(itemId)}`,
     { method: "DELETE" },
     "That lecture has already been deleted.",
-    pathwayId,
+    pathwayPage(pathwayId),
   );
 }
 
@@ -262,7 +236,7 @@ export async function duplicateWeekItemAction(pathwayId: string, itemId: string)
     `/pathways/${seg(pathwayId)}/lectures/${seg(itemId)}/duplicate`,
     { method: "POST" },
     "That lecture no longer exists.",
-    pathwayId,
+    pathwayPage(pathwayId),
   );
 }
 
@@ -287,7 +261,7 @@ export async function addExternalLinkAction(
     `/pathways/${seg(pathwayId)}/external-links?mode=${seg(asEngagementMode(mode))}`,
     { method: "POST", body: JSON.stringify({ kind }) },
     "That pathway no longer exists.",
-    pathwayId,
+    pathwayPage(pathwayId),
   );
 }
 
@@ -297,7 +271,7 @@ export async function suspendLearnerAction(pathwayId: string, enrolmentId: strin
     `/pathways/${seg(pathwayId)}/enrolments/${seg(enrolmentId)}`,
     { method: "PATCH", body: JSON.stringify({ status: "suspended" }) },
     "That learner is no longer enrolled.",
-    pathwayId,
+    revalidateEnrolments,
   );
 }
 
@@ -314,7 +288,7 @@ export async function deleteLearnerAction(pathwayId: string, enrolmentId: string
     `/pathways/${seg(pathwayId)}/enrolments/${seg(enrolmentId)}`,
     { method: "DELETE" },
     "That learner is no longer enrolled.",
-    pathwayId,
+    revalidateEnrolments,
   );
 }
 
@@ -325,7 +299,7 @@ export async function deleteLearnersAction(pathwayId: string, ids: readonly stri
     `/pathways/${seg(pathwayId)}/enrolments/bulk-delete`,
     { method: "POST", body: JSON.stringify({ ids }) },
     "Those learners are no longer enrolled.",
-    pathwayId,
+    revalidateEnrolments,
   );
 }
 
@@ -375,7 +349,8 @@ export async function exportLearnersAction(
 ): Promise<{ ok: true; csv: string } | { ok: false; error: string }> {
   await requireAdmin();
   try {
-    return { ok: true, csv: learnerCsv(await learnersForExport(pathwayId, ids)) };
+    const rows = await learnersForExport(`/pathways/${seg(pathwayId)}/learners`, ids);
+    return { ok: true, csv: learnerCsv(rows) };
   } catch {
     return { ok: false, error: "Could not export those learners. Try again." };
   }
@@ -398,15 +373,15 @@ export async function setPathwayStatusAction(
   status: PathwayStatus,
 ): Promise<ActionState> {
   await requireAdmin();
-  const result = await mutate(
+  return mutate(
     `/pathways/${seg(pathwayId)}`,
     { method: "PATCH", body: JSON.stringify({ status }) },
     "That pathway no longer exists.",
-    pathwayId,
+    () => {
+      pathwayPage(pathwayId)();
+      // The grid's status badge reads the same column — the only pathway
+      // write that shows on a second screen.
+      revalidatePath("/admin/pathways");
+    },
   );
-  // The grid's status badge reads the same column. Separate from `mutate`'s
-  // own revalidate because this is the only action whose write shows on a
-  // second screen — and only on success, for the same reason.
-  if (!result) revalidatePath("/admin/pathways");
-  return result;
 }

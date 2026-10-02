@@ -1,41 +1,38 @@
 import { AdminShell } from "@/components/admin/admin-shell";
 import { CohortCard } from "@/components/admin/cohort/cohort-card";
 import { CreateCohortButton } from "@/components/admin/cohort/create-cohort-dialog";
+import { AlertTriangle, UsersCheck } from "@/components/icons";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardHeader } from "@/components/ui/card";
-import { cohortCounts, cohortRows } from "@/lib/mock/cohorts";
+import { EmptyState } from "@/components/ui/empty-state";
+import { plural } from "@/lib/analytics-display";
+import { listCohorts, listFacultyOptions } from "@/lib/api/cohorts";
 import { listPathways } from "@/lib/api/pathways";
 import { requireAdmin } from "@/lib/session";
 
 export const metadata = { title: "Cohorts" };
 
 /**
- * Cohorts — Figma "Admin Dashboard > Cohorts" (12489:72349).
+ * Cohorts — Figma "Admin Dashboard > Cohorts" (12489:72349), from
+ * `GET /cohorts`.
  *
- * A two-up grid of cohort cards. The list is fixtures (lib/mock/cohorts.ts).
- *
- * Unlike the Pathways page next door there is deliberately NO search row and no
- * pagination: the comp draws neither. Both are one import away, so this note is
- * here to stop someone adding them for symmetry.
+ * A two-up grid of cohort cards. Deliberately NO search row and no
+ * pagination: the comp draws neither.
  *
  * "View History" lists archived cohorts, which nothing archives yet, so it is
  * drawn and disabled.
  */
 export default async function AdminCohortsPage() {
-  // The page guards itself — app/admin/layout.tsx is a backstop, not a gate.
-  // Concurrent, and `listPathways` carries its own `.catch`, for the reasons
-  // /admin/pathways spells out.
-  const [, catalogue] = await Promise.all([
+  // Concurrent, each with its own `.catch` — load-bearing for the
+  // concurrency, for the reasons /admin/pathways spells out.
+  const [, list, catalogue, faculty] = await Promise.all([
     requireAdmin(),
+    listCohorts().catch(() => null),
     listPathways().catch(() => null),
+    listFacultyOptions().catch(() => null),
   ]);
 
-  const rows = cohortRows();
-  const counts = cohortCounts();
-  // The real catalogue, so a wizard-created pathway can have a cohort — and so
-  // the dropdown cannot go stale against the table, which is exactly what the
-  // fixture it replaced had done (6 entries against 8 rows).
   const pathwayOptions = (catalogue ?? []).map((p) => ({ value: p.slug, label: p.title }));
 
   return (
@@ -49,9 +46,14 @@ export default async function AdminCohortsPage() {
           <CardHeader
             title="Live Cohort"
             badge={
-              <Badge>
-                {counts.cohorts} cohorts • {counts.pathways} pathways
-              </Badge>
+              // Omitted, not zeroed, when the fetch failed: "0 cohorts" is a
+              // claim, and a failed fetch is not one.
+              list && (
+                <Badge>
+                  {plural(list.counts.cohorts, "cohort")} •{" "}
+                  {plural(list.counts.pathways, "pathway")}
+                </Badge>
+              )
             }
             actions={
               <>
@@ -59,14 +61,15 @@ export default async function AdminCohortsPage() {
                   View History
                 </Button>
                 {/*
-                  Disabled when the catalogue did not load: every cohort needs
-                  a pathway, and an empty dropdown would read as "there are no
-                  pathways" rather than "we could not ask".
+                  Disabled when either list it needs did not load: every
+                  cohort needs a pathway, and an empty picker would read as
+                  "there are none" rather than "we could not ask".
                 */}
                 <CreateCohortButton
                   size="sm"
                   pathwayOptions={pathwayOptions}
-                  disabled={catalogue === null}
+                  facultyOptions={faculty ?? []}
+                  disabled={catalogue === null || faculty === null}
                 />
               </>
             }
@@ -75,9 +78,17 @@ export default async function AdminCohortsPage() {
         </div>
 
         <div className="grid grid-cols-2 gap-4 p-6">
-          {rows.map((cohort) => (
-            <CohortCard key={cohort.id} cohort={cohort} />
-          ))}
+          {list === null ? (
+            <EmptyState
+              icon={AlertTriangle}
+              message="Could not load cohorts. Refresh to try again."
+              className="col-span-2"
+            />
+          ) : list.cohorts.length === 0 ? (
+            <EmptyState icon={UsersCheck} message="No cohorts yet." className="col-span-2" />
+          ) : (
+            list.cohorts.map((cohort) => <CohortCard key={cohort.id} cohort={cohort} />)
+          )}
         </div>
       </Card>
     </AdminShell>

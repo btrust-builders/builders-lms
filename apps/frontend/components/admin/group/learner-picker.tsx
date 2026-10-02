@@ -1,7 +1,7 @@
 "use client";
 
 import { useId, useState } from "react";
-import type { LearnerOption } from "@/app/actions/groups";
+import type { PersonOptionResponse } from "@builders-lms/api-types";
 import { PickedPeopleGrid } from "@/components/admin/picked-people-grid";
 import { SearchLg } from "@/components/icons";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -35,7 +35,7 @@ export function LearnerPicker({
   cohortChosen,
   loading,
 }: {
-  learners: readonly LearnerOption[];
+  learners: readonly PersonOptionResponse[];
   selected: readonly string[];
   onChange: (ids: string[]) => void;
   cohortChosen: boolean;

@@ -2,13 +2,14 @@ import { AdminShell } from "@/components/admin/admin-shell";
 import { AutoGenerateMenu } from "@/components/admin/group/auto-generate-menu";
 import { CreateGroupButton } from "@/components/admin/group/create-group-dialog";
 import { GroupCard } from "@/components/admin/group/group-card";
-import { Folder } from "@/components/icons";
+import { AlertTriangle, Folder } from "@/components/icons";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardHeader } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Tabs, type TabItem } from "@/components/ui/tabs";
-import { cohortRows, getCohort } from "@/lib/mock/cohorts";
-import { groupCounts, groupRows } from "@/lib/mock/groups";
+import { listCohorts } from "@/lib/api/cohorts";
+import { listGroups } from "@/lib/api/groups";
+import { plural } from "@/lib/analytics-display";
 import { one, type SearchParams } from "@/lib/search-params";
 import { requireAdmin } from "@/lib/session";
 
@@ -17,8 +18,8 @@ export const metadata = { title: "Groups" };
 /**
  * Live Cohort Groups — Figma "Admin Dashboard > Groups" (12489:72409).
  *
- * A two-up grid of group cards, filtered by a cohort tab bar. The list is
- * fixtures (lib/mock/groups.ts).
+ * A two-up grid of group cards, filtered by a cohort tab bar, from
+ * `GET /groups` and `GET /cohorts`.
  *
  * The tab bar is the shared `Tabs` in its `underline` skin rather than a new
  * control: the comp's selected tab is a secondary-500 label over a gray rule,
@@ -30,24 +31,32 @@ export const metadata = { title: "Groups" };
  * pagination: the comp draws none.
  */
 export default async function AdminGroupsPage({ searchParams }: { searchParams: SearchParams }) {
-  // The page guards itself — app/admin/layout.tsx is a backstop, not a gate.
-  await requireAdmin();
-
   const query = await searchParams;
-  // Narrowed twice: a value at all, then a cohort that actually exists. An
-  // unrecognised slug falls back to All rather than selecting a tab that is
-  // nowhere on the page.
-  const requested = one(query, "cohort");
-  const cohort = requested ? getCohort(requested) : null;
+  const requested = one(query, "cohort") ?? "";
 
-  const rows = groupRows(cohort?.id);
-  const counts = groupCounts(rows);
-  const cohortCount = cohort ? 1 : counts.cohorts;
-  const cohortOptions = cohortRows().map((c) => ({ value: c.id, label: c.title }));
+  // Concurrent, each with its own `.catch` — load-bearing for the
+  // concurrency, for the reasons /admin/pathways spells out. The cohort list
+  // is the tab bar and the dialogs' cohort select.
+  const [, cohortList, allGroups] = await Promise.all([
+    requireAdmin(),
+    listCohorts().catch(() => null),
+    listGroups().catch(() => null),
+  ]);
+  const cohorts = cohortList?.cohorts ?? [];
+
+  // Narrowed against the real cohorts: an unrecognised slug falls back to All
+  // rather than selecting a tab that is nowhere on the page. Filtered here,
+  // not by the API — the list is unpaged, and All needs every row anyway.
+  const cohort = cohorts.find((c) => c.slug === requested) ?? null;
+  const groups = cohort ? allGroups?.filter((g) => g.cohortSlug === cohort.slug) : allGroups;
+
+  const groupCount = groups?.length ?? 0;
+  const cohortCount = cohort ? 1 : new Set(groups?.map((g) => g.cohortId)).size;
+  const cohortOptions = cohorts.map((c) => ({ value: c.slug, label: c.title }));
 
   const tabs: TabItem[] = [
     { key: "", label: "All", href: "/admin/groups" },
-    ...cohortRows().map((c) => ({
+    ...cohorts.map((c) => ({
       key: c.slug,
       label: c.title,
       href: `/admin/groups?cohort=${c.slug}`,
@@ -71,15 +80,14 @@ export default async function AdminGroupsPage({ searchParams }: { searchParams: 
                     the cohort count is that one cohort rather than a count of
                     the rows — "0 cohorts" while standing on a cohort's own tab
                     reads like the cohort is missing. */}
-                {cohortCount} {cohortCount === 1 ? "cohort" : "cohorts"} • {counts.groups}{" "}
-                {counts.groups === 1 ? "homegroup" : "homegroups"}
+                {plural(cohortCount, "cohort")} • {plural(groupCount, "homegroup")}
               </Badge>
             }
             actions={
               <>
                 <AutoGenerateMenu
                   cohortOptions={cohortOptions}
-                  defaultCohortId={cohort?.id}
+                  defaultCohortSlug={cohort?.slug}
                 />
                 <CreateGroupButton size="sm" cohortOptions={cohortOptions} />
               </>
@@ -96,7 +104,11 @@ export default async function AdminGroupsPage({ searchParams }: { searchParams: 
           />
         </div>
 
-        {rows.length === 0 ? (
+        {groups == null ? (
+          <div className="p-6">
+            <EmptyState icon={AlertTriangle} message="Could not load groups. Refresh to try again." />
+          </div>
+        ) : groups.length === 0 ? (
           <div className="p-6">
             <EmptyState
               icon={Folder}
@@ -105,7 +117,7 @@ export default async function AdminGroupsPage({ searchParams }: { searchParams: 
           </div>
         ) : (
           <div className="grid grid-cols-2 gap-4 p-6">
-            {rows.map((group) => (
+            {groups.map((group) => (
               <GroupCard key={group.id} group={group} />
             ))}
           </div>

@@ -5,7 +5,7 @@ import { SearchLg } from "@/components/icons";
 import { PickedPeopleGrid } from "@/components/admin/picked-people-grid";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
-import { FACULTY_OPTIONS } from "@/lib/data/faculty";
+import type { PersonOptionResponse } from "@builders-lms/api-types";
 
 /**
  * The faculty multi-select — Figma 12489:75184 (the popover) and 12489:75054
@@ -23,16 +23,23 @@ import { FACULTY_OPTIONS } from "@/lib/data/faculty";
  * The comp draws square checkboxes, `Checkbox` already gives the Square /
  * CheckSquare swap, keyboard activation and the focus ring, and a checkbox
  * group has no keyboard model to get subtly wrong. The trade: Tab steps through
- * every row. With five entries that is right; past ~20 it would want a listbox.
+ * every row. With a handful of instructors that is right; past ~20 it would
+ * want a listbox.
+ *
+ * The options are real instructor accounts, passed in as a prop from the page,
+ * which fetched them — a client component cannot call the API.
  *
  * This opens from inside a `<dialog>`, so both are in the top layer. Verified
  * in Chrome: the panel paints above the dialog, and Escape and outside-click
  * close the popover only, leaving the dialog open.
  */
 export function FacultyPicker({
+  options,
   selected,
   onChange,
 }: {
+  /** Instructors, from `GET /faculty` — threaded from the page. */
+  options: readonly PersonOptionResponse[];
   selected: readonly string[];
   onChange: (ids: string[]) => void;
 }) {
@@ -40,10 +47,11 @@ export function FacultyPicker({
   const panelId = `faculty-panel-${uid}`;
   const [query, setQuery] = useState("");
 
-  const chosen = FACULTY_OPTIONS.filter((f) => selected.includes(f.id));
-  // The list is a constant — there is nothing to search on the server.
-  const matches = FACULTY_OPTIONS.filter((f) =>
-    f.name.toLowerCase().includes(query.trim().toLowerCase()),
+  const chosen = options.filter((f) => selected.includes(f.id));
+  // A short list, already loaded — filtered here rather than on the server.
+  const needle = query.trim().toLowerCase();
+  const matches = options.filter(
+    (f) => f.name.toLowerCase().includes(needle) || f.email.toLowerCase().includes(needle),
   );
 
   const toggle = (id: string) =>
@@ -94,7 +102,7 @@ export function FacultyPicker({
       </div>
 
       <PickedPeopleGrid
-        people={chosen.map((f) => ({ id: f.id, name: f.name, secondary: f.role }))}
+        people={chosen.map((f) => ({ id: f.id, name: f.name, secondary: f.email }))}
         onRemove={toggle}
       />
     </div>

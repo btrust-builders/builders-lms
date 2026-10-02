@@ -1,31 +1,9 @@
-import { isoToday, utc } from "@/lib/date";
-import type { Cohort } from "@/lib/types/cohorts";
-import type { CohortStatus } from "@/lib/validation/cohort-options";
+import { utc } from "@/lib/date";
 
 /**
- * The two values a cohort's dates imply: its status and its display range.
- *
- * Separate from the type and from the fixtures because both are pure functions
- * of two ISO strings, and because a client component renders them.
+ * A cohort's display range. Its STATUS used to be derived here too; the
+ * backend computes it now, over the database's today, so every reader agrees.
  */
-
-/**
- * Derived, not stored. A stored status would have no writer — the Create
- * Cohort modal does not collect one, no action sets one, and there is no
- * scheduler — so it would sit at whatever it was seeded with while the dates
- * said otherwise.
- *
- * ISO dates compare lexicographically, which is the whole reason the type
- * stores strings rather than `Date`s: no parsing, no timezone.
- */
-export function cohortStatus(
-  cohort: Pick<Cohort, "startDate" | "endDate">,
-  today = isoToday(),
-): CohortStatus {
-  if (today < cohort.startDate) return "upcoming";
-  if (today > cohort.endDate) return "completed";
-  return "live";
-}
 
 /** Hoisted and UTC-pinned — see the rule in `lib/date.ts`. */
 const MONTH_DAY = new Intl.DateTimeFormat("en-US", {

@@ -18,8 +18,8 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { Pagination } from "@/components/ui/pagination";
 import { StatCard } from "@/components/ui/stat-card";
 import { plural } from "@/lib/analytics-display";
+import { listCohorts } from "@/lib/api/cohorts";
 import { listUsers } from "@/lib/api/users";
-import { cohortCounts } from "@/lib/mock/cohorts";
 import { asPageNumber, one, type SearchParams } from "@/lib/search-params";
 import { requireAdmin } from "@/lib/session";
 import { asUserRoleFilter } from "@/lib/validation/admin-options";
@@ -29,9 +29,8 @@ export const metadata = { title: "Manage Users" };
 /**
  * Manage Users — Figma "Admin Dashboard > Users" (12489:72115).
  *
- * The directory, the badge and three of the four stat cards come from
- * `GET /users`. Live Cohorts still reads the cohorts fixture: there is no
- * cohorts table to count.
+ * The directory, the badge and three stat cards come from `GET /users`; Live
+ * Cohorts comes from `GET /cohorts`.
  *
  * `?q=` and `?role=` filter server-side through a plain GET form: the query
  * lives in the URL, so it survives a reload, can be shared and works without
@@ -48,9 +47,10 @@ export default async function AdminUsersPage({ searchParams }: { searchParams: S
 
   // Concurrent, with its own `.catch` — load-bearing for the concurrency, for
   // the reason /admin/pathways spells out.
-  const [, directory] = await Promise.all([
+  const [, directory, cohorts] = await Promise.all([
     requireAdmin(),
     listUsers(requestedPage, q, role).catch(() => null),
+    listCohorts().catch(() => null),
   ]);
 
   /** Every link keeps the search and the filter; page 1 is the bare path. */
@@ -80,7 +80,7 @@ export default async function AdminUsersPage({ searchParams }: { searchParams: S
         />
         <StatCard
           label="Live Cohorts"
-          value={String(cohortCounts().live)}
+          value={cohorts ? String(cohorts.counts.live) : "—"}
           caption="High-touch chaperoned"
           icon={UsersCheck}
           tone="green"

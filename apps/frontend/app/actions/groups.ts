@@ -1,106 +1,112 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { cohortRoster, getCohort } from "@/lib/mock/cohorts";
-import {
-  addGroup,
-  autoGenerateForAllCohorts,
-  autoGenerateForCohort,
-  deleteGroup,
-  groups,
-  removeGroupMember,
-  setGroupMemberStatus,
-} from "@/lib/mock/groups";
+import { ApiError, serverFetch } from "@/lib/api-client";
+import { cohortLearnerOptions } from "@/lib/api/cohorts";
+import { mutate, revalidateEnrolments, seg } from "@/lib/api/mutate";
+import { getAuthCookie } from "@/lib/auth";
+import logger from "@/lib/logger";
 import { requireAdmin } from "@/lib/session";
 import type { ActionState } from "@/lib/types/action-state";
 import { formText, invalid } from "@/lib/validation/form-errors";
 import { DEFAULT_GROUP_CAPACITY } from "@/lib/validation/group-options";
 import { autoGenerateSchema, createGroupSchema } from "@/lib/validation/groups";
+import type { AutoGenerateGroupsResponse, PersonOptionResponse } from "@builders-lms/api-types";
 
-/** What the Create Group picker renders. Not a `LearnerRow` — it needs three fields. */
-export interface LearnerOption {
-  id: string;
-  name: string;
-  email: string;
-}
-
-/**
- * The cohort's roster, for the Create Group learner picker.
- *
- * An action rather than page props: serialising every cohort's roster into the
- * index would put ~8 kB of flight payload on every visit, most of it for a
- * modal nobody opened. `exportCohortLearnersAction` sets the precedent for an
- * action that returns data rather than mutating.
+/*
+ * Group membership is `enrolments.group_id`, so every write here revalidates
+ * with `revalidateEnrolments`: the cohort roster's Homegroup column and the
+ * pathway Overview's Breakout Groups card read the same rows as the groups
+ * screens. Suspend is `suspendLearnerAction` — a member IS a pathway
+ * enrolment.
  */
-export async function cohortLearnerOptionsAction(cohortId: string): Promise<LearnerOption[]> {
+
+/**
+ * The cohort's learners, for the Create Group picker. An action rather than
+ * page props: serialising every cohort's roster into the index would pay for
+ * a modal nobody opened. A failure is an empty list plus a log line — the
+ * picker then says there is nobody to choose rather than spinning forever.
+ */
+export async function cohortLearnerOptionsAction(
+  cohortSlug: string,
+): Promise<PersonOptionResponse[]> {
   await requireAdmin();
-  return cohortRoster(cohortId).map((l) => ({ id: l.id, name: l.name, email: l.email }));
+  try {
+    return await cohortLearnerOptions(cohortSlug);
+  } catch (error) {
+    logger.warn({ error, cohortSlug }, "could not load cohort learners for the group picker");
+    return [];
+  }
 }
 
 /**
- * Create Group — Figma 12489:74443 / 74577.
+ * Create Group — Figma 12489:74443 / 74577. `POST /groups`.
  *
- * Writes `LearnerRow.homegroup` when learners are picked, so it revalidates the
- * cohort detail as well. That one is the ROUTE pattern, not a concrete path:
- * the cohort detail resolves by id or slug, so a single path would miss half
- * the URLs it renders under.
+ * The backend owns the three checks that need data: the cohort exists (404),
+ * the name is free in that cohort (409), and every picked learner is in it
+ * (400). Each comes back against the field it is about.
  */
 export async function createGroup(
   _prevState: ActionState,
   formData: FormData,
 ): Promise<ActionState> {
-  // A server action is its own POST entry point; the page's guard does not
-  // cover it.
   await requireAdmin();
 
   const parsed = createGroupSchema.safeParse({
     name: formText(formData, "name"),
-    cohortId: formText(formData, "cohortId"),
+    cohortSlug: formText(formData, "cohortSlug"),
     discordChannel: formText(formData, "discordChannel"),
     capacity: formText(formData, "capacity"),
     learnerIds: formData.getAll("learnerIds").map(String).filter(Boolean),
   });
   if (!parsed.success) return invalid(parsed.error);
-  const { name, cohortId, discordChannel, capacity, learnerIds } = parsed.data;
+  const { name, cohortSlug, discordChannel, capacity, learnerIds } = parsed.data;
 
-  // Three checks the schema cannot do, because each needs process state.
-  const cohort = getCohort(cohortId);
-  if (!cohort) {
-    const message = "That cohort no longer exists";
-    return { error: message, fieldErrors: { cohortId: [message] } };
+  try {
+    await serverFetch<unknown>("/groups", {
+      method: "POST",
+      token: await getAuthCookie(),
+      body: JSON.stringify({ cohortSlug, name, capacity, discordChannel, enrolmentIds: learnerIds }),
+    });
+  } catch (error) {
+    const status = error instanceof ApiError ? error.status : 0;
+    const [field, message] =
+      status === 404
+        ? ["cohortSlug", "That cohort no longer exists"]
+        : status === 409
+          ? ["name", `That cohort already has a group called ${name}`]
+          : status === 400
+            ? ["learnerIds", "Some of those learners are not in this cohort"]
+            : [null, "Could not create the group. Try again."];
+    return field ? { error: message, fieldErrors: { [field]: [message] } } : { error: message };
   }
 
-  const roster = new Set(cohortRoster(cohort.id).map((l) => l.id));
-  if (learnerIds.some((id) => !roster.has(id))) {
-    const message = "Some of those learners are not in this cohort";
-    return { error: message, fieldErrors: { learnerIds: [message] } };
-  }
-
-  // Blocked because of the slug, not taste: a duplicate mints
-  // "…-homegroup-a-2", a URL that reads like a different group.
-  if (groups.some((g) => g.cohortId === cohort.id && g.name.toLowerCase() === name.toLowerCase())) {
-    const message = `${cohort.title} already has a group called ${name}`;
-    return { error: message, fieldErrors: { name: [message] } };
-  }
-
-  addGroup({ name, cohortId: cohort.id, capacity, discordChannel, learnerIds });
-
-  revalidatePath("/admin/groups");
-  if (learnerIds.length > 0) revalidatePath("/admin/cohorts/[id]", "page");
+  revalidateEnrolments();
   return null;
 }
 
 /* ------------------------------ Auto-generate ----------------------------- */
 
-/**
- * Every one of these writes `LearnerRow.homegroup`, so they revalidate the
- * cohort detail as the ROUTE pattern: it resolves by id or slug, and a single
- * concrete path would miss half the URLs it renders under.
- */
-function revalidateGroupsAndCohorts() {
-  revalidatePath("/admin/groups");
-  revalidatePath("/admin/cohorts/[id]", "page");
+type AutoGenerateResult =
+  | ({ ok: true } & AutoGenerateGroupsResponse)
+  | { ok: false; error: string };
+
+/** Revalidates on a run that created something; the callers word the rest. */
+async function autoGenerate(body: object): Promise<AutoGenerateResult> {
+  try {
+    const result = await serverFetch<AutoGenerateGroupsResponse>("/groups/auto-generate", {
+      method: "POST",
+      token: await getAuthCookie(),
+      body: JSON.stringify(body),
+    });
+    if (result.created > 0) revalidateEnrolments();
+    return { ok: true, ...result };
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 404) {
+      return { ok: false, error: "That cohort no longer exists" };
+    }
+    return { ok: false, error: "Could not generate groups. Try again." };
+  }
 }
 
 export async function autoGenerateForCohortAction(
@@ -110,72 +116,67 @@ export async function autoGenerateForCohortAction(
   await requireAdmin();
 
   const parsed = autoGenerateSchema.safeParse({
-    cohortId: formText(formData, "cohortId"),
+    cohortSlug: formText(formData, "cohortSlug"),
     discordChannel: formText(formData, "discordChannel"),
     capacity: formText(formData, "capacity"),
   });
   if (!parsed.success) return invalid(parsed.error);
-  const { cohortId, discordChannel, capacity } = parsed.data;
+  const { cohortSlug, discordChannel, capacity } = parsed.data;
 
-  const cohort = getCohort(cohortId);
-  if (!cohort) {
-    const message = "That cohort no longer exists";
-    return { error: message, fieldErrors: { cohortId: [message] } };
-  }
-
-  const result = autoGenerateForCohort(cohort.id, capacity, discordChannel);
-  if (result.created.length === 0) {
-    // The comp draws no error state at all, so this says what happened rather
-    // than closing on a run that did nothing.
-    const message =
-      result.reason === "at-capacity"
-        ? "There is no room for more groups"
-        : `Every learner in ${cohort.title} is already in a group`;
-    return { error: message, fieldErrors: { cohortId: [message] } };
-  }
-
-  revalidateGroupsAndCohorts();
-  return null;
+  const result = await autoGenerate({ cohortSlug, capacity, discordBase: discordChannel });
+  // The comp draws no error state, so a run that did nothing says so rather
+  // than closing.
+  const error = !result.ok
+    ? result.error
+    : result.created === 0
+      ? "Every learner in that cohort is already in a group"
+      : null;
+  return error ? { error, fieldErrors: { cohortSlug: [error] } } : null;
 }
 
 /**
  * The all-cohorts run. Takes no input — the comp draws a confirmation, not a
- * form — but keeps the `(prevState, formData)` shape so `ModalShell`'s pending
- * state and disabled Cancel work with no special casing.
+ * form — at the default capacity.
  */
 export async function autoGenerateForAllCohortsAction(): Promise<ActionState> {
   await requireAdmin();
-  const result = autoGenerateForAllCohorts(DEFAULT_GROUP_CAPACITY);
-  if (result.created.length === 0) {
-    return { error: "Every learner is already in a group" };
-  }
-  revalidateGroupsAndCohorts();
-  return null;
+  const result = await autoGenerate({ capacity: DEFAULT_GROUP_CAPACITY });
+  if (!result.ok) return { error: result.error };
+  return result.created === 0 ? { error: "Every learner is already in a group" } : null;
 }
 
 /* -------------------------------- Detail ---------------------------------- */
 
-export async function suspendGroupMemberAction(groupId: string, learnerId: string) {
-  await requireAdmin();
-  setGroupMemberStatus(groupId, learnerId, "suspended");
-  revalidateGroupsAndCohorts();
-  revalidatePath("/admin/groups/[id]", "page");
+/** Out of THIS GROUP only: the learner stays in the cohort and on the pathway. */
+export async function removeGroupMemberAction(
+  groupSlug: string,
+  enrolmentId: string,
+): Promise<ActionState> {
+  return mutate(
+    `/groups/${seg(groupSlug)}/members/remove`,
+    { method: "POST", body: JSON.stringify({ ids: [enrolmentId] }) },
+    "That group no longer exists.",
+    revalidateEnrolments,
+  );
 }
 
-/** "Delete user" on this screen means "remove from this group" — see the adapter. */
-export async function removeGroupMemberAction(groupId: string, learnerId: string) {
+/**
+ * Delete, then leave the page it was on. Members return to the cohort
+ * unassigned. `redirect` throws NEXT_REDIRECT, so it sits outside the try.
+ */
+export async function deleteGroupAction(groupSlug: string): Promise<ActionState> {
   await requireAdmin();
-  removeGroupMember(groupId, learnerId);
-  revalidateGroupsAndCohorts();
-  revalidatePath("/admin/groups/[id]", "page");
-}
-
-export async function deleteGroupAction(groupId: string) {
-  await requireAdmin();
-  deleteGroup(groupId);
-  revalidateGroupsAndCohorts();
-  // Deliberately NOT revalidating /admin/groups/[id] first — that would render
-  // a notFound() frame on the way out. `redirect` throws, so the caller must
-  // not wrap this in try/catch or it swallows NEXT_REDIRECT.
+  try {
+    await serverFetch<unknown>(`/groups/${seg(groupSlug)}`, {
+      method: "DELETE",
+      token: await getAuthCookie(),
+    });
+  } catch (error) {
+    if (!(error instanceof ApiError && error.status === 404)) {
+      return { error: "Could not delete the group. Try again." };
+    }
+    // Already gone: leaving the page is still the right outcome.
+  }
+  revalidateEnrolments();
   redirect("/admin/groups");
 }

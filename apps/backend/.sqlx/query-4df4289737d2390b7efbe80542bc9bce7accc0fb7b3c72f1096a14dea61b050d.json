@@ -1,0 +1,29 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO cohorts (slug, title, pathway_slug, start_date, end_date,\n                                    capacity, published, created_at)\n                SELECT $1, $2, p.slug, $4::text::date, $5::text::date, $6, $7,\n                       NOW() - make_interval(secs => $8)\n                  FROM pathways p WHERE p.slug = $3\n               ON CONFLICT (slug) DO NOTHING\n                 RETURNING id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Varchar",
+        "Varchar",
+        "Text",
+        "Text",
+        "Text",
+        "Int4",
+        "Bool",
+        "Float8"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "4df4289737d2390b7efbe80542bc9bce7accc0fb7b3c72f1096a14dea61b050d"
+}

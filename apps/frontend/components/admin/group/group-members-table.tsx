@@ -1,6 +1,7 @@
 "use client";
 
-import { removeGroupMemberAction, suspendGroupMemberAction } from "@/app/actions/groups";
+import { removeGroupMemberAction } from "@/app/actions/groups";
+import { suspendLearnerAction } from "@/app/actions/pathways";
 import { LearnerActionsMenu } from "@/components/admin/learner-actions-menu";
 import { LearnersTable } from "@/components/admin/learners-table";
 import type { LearnerRow } from "@/lib/types/learners";
@@ -14,21 +15,22 @@ import type { LearnerRow } from "@/lib/types/learners";
  *
  * TWO SEMANTICS WORTH KNOWING, both deliberate:
  *
- * "Delete user" removes the learner FROM THIS GROUP. They stay enrolled in the
- * cohort, ungrouped. The shared menu is not forked to relabel it — reusing it
- * is the whole point, and a destructive-sounding label doing a milder thing is
- * the safe direction of the two. The copy is raised with the designer.
+ * "Remove from group" takes the learner out of THIS GROUP only. They stay
+ * enrolled in the cohort, ungrouped.
  *
- * "Suspend user" is global, and correctly so: these rows *are* the cohort's
- * roster objects, so there is one person and one status. That is why the action
- * revalidates the cohort detail too.
+ * "Suspend user" is global, and correctly so: a member IS a pathway
+ * enrolment, so there is one person and one status — which is why it is the
+ * pathway roster's own `suspendLearnerAction`, revalidating every roster.
  */
 export function GroupMembersTable({
   members,
-  groupId,
+  groupSlug,
+  pathwaySlug,
 }: {
   members: LearnerRow[];
-  groupId: string;
+  groupSlug: string;
+  /** For suspend, which goes through the pathway's enrolment endpoint. */
+  pathwaySlug: string;
 }) {
   return (
     <LearnersTable
@@ -36,17 +38,9 @@ export function GroupMembersTable({
       renderRowMenu={(learner) => (
         <LearnerActionsMenu
           learner={learner}
-          // These still write to fixtures, which cannot fail; the menu's
-          // callbacks are typed for the pathway screen, where they are now
-          // network calls.
-          onSuspend={async () => {
-            await suspendGroupMemberAction(groupId, learner.id);
-            return null;
-          }}
-          onDelete={async () => {
-            await removeGroupMemberAction(groupId, learner.id);
-            return null;
-          }}
+          removeLabel="Remove from group"
+          onSuspend={() => suspendLearnerAction(pathwaySlug, learner.id)}
+          onDelete={() => removeGroupMemberAction(groupSlug, learner.id)}
         />
       )}
     />
