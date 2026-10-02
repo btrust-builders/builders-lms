@@ -77,8 +77,14 @@ async fn main() {
     tracing::info!("Migrations complete");
 
     // Dev and staging only, and a no-op once the users exist. Cannot fail the
-    // boot — see the module docs.
-    api::seed::run(&pool, &cfg).await;
+    // boot — see the module docs. In the background, so the server listens
+    // while it runs: a first seed against Railway's Postgres outlasted the 30s
+    // health-check window, and being one transaction, each killed container
+    // rolled it back and the next began again from nothing.
+    tokio::spawn({
+        let (pool, cfg) = (pool.clone(), cfg.clone());
+        async move { api::seed::run(&pool, &cfg).await }
+    });
 
     let encoding_key = EncodingKey::from_secret(cfg.jwt_secret.as_bytes());
     let decoding_key = DecodingKey::from_secret(cfg.jwt_secret.as_bytes());
