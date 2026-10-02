@@ -8,6 +8,7 @@ pub mod auth;
 pub mod cohorts;
 pub mod events;
 pub mod groups;
+pub mod integrations;
 pub mod notices;
 pub mod pathways;
 pub mod users;
@@ -32,6 +33,7 @@ pub fn admin_routes(state: AppState) -> Router<AppState> {
         .merge(cohorts::cohort_routes())
         .merge(events::event_routes())
         .merge(groups::group_routes())
+        .merge(integrations::integration_routes())
         .merge(notices::notice_routes())
         .merge(pathways::pathway_routes())
         .merge(users::user_routes());

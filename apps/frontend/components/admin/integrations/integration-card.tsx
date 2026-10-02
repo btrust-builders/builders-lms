@@ -83,7 +83,7 @@ export function IntegrationCard({ integration }: { integration: Integration }) {
           {/* The comp exports both this rule and the vertical one between the
               columns as SVG <img> elements; they are borders here. */}
           <div className="flex gap-6">
-            <IntegrationSettings settings={integration.settings} name={integration.name} />
+            <IntegrationSettings name={integration.name} />
             <IntegrationActivity entries={integration.activity} />
           </div>
         </>

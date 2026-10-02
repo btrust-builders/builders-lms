@@ -22,8 +22,8 @@ import {
  * way to undo the connection at all. `group-discord-slot.tsx` already made
  * exactly this argument in the other direction — it disabled unlink because
  * "unlink in particular would be a one-way door without the edit dialog to
- * undo it". Connect is wired here, so the door has to swing both ways;
- * otherwise the only way back is restarting the server.
+ * undo it". Connect is wired here and persisted, so the door has to swing
+ * both ways; otherwise a mistaken connect would be permanent.
  *
  * The confirm invents no visual language: the same 458px `ModalShell` the
  * other dialogs use, with the submit in `danger` so a near-black "Disconnect"
@@ -88,7 +88,7 @@ export function DisconnectButton({ integration }: { integration: Integration }) 
             titleId={titleId}
             icon={X}
             title={`Disconnect ${integration.name}?`}
-            description={`Btrust Builders will stop syncing with ${integration.name}. Its settings are kept, so reconnecting restores them.`}
+            description={`${integration.name} will be marked as not connected. The activity log keeps the record, and you can connect it again at any time.`}
             submitLabel="Disconnect"
             submitVariant="danger"
             pending={pending}

@@ -1,21 +1,19 @@
 import { Edit02 } from "@/components/icons";
 import { Button } from "@/components/ui/button";
-import type { IntegrationSetting } from "@/lib/types/integrations";
-
 /**
  * The left-hand column of a connected card — Figma 12489:73197.
+ *
+ * "Not configured yet": nothing a provider does is configurable, because no
+ * provider does anything yet. The comp lists three `label → value` rows per
+ * provider ("Auto-create links: On"); listing values nothing acts on would
+ * claim behaviour that does not exist. Rows return with real provider
+ * behaviour.
  *
  * "View" and the pencil are drawn and disabled: there is no configure surface
  * anywhere in the band, which is also why the card's own "Configure" button is
  * disabled.
  */
-export function IntegrationSettings({
-  settings,
-  name,
-}: {
-  settings: IntegrationSetting[];
-  name: string;
-}) {
+export function IntegrationSettings({ name }: { name: string }) {
   return (
     <div className="flex min-w-0 flex-1 flex-col gap-2">
       <div className="flex items-center justify-between gap-2">
@@ -30,14 +28,8 @@ export function IntegrationSettings({
         </div>
       </div>
 
-      <dl className="flex flex-col gap-2">
-        {settings.map((setting) => (
-          <div key={setting.label} className="flex items-center justify-between gap-4">
-            <dt className="min-w-0 truncate text-sm font-medium text-gray-500">{setting.label}</dt>
-            <dd className="shrink-0 text-sm font-medium text-gray-900">{setting.value}</dd>
-          </div>
-        ))}
-      </dl>
+      {/* The activity column's "No activity yet" treatment: the same kind of state. */}
+      <p className="text-sm font-medium text-gray-400">Not configured yet</p>
     </div>
   );
 }

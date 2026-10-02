@@ -11,7 +11,8 @@
  * The six providers the band draws, in the order it draws them.
  *
  * Closed set: there is no "Add integrations" destination anywhere in the file,
- * so nothing can extend this at runtime and the slug union is exhaustive.
+ * so nothing can extend this at runtime and the slug union is exhaustive. The
+ * same slugs are rows of `integration_providers` in the backend.
  */
 export const PROVIDER_SLUGS = [
   "homerun",
@@ -38,22 +39,11 @@ export type ProviderSlug = (typeof PROVIDER_SLUGS)[number];
 export type ConnectMethod = "api-key" | "oauth";
 
 /**
- * The scopes the OAuth confirm names, per provider.
- *
- * INVENTED, and deliberately modest. The backend's own OAuth flow
- * (`apps/backend/src/handlers/oauth.rs`) requests only `identify email` from
- * Discord and `user:email` from GitHub — sign-in scopes — and persists no
- * token at all. Naming what a real integration WOULD need keeps the gap
- * visible instead of implying the app already holds these grants.
+ * What can happen to an integration — mirrors `integration_events_action_valid`
+ * in the backend, and widens with it when imports and syncs exist.
  */
-export const OAUTH_SCOPES: Record<ProviderSlug, string[]> = {
-  homerun: [],
-  discord: ["Manage channels", "Read server members"],
-  github: ["Read repositories", "Read pull requests"],
-  "google-calendar": ["Read and write calendar events"],
-  "google-meet": ["Create meeting links"],
-  zoom: ["Create and manage meetings"],
-};
+export const INTEGRATION_ACTIONS = ["connected", "disconnected"] as const;
+export type IntegrationAction = (typeof INTEGRATION_ACTIONS)[number];
 
 export const MAX_API_KEY_CHARS = 200;
 

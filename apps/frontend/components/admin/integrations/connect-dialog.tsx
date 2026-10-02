@@ -17,7 +17,6 @@ import {
   integrationCardId,
   integrationTriggerId,
   MAX_API_KEY_CHARS,
-  OAUTH_SCOPES,
 } from "@/lib/validation/integration-options";
 
 /**
@@ -38,14 +37,18 @@ import {
  * which flow it wants and this renders the matching one.
  *
  * The OAuth confirm is INVENTED. It names the scopes a real integration would
- * need, which is deliberately more than the app currently holds — the backend
- * asks Discord for `identify email` and keeps no token at all.
+ * need; the app holds none of them.
  *
  * ## What submitting does
  *
- * Flips a boolean in process memory. See `lib/mock/integrations.ts`. Nothing
- * leaves this process, and the button says "Authorize & connect" because that
- * is what the comp draws, not because anything is authorized.
+ * Records the connection — `PUT /integrations/{provider}` — and logs who made
+ * it. No third party is contacted and nothing is authorized, so the copy says
+ * exactly that and the button says "Connect", not "Authorize & connect" or
+ * "Continue to …": a label promising a redirect that does not happen is the
+ * kind of lie a real OAuth slice would then have to unlearn. The key is
+ * required but not kept, and the two import toggles are drawn off and
+ * disabled: a live-looking control that drops its input is worse than one
+ * that says it is unavailable.
  *
  * Every field is CONTROLLED: React 19 resets an uncontrolled `<form action>`'s
  * fields once the action settles, including on a validation failure, which
@@ -122,8 +125,6 @@ function ConnectForm({
 }) {
   const isApiKey = integration.connectMethod === "api-key";
   const [apiKey, setApiKey] = useState("");
-  const [autoMigrate, setAutoMigrate] = useState(true);
-  const [notifyOnError, setNotifyOnError] = useState(true);
 
   const [state, formAction, pending] = useActionState(
     async (prev: ActionState, formData: FormData) => {
@@ -134,8 +135,6 @@ function ConnectForm({
     },
     null,
   );
-
-  const scopes = OAUTH_SCOPES[integration.slug];
 
   return (
     <form action={formAction}>
@@ -152,10 +151,10 @@ function ConnectForm({
               // them and fills learners based on the selected cohort" — which
               // is ungrammatical and describes the Groups band's job, not data
               // import. Replaced; raised.
-              `Paste the API key or webhook URL from your ${integration.name} workspace to import learners and keep them in sync.`
-            : `You'll be redirected to ${integration.name} to authorize Btrust Builders.`
+              `Paste the API key or webhook URL from your ${integration.name} workspace. Importing isn't built yet, so the key is checked but not kept.`
+            : `Connecting marks ${integration.name} as linked. Authorizing with ${integration.name} isn't built yet, so nothing is shared with it.`
         }
-        submitLabel={isApiKey ? "Authorize & connect" : `Continue to ${integration.name}`}
+        submitLabel="Connect"
         pending={pending}
         onCancel={onCancel}
       >
@@ -171,19 +170,21 @@ function ConnectForm({
               error={state?.fieldErrors?.apiKey?.[0]}
               autoComplete="off"
             />
+            {/* Drawn, off and disabled: imports do not exist, so neither do
+                these settings. Unnamed — a disabled input submits nothing. */}
             <Toggle
-              name="autoMigrate"
               label="Auto-migrate approved candidates"
               bordered={false}
-              checked={autoMigrate}
-              onChange={setAutoMigrate}
+              checked={false}
+              onChange={() => {}}
+              disabled
             />
             <Toggle
-              name="notifyOnError"
               label="Notify admin on import errors"
               bordered={false}
-              checked={notifyOnError}
-              onChange={setNotifyOnError}
+              checked={false}
+              onChange={() => {}}
+              disabled
             />
           </>
         ) : (
@@ -194,10 +195,10 @@ function ConnectForm({
             </div>
             <div className="flex flex-col gap-2">
               <p className="text-sm font-medium text-gray-700">
-                Btrust Builders will be able to:
+                A full integration will need to:
               </p>
               <ul className="flex list-disc flex-col gap-1 pl-5">
-                {scopes.map((scope) => (
+                {integration.scopes.map((scope) => (
                   <li key={scope} className="text-sm text-gray-600">
                     {scope}
                   </li>

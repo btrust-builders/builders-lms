@@ -4,6 +4,7 @@ pub mod cohorts;
 pub mod curriculum;
 pub mod events;
 pub mod groups;
+pub mod integrations;
 pub mod learners;
 pub mod notices;
 pub mod overview;

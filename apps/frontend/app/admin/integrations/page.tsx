@@ -1,9 +1,10 @@
 import { AdminShell } from "@/components/admin/admin-shell";
 import { IntegrationCard } from "@/components/admin/integrations/integration-card";
-import { Plus } from "@/components/icons";
+import { AlertTriangle, Plus } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { Card, CardHeader } from "@/components/ui/card";
-import { integrations } from "@/lib/mock/integrations";
+import { EmptyState } from "@/components/ui/empty-state";
+import { listIntegrations } from "@/lib/api/integrations";
 import { requireAdmin } from "@/lib/session";
 
 export const metadata = { title: "Integrations" };
@@ -20,19 +21,22 @@ export const metadata = { title: "Integrations" };
  * line in the admin is Gray/500. Taken as a slip and left to `AdminTopbar`'s
  * own treatment.
  *
- * WHAT "CONNECTED" MEANS HERE: a boolean in process memory. Read the docblock
- * in `lib/mock/integrations.ts` before believing anything on this screen — the
- * backend's OAuth flow is sign-in only and stores no token, so nothing on this
- * page can reach a third party.
+ * WHAT "CONNECTED" MEANS HERE: a recorded connection, from
+ * `GET /integrations` — when, by whom, and a log of connects and disconnects.
+ * No third party is contacted and no credential is stored; real OAuth per
+ * provider is its own slice.
  *
  * "Add integrations" is drawn and disabled: no catalogue or picker screen
  * exists anywhere in the band, and the provider list is a closed set.
  */
 export default async function AdminIntegrationsPage() {
   // The page guards itself — app/admin/layout.tsx is a backstop, not a gate.
-  await requireAdmin();
-
-  const providers = integrations();
+  // Concurrent, with its own `.catch`: a failure is an inline error, never six
+  // confident "Not connected" cards over an outage.
+  const [, providers] = await Promise.all([
+    requireAdmin(),
+    listIntegrations().catch(() => null),
+  ]);
 
   return (
     <AdminShell
@@ -51,11 +55,18 @@ export default async function AdminIntegrationsPage() {
             </Button>
           }
         />
-        <ul className="flex flex-col gap-3">
-          {providers.map((integration) => (
-            <IntegrationCard key={integration.slug} integration={integration} />
-          ))}
-        </ul>
+        {providers === null ? (
+          <EmptyState
+            icon={AlertTriangle}
+            message="Could not load integrations. Refresh to try again."
+          />
+        ) : (
+          <ul className="flex flex-col gap-3">
+            {providers.map((integration) => (
+              <IntegrationCard key={integration.slug} integration={integration} />
+            ))}
+          </ul>
+        )}
       </Card>
     </AdminShell>
   );

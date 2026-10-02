@@ -18,8 +18,6 @@ import { MAX_API_KEY_CHARS, PROVIDER_SLUGS } from "@/lib/validation/integration-
 export const connectIntegrationSchema = z.object({
   slug: z.enum(PROVIDER_SLUGS, { message: "Choose an integration" }),
   apiKey: z.string().trim().max(MAX_API_KEY_CHARS, "That key is too long"),
-  autoMigrate: z.boolean(),
-  notifyOnError: z.boolean(),
 });
 
 export const disconnectIntegrationSchema = z.object({

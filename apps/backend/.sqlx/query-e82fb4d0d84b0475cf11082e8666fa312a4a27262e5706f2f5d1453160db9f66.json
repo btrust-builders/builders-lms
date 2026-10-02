@@ -1,0 +1,46 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT p.slug AS \"provider!\", e.id, e.action,\n                      COALESCE(u.name, '') AS \"actor!\", e.created_at\n                 FROM integration_providers p\n           CROSS JOIN LATERAL (SELECT id, action, actor_id, created_at\n                                 FROM integration_events\n                                WHERE provider = p.slug\n                             ORDER BY created_at DESC, id\n                                LIMIT $1) e\n                 LEFT JOIN users u ON u.id = e.actor_id\n             ORDER BY p.slug, e.created_at DESC, e.id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "provider!",
+        "type_info": "Varchar"
+      },
+      {
+        "ordinal": 1,
+        "name": "id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 2,
+        "name": "action",
+        "type_info": "Varchar"
+      },
+      {
+        "ordinal": 3,
+        "name": "actor!",
+        "type_info": "Varchar"
+      },
+      {
+        "ordinal": 4,
+        "name": "created_at",
+        "type_info": "Timestamptz"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      null,
+      false
+    ]
+  },
+  "hash": "e82fb4d0d84b0475cf11082e8666fa312a4a27262e5706f2f5d1453160db9f66"
+}

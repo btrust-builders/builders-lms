@@ -5,7 +5,7 @@ use axum::{
 };
 use serde::Deserialize;
 
-use crate::handlers::curriculum::db_err;
+use crate::handlers::curriculum::{db_err, fk_or_db_err};
 use crate::middleware::auth::AdminUser;
 use crate::models::overview::{
     CreateExternalLinkRequest, ExternalLinkResponse, FacultyResponse, GroupResponse,
@@ -201,10 +201,7 @@ pub async fn create_external_link(
     )
     .fetch_one(&state.db)
     .await
-    .map_err(|error| match &error {
-        sqlx::Error::Database(db) if db.is_foreign_key_violation() => StatusCode::NOT_FOUND,
-        _ => db_err(error),
-    })?;
+    .map_err(fk_or_db_err)?;
 
     tracing::info!(slug = %slug, mode = %mode, kind = %link.kind, "external link added");
     Ok(Json(link))

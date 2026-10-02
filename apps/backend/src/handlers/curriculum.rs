@@ -25,6 +25,15 @@ pub fn db_err(error: sqlx::Error) -> StatusCode {
     StatusCode::INTERNAL_SERVER_ERROR
 }
 
+/// `db_err`, except a foreign-key violation is a 404: the row the write
+/// referenced (a pathway, a provider) does not exist.
+pub fn fk_or_db_err(error: sqlx::Error) -> StatusCode {
+    match &error {
+        sqlx::Error::Database(db) if db.is_foreign_key_violation() => StatusCode::NOT_FOUND,
+        _ => db_err(error),
+    }
+}
+
 /// The Curriculum tab's whole tree, weeks then lectures.
 ///
 /// Two queries for the tree — three counting the existence guard above — and

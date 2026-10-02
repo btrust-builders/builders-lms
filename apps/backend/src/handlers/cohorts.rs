@@ -7,7 +7,7 @@ use axum::{
 };
 use uuid::Uuid;
 
-use crate::handlers::curriculum::db_err;
+use crate::handlers::curriculum::{db_err, fk_or_db_err};
 use crate::handlers::learners::{
     parse_id_list, roster_export, roster_page, ExportQuery, LearnerQuery, Roster,
 };
@@ -238,10 +238,7 @@ pub async fn create_cohort(
         )
         .fetch_optional(&mut *tx)
         .await
-        .map_err(|error| match &error {
-            sqlx::Error::Database(db) if db.is_foreign_key_violation() => StatusCode::NOT_FOUND,
-            _ => db_err(error),
-        })?;
+        .map_err(fk_or_db_err)?;
 
         if let Some(id) = id {
             created = Some((id, slug));

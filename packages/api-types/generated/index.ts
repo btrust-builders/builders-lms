@@ -48,6 +48,8 @@ export type { CreateNoticeRequest } from "./CreateNoticeRequest";
 export type { EventResponse } from "./EventResponse";
 export type { EventCalendarResponse } from "./EventCalendarResponse";
 export type { CreateEventRequest } from "./CreateEventRequest";
+export type { IntegrationResponse } from "./IntegrationResponse";
+export type { IntegrationEventResponse } from "./IntegrationEventResponse";
 export type { AnalyticsOverviewResponse } from "./AnalyticsOverviewResponse";
 export type { ProgressBucketsResponse } from "./ProgressBucketsResponse";
 export type { AtRiskLearnerResponse } from "./AtRiskLearnerResponse";
