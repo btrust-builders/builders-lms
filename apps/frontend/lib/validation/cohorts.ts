@@ -18,8 +18,9 @@ import {
 export const createCohortSchema = z
   .object({
     /**
-     * Not a `z.enum`: pathways are a table and grow at runtime. Existence is the backend's check — a missing pathway is the
-     * cohort insert's foreign-key violation, answered 404.
+     * Not a `z.enum`: pathways are a table and grow at runtime. Existence is
+     * the backend's check — a missing pathway is the cohort insert's
+     * foreign-key violation, answered 404.
      */
     pathwaySlug: z.string().trim().min(1, "Choose a pathway"),
     title: z

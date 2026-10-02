@@ -12,7 +12,7 @@
 //! Nothing at all in production: its catalogue is whatever admins create, and
 //! the onboarding picker lists only what they publish.
 //!
-//! **The pathway catalogue** (`seed_catalogue`), which the onboarding picker
+//! **The pathway catalogue** (`seed_pathways`), which the onboarding picker
 //! reads through `GET /catalogue/pathways`. It runs once: if `pathways` holds
 //! ANY row it does nothing, so a catalogue someone has curated is never
 //! touched, and a deleted seed pathway is not resurrected on the next boot.
@@ -27,9 +27,9 @@
 //!    `APP_ENV` falls back to `Local` and a deny-list would then seed a
 //!    misconfigured production box.
 //! 2. `SEED_PASSWORD` unset means skip — THE ACCOUNTS. It does not gate the
-//!    catalogue or the rest of the dev content, which need no password: gating learners and
-//!    cohorts on a password variable would make `SEED_PASSWORD` mean two
-//!    unrelated things. An account carrying the admin role deserves a second
+//!    catalogue or the rest of the dev content, which need no password:
+//!    gating learners and cohorts on a password variable would make
+//!    `SEED_PASSWORD` mean two unrelated things. An account carrying the admin role deserves a second
 //!    guard; a fictional learner does not.
 //!
 //!    For accounts it is the guard that actually
@@ -152,10 +152,6 @@ pub async fn run(pool: &PgPool, cfg: &Config) {
         return;
     }
 
-    if let Err(err) = seed_catalogue(pool).await {
-        tracing::error!(error = %err, "Seeding the pathway catalogue failed; continuing without it");
-    }
-
     if let Err(err) = seed(pool, cfg).await {
         // Deliberately not fatal — see guard 4.
         tracing::error!(error = %err, "Seeding failed; continuing without it");
@@ -179,9 +175,10 @@ async fn seed(pool: &PgPool, cfg: &Config) -> Result<(), sqlx::Error> {
     }
 
     // None of this needs a password, and an unseeded database draws an empty
-    // curriculum and a "0 users" roster. Order matters — curriculum needs its
-    // pathway (seeded by `seed_catalogue`, which ran first), enrolments need
-    // both their learner and their pathway.
+    // grid, an empty curriculum and a "0 users" roster. Order matters —
+    // curriculum needs its pathway, enrolments need both their learner and
+    // their pathway.
+    seed_pathways(&mut tx).await?;
     seed_curriculum(&mut tx).await?;
     seed_faculty_users(&mut tx).await?;
     seed_learners(&mut tx).await?;
@@ -292,10 +289,8 @@ struct SeedPathway {
     modes: &'static [&'static str],
 }
 
-/// The six pathways the Academy Pathways grid drew from
-/// `apps/frontend/lib/mock/pathways.ts` before there was a table. Slugs and
-/// titles come from `lib/data/pathways.ts` (`PATHWAY_OPTIONS`), which is the
-/// one vocabulary; the rest from the fixture built on top of it.
+/// The six pathways the Academy Pathways grid drew before there was a table,
+/// seeded into an empty catalogue.
 ///
 /// Order is the design's, and the insert ages each row a minute older than the
 /// one above, so `list_pathways`'s `ORDER BY created_at DESC` reproduces the
@@ -365,26 +360,6 @@ const SEED_PATHWAYS: &[SeedPathway] = &[
         modes: &[MODE_LIVE_COHORT, MODE_SELF_PACED],
     },
 ];
-
-/// The pathway catalogue — its own locked transaction, ahead of the test
-/// content, so its "only into an empty table" rule stands apart from the
-/// per-row top-ups the other passes do. See the module docs.
-async fn seed_catalogue(pool: &PgPool) -> Result<(), sqlx::Error> {
-    let mut tx = pool.begin().await?;
-
-    let locked: bool = sqlx::query_scalar!("SELECT pg_try_advisory_xact_lock($1)", SEED_LOCK_KEY)
-        .fetch_one(&mut *tx)
-        .await?
-        .unwrap_or(false);
-    if !locked {
-        tracing::info!("Another process holds the seed lock; skipping the catalogue");
-        return Ok(());
-    }
-
-    seed_pathways(&mut tx).await?;
-    tx.commit().await?;
-    Ok(())
-}
 
 /// The six pathways, only into an EMPTY table. Any row at all means the
 /// catalogue exists — seeded earlier, or built by an admin — and is left

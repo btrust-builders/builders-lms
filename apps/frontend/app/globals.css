@@ -146,19 +146,19 @@
 
   /* Motion. `linear` because confetti reaches terminal velocity almost at once,
      so a constant speed neither stalls on entry nor lurches on the way out;
-     `forwards` because the cleared panel is not the layer's resting style. */
-  --animate-confetti-fall: confetti-fall 3s linear forwards;
+     `infinite` because the shower keeps falling while the screen is up. */
+  --animate-confetti-fall: confetti-fall 2s linear infinite;
+  /* The confetti-loop.webp tile's height — what the fall moves by each cycle
+     and how far above the panel the layer starts. */
+  --confetti-tile: 1024px;
 
   @keyframes confetti-fall {
-    /* Up by the height of the artwork's populated band, so the pieces start
-       just above the panel and its empty tail does not. Down by a full panel
-       height, so the layer's top edge lands on the panel's bottom edge and
-       every piece is past it — relative, so it holds at any viewport height. */
-    from {
-      transform: translateY(-593px);
-    }
+    /* Exactly one tile, so the last frame is the first and the loop has no
+       seam. `transform` rather than `background-position`, so the compositor
+       moves the layer instead of the page repainting it every frame. */
     to {
-      transform: translateY(100%);
+      transform: translateY(var(--confetti-tile));
     }
   }
 }
+

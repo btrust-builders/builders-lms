@@ -7,22 +7,15 @@ import { Select } from "@/components/ui/select";
 import { Flag } from "@/components/ui/flag";
 import { StepShell } from "@/components/onboarding/step-shell";
 import { useOnboarding } from "@/components/onboarding/use-onboarding";
-import { COUNTRY_OPTIONS } from "@/lib/data/countries";
-import { TIME_ZONES, guessTimeZone } from "@/lib/data/timezones";
-import {
-  ENGAGEMENT_MODE_OPTIONS,
-  optionResolver,
-  resolveEngagementMode,
-} from "@/lib/data/pathways";
-import type { SelectOption } from "@/lib/options";
+import { COUNTRY_OPTIONS, countryLabel } from "@/lib/data/countries";
+import { TIME_ZONES, guessTimeZone, timeZoneLabel } from "@/lib/data/timezones";
+import { ENGAGEMENT_MODE_OPTIONS, resolveEngagementMode } from "@/lib/data/pathways";
+import { optionLabel, resolveOption, type SelectOption } from "@/lib/options";
 import { profileSchema, type ProfileValues } from "@/lib/validation/onboarding";
 import { fieldErrorsOf } from "@/lib/validation/form-errors";
 
 /** Fields the invite link can supply, and which then stay read-only. */
 const LOCKABLE = ["email", "pathway", "engagementMode"] as const;
-
-const labelOf = (options: readonly { value: string; label: string }[], value: string) =>
-  options.find((o) => o.value === value)?.label ?? value;
 
 /**
  * Onboarding step 1 of 3 — Figma node 12489:71287. The form; the page
@@ -33,6 +26,8 @@ const labelOf = (options: readonly { value: string; label: string }[], value: st
  * pre-selected from the browser and gets the same tint, but stays editable.
  */
 export function ProfileForm({ pathways }: { pathways: readonly SelectOption[] | null }) {
+  // `null` is a failed fetch: the picker is empty and says why.
+  const options = pathways ?? [];
   const router = useRouter();
   const searchParams = useSearchParams();
   const { data, update, hydrated } = useOnboarding();
@@ -46,7 +41,7 @@ export function ProfileForm({ pathways }: { pathways: readonly SelectOption[] | 
   const invite = {
     source: searchParams.get("src") ?? "direct",
     email: searchParams.get("email") ?? "",
-    pathway: optionResolver(pathways ?? [])(searchParams.get("pathway")),
+    pathway: resolveOption(options, searchParams.get("pathway")),
     engagementMode: resolveEngagementMode(searchParams.get("mode")),
   };
 
@@ -87,9 +82,9 @@ export function ProfileForm({ pathways }: { pathways: readonly SelectOption[] | 
     // cannot reach the Confirm screen.
     update({
       ...result.data,
-      pathwayTitle: labelOf(pathways ?? [], result.data.pathway),
-      countryName: labelOf(COUNTRY_OPTIONS, result.data.country),
-      timezoneLabel: labelOf(TIME_ZONES, result.data.timezone),
+      pathwayTitle: optionLabel(options, result.data.pathway),
+      countryName: countryLabel(result.data.country),
+      timezoneLabel: timeZoneLabel(result.data.timezone),
       source: data.source || invite.source,
       locked: LOCKABLE.filter(isLocked),
     });
@@ -122,7 +117,7 @@ export function ProfileForm({ pathways }: { pathways: readonly SelectOption[] | 
           <Select
             label="Pathway"
             placeholder="Select a pathway"
-            options={pathways ?? []}
+            options={options}
             value={values.pathway}
             prefilled={isLocked("pathway")}
             disabled={isLocked("pathway")}
