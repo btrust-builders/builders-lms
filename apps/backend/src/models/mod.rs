@@ -1,7 +1,10 @@
+pub mod audience;
 pub mod cohort;
 pub mod curriculum;
 pub mod enrolment;
+pub mod event;
 pub mod group;
+pub mod notice;
 pub mod overview;
 pub mod pathway;
 pub mod user;

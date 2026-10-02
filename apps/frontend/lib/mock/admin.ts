@@ -6,7 +6,7 @@
  * pending-actions queue, which have no tables behind them yet. The shapes are
  * written as API responses, so replacing each is one `serverFetch`.
  *
- * Notices moved to `lib/mock/notices.ts` when they got their own page.
+ * Notices are `GET /notices` now, mapped in `lib/api/notices.ts`.
  *
  * Content is copied from the Figma frames so the implementation can be
  * compared against the design directly.

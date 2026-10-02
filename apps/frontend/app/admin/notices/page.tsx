@@ -4,16 +4,13 @@ import { EventCalendar } from "@/components/admin/events/event-calendar";
 import { EventViewModal } from "@/components/admin/events/event-view-modal";
 import { UpcomingEventsCard } from "@/components/admin/events/upcoming-events-card";
 import { NoticesCard } from "@/components/admin/notices/notices-card";
-import { isoToday, shiftMonth } from "@/lib/date";
+import { AlertTriangle } from "@/components/icons";
+import { Card } from "@/components/ui/card";
+import { EmptyState } from "@/components/ui/empty-state";
+import { getEvent, getEventCalendar } from "@/lib/api/events";
+import { listNotices } from "@/lib/api/notices";
+import { isoToday } from "@/lib/date";
 import { monthHref } from "@/lib/event-display";
-import {
-  eventMonthRange,
-  eventsInMonth,
-  eventsOnDay,
-  getEvent,
-  upcomingEvents,
-} from "@/lib/mock/events";
-import { latestNotices } from "@/lib/mock/notices";
 import { asMonth, one, type SearchParams } from "@/lib/search-params";
 import { requireAdmin } from "@/lib/session";
 
@@ -21,38 +18,49 @@ export const metadata = { title: "Notices & Events" };
 
 /**
  * Notices & Events — Figma "Admin Dashboard > Notces & Events" (12489:72472),
- * the band's only page.
+ * the band's only page, from `GET /events/calendar`, `GET /notices` and, for
+ * the view modal, `GET /events/{id}`.
  *
  * Everything here is server-rendered. The three dialogs are the only client
  * islands, and each mounts only when its own query param is present — so a
  * pasted `?event=` URL arrives with the modal already open in the initial HTML,
  * and back closes it.
  *
- * `today` is computed once here and threaded down. No component below reads a
- * clock, which is what keeps the calendar free of a hydration boundary that a
- * date could cross.
+ * `?month=` is shape-checked here and CLAMPED by the server: the months the
+ * calendar may show run a month past the events either side, so only the
+ * side holding the events knows the bounds. The page renders the month the
+ * server settled on, and the arrows go where the server says.
+ *
+ * `today` comes from the same response — the database's, the one that
+ * decided "upcoming" — and is threaded down to the today pill. No component
+ * below reads a clock, which is what keeps the calendar free of a hydration
+ * boundary that a date could cross.
  */
 export default async function AdminNoticesPage({ searchParams }: { searchParams: SearchParams }) {
-  // The page guards itself — app/admin/layout.tsx is a backstop, not a gate.
-  await requireAdmin();
-
   const query = await searchParams;
-  const today = isoToday();
-  const range = eventMonthRange();
-  const month = asMonth(one(query, "month"), range, today.slice(0, 7));
+  const eventId = one(query, "event");
+  const day = one(query, "day");
 
+  // Concurrent, each with its own `.catch` — load-bearing for the concurrency,
+  // for the reasons /admin/pathways spells out. The page guards itself;
+  // app/admin/layout.tsx is a backstop, not a gate.
+  //
   // `?event=` is deliberately NOT scoped to the displayed month: the Upcoming
   // Events card lists events from other months and its View must still work.
-  // Lesson 43's second question, answered permissively on purpose.
-  const event = getEvent(one(query, "event") ?? "");
-  const day = one(query, "day");
-  const dayEvents = day ? eventsOnDay(day) : [];
+  // An unknown or malformed id simply opens nothing.
+  const [, calendar, noticeList, event] = await Promise.all([
+    requireAdmin(),
+    getEventCalendar(asMonth(one(query, "month"))).catch(() => null),
+    listNotices().catch(() => null),
+    eventId ? getEvent(eventId).catch(() => null) : null,
+  ]);
 
-  // The month each arrow goes to, or null at a bound. Computed once here
-  // rather than deriving a boolean the calendar would have to re-derive the
-  // month from — one shift per direction, not two.
-  const prev = shiftMonth(month, -1);
-  const next = shiftMonth(month, 1);
+  // Only the could-not-load case falls back to this server's clock, and then
+  // only for the modals' close links: no calendar renders.
+  const month = calendar?.month ?? isoToday().slice(0, 7);
+  // The day modal lists that day's events from the month on screen —
+  // `dayHref` always carries its month, so a day outside it is a stale link.
+  const dayEvents = day && calendar ? calendar.events.filter((e) => e.date === day) : [];
 
   return (
     <AdminShell
@@ -61,17 +69,23 @@ export default async function AdminNoticesPage({ searchParams }: { searchParams:
       description="Broadcast updates to learner and faculty dashboards"
     >
       <div className="grid grid-cols-2 items-start gap-4">
-        <UpcomingEventsCard events={upcomingEvents()} month={month} />
-        <NoticesCard notices={latestNotices} />
+        <UpcomingEventsCard events={calendar?.upcoming ?? null} month={month} />
+        <NoticesCard notices={noticeList?.notices ?? null} />
       </div>
 
-      <EventCalendar
-        month={month}
-        today={today}
-        events={eventsInMonth(month)}
-        prevMonth={prev >= range.min ? prev : null}
-        nextMonth={next <= range.max ? next : null}
-      />
+      {calendar ? (
+        <EventCalendar
+          month={month}
+          today={calendar.today}
+          events={calendar.events}
+          prevMonth={calendar.prevMonth}
+          nextMonth={calendar.nextMonth}
+        />
+      ) : (
+        <Card className="p-6">
+          <EmptyState icon={AlertTriangle} message="Could not load events. Refresh to try again." />
+        </Card>
+      )}
 
       {event ? (
         <EventViewModal key={event.id} event={event} closeHref={monthHref(month)} />

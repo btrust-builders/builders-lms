@@ -30,3 +30,23 @@ export function narrowed<T extends string>(
   }
   return narrow;
 }
+
+/**
+ * `narrowed`, for a list: every value in `allowed` survives, anything else is
+ * dropped — with the same log line, so one query finds drift in either.
+ * Dropped rather than replaced: a fallback label would claim an audience
+ * nobody chose.
+ */
+export function narrowedList<T extends string>(
+  resource: string,
+  id: string,
+  field: string,
+  values: readonly string[],
+  allowed: readonly T[],
+): T[] {
+  const kept = values.filter((value): value is T => (allowed as readonly string[]).includes(value));
+  if (kept.length !== values.length) {
+    logger.warn({ resource, id, field, value: values }, "value outside the known vocabulary");
+  }
+  return kept;
+}

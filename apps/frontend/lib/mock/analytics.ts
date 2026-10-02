@@ -37,9 +37,8 @@ import { GRADE_BUCKETS } from "@/lib/validation/analytics-options";
  * enrolments is its own slice: it needs a time series nothing records yet.
  *
  * Also SEEDED:
- *   - The twelve-month engagement series. `Notice.createdAt` and `Event.date`
- *     are the ONLY real timestamps in the codebase, and neither is a learner
- *     metric, so there is nothing to bucket by month.
+ *   - The twelve-month engagement series. No learner activity is recorded
+ *     over time anywhere, so there is nothing to bucket by month.
  *   - The self-paced population. A cohort is by definition a live-cohort
  *     intake, and `PathwayStats.selfPacedLearners` is a hardcoded 240 with no
  *     rows behind it, so self-paced learners exist nowhere. They are built

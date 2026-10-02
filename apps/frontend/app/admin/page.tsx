@@ -10,9 +10,9 @@ import {
   pendingActions,
   pendingActionsCount,
 } from "@/lib/mock/admin";
-import { latestNotices } from "@/lib/mock/notices";
 import { plural } from "@/lib/analytics-display";
 import { listCohorts } from "@/lib/api/cohorts";
+import { listNotices } from "@/lib/api/notices";
 import { listPathways } from "@/lib/api/pathways";
 import { countPathways } from "@/lib/types/pathways";
 import { firstName } from "@/lib/admin-display";
@@ -31,10 +31,11 @@ export default async function AdminDashboardPage() {
   // Concurrent for the same reason /admin/pathways is: the two calls are
   // independent, and `listPathways` carries its own `.catch` so a non-admin's
   // rejected fetch cannot race the redirect out of `requireAdmin`.
-  const [user, pathways, cohortList] = await Promise.all([
+  const [user, pathways, cohortList, noticeList] = await Promise.all([
     requireAdmin(),
     listPathways().catch(() => null),
     listCohorts().catch(() => null),
+    listNotices().catch(() => null),
   ]);
   const cohorts = cohortList?.counts ?? null;
 
@@ -112,7 +113,7 @@ export default async function AdminDashboardPage() {
           <PendingActionsCard items={pendingActions} count={pendingActionsCount} />
         </div>
         <div className="flex flex-col gap-4">
-          <LatestNoticesCard notices={latestNotices} />
+          <LatestNoticesCard notices={noticeList?.notices ?? null} />
           <QuickLinksCard cohorts={cohorts} />
         </div>
       </div>

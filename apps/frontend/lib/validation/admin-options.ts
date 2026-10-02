@@ -26,6 +26,15 @@ export const NOTICE_TYPES = ["Announcement", "Deadline", "Resources"] as const;
 export type NoticeKind = (typeof NOTICE_TYPES)[number];
 
 /**
+ * Ours, not the comp's — it draws no limit. Mirror the `notices` columns and
+ * `NOTICE_TITLE_MAX_LENGTH` / `NOTICE_BODY_MAX_LENGTH` in
+ * `apps/backend/src/models/notice.rs`, so the form cannot accept what the
+ * server will reject with no visible reason.
+ */
+export const MAX_NOTICE_TITLE_CHARS = 120;
+export const MAX_NOTICE_MESSAGE_CHARS = 2000;
+
+/**
  * Was module-private in `dashboard/latest-notices.tsx`. Promoted because the
  * Notices & Events page draws the same badge, and a second copy of a
  * kind-to-colour map is the one thing here that must not drift.

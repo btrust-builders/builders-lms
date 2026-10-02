@@ -3,7 +3,6 @@
 import { revalidatePath } from "next/cache";
 import { serverFetch } from "@/lib/api-client";
 import { getAuthCookie } from "@/lib/auth";
-import { addNotice } from "@/lib/mock/notices";
 import { requireAdmin } from "@/lib/session";
 import type { ActionState } from "@/lib/types/action-state";
 import { inviteUsersSchema, postNoticeSchema } from "@/lib/validation/admin";
@@ -11,11 +10,14 @@ import { formText, invalid } from "@/lib/validation/form-errors";
 import type { InviteUsersResponse } from "@builders-lms/api-types";
 
 /**
- * Post a notice — Figma 12489:72080.
+ * Post a notice — Figma 12489:72080. `POST /notices`.
  *
- * Writes to the fixtures in lib/mock/admin.ts; there is no notices table and no
- * endpoint. When there is, the `addNotice` call becomes a `serverFetch` POST
- * and the rest of this function is already the right shape.
+ * Validated here first so the form can put a message against the field; the
+ * backend re-checks the same rules (and the database CHECKs them a third
+ * time), so a 400 from it means the two have drifted — reported plainly.
+ *
+ * Revalidates the whole admin layout, not two pages: the sidebar badge on
+ * EVERY admin page counts the week's notices.
  *
  * `requireAdmin()` is called here as well as on the page: a server action is
  * its own entry point, reachable by POST without ever rendering the page that
@@ -33,10 +35,17 @@ export async function postNotice(_prev: ActionState, formData: FormData): Promis
   if (!parsed.success) return invalid(parsed.error);
 
   const { title, type, message, audience } = parsed.data;
-  addNotice({ kind: type, title, body: message, audience });
+  try {
+    await serverFetch<unknown>("/notices", {
+      method: "POST",
+      token: await getAuthCookie(),
+      body: JSON.stringify({ kind: type, title, body: message, audience }),
+    });
+  } catch {
+    return { error: "Could not post the notice. Try again." };
+  }
 
-  revalidatePath("/admin");
-  revalidatePath("/admin/notices");
+  revalidatePath("/admin", "layout");
   return null;
 }
 

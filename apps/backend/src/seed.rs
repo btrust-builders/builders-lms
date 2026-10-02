@@ -19,9 +19,10 @@
 //! the repo and stays authoritative for everything else: only the LIST moved.
 //! The pathway detail page, its curriculum, learners, overview and stats are
 //! still mock, and so are the admin dashboard's pathway tile, the cohorts
-//! pathway dropdown and `lib/mock/analytics.ts`. Cohorts and groups have
-//! tables now (`seed_cohorts`, `seed_groups`); notices and events still live
-//! in the frontend's own process memory (`apps/frontend/lib/mock/*`).
+//! pathway dropdown and `lib/mock/analytics.ts`. Cohorts, groups, notices and
+//! events have tables now (`seed_cohorts`, `seed_groups`, `seed_notices`,
+//! `seed_events`); what remains in the frontend's own process memory is in
+//! `apps/frontend/lib/mock/*`.
 //!
 //! ## The guards, and why each is load-bearing
 //!
@@ -194,6 +195,9 @@ async fn seed(pool: &PgPool, cfg: &Config) -> Result<(), sqlx::Error> {
     seed_overview(&mut tx).await?;
     // After the cohorts its groups belong to.
     seed_groups(&mut tx).await?;
+    seed_notices(&mut tx).await?;
+    // After the faculty accounts that host its events.
+    seed_events(&mut tx).await?;
 
     // Guard 2 covers accounts only — see the module docs.
     match cfg.seed_password.as_deref() {
@@ -1657,5 +1661,300 @@ async fn seed_groups(tx: &mut sqlx::PgTransaction<'_>) -> Result<(), sqlx::Error
     if created > 0 {
         tracing::info!(groups = created, "Seeded cohort groups");
     }
+    Ok(())
+}
+
+/* -------------------------------------------------------------------------- *
+ * Notices & Events
+ * -------------------------------------------------------------------------- */
+
+/// The six notices `apps/frontend/lib/mock/notices.ts` drew, instants and all.
+/// Six rather than three so the Notices card's scroller is exercised.
+struct SeedNotice {
+    kind: &'static str,
+    created_at: &'static str,
+    title: &'static str,
+    body: &'static str,
+    audience: &'static [&'static str],
+}
+
+const SEED_NOTICES: &[SeedNotice] = &[
+    SeedNotice {
+        kind: "Announcement",
+        created_at: "2026-09-24T09:15:00Z",
+        title: "Bitcoin Seminar #24 Scheduled",
+        body: "Join us this Friday as we review recent PRs in Bitcoin Core and discuss BIP324 updates. Prepare your questions!",
+        audience: &["All users"],
+    },
+    SeedNotice {
+        kind: "Deadline",
+        created_at: "2026-09-19T16:40:00Z",
+        title: "Week 4 Exercise Submission Due",
+        body: "A reminder for the Live Cohort students: your raw transaction scripting scripts must be submitted by Monday 12:00 UTC.",
+        audience: &["Learner - Live cohort"],
+    },
+    SeedNotice {
+        kind: "Resources",
+        created_at: "2026-06-12T11:00:00Z",
+        title: "Updated bitcoin-cli Reference Guide",
+        body: "We've added a cheat sheet for transaction encoding commands to the CLI resources page.",
+        audience: &["Learner - Self-paced", "Faculty"],
+    },
+    SeedNotice {
+        kind: "Announcement",
+        created_at: "2026-09-22T08:05:00Z",
+        title: "Demo day moved to the main room",
+        body: "Capacity was tighter than expected, so October's demo day runs in the main room instead of Room 2.",
+        audience: &["All users"],
+    },
+    SeedNotice {
+        kind: "Deadline",
+        created_at: "2026-09-15T13:30:00Z",
+        title: "Mentor applications close Friday",
+        body: "If you are planning to mentor next cohort, get your application in before 17:00 UTC on Friday.",
+        audience: &["Mentor", "Faculty"],
+    },
+    SeedNotice {
+        kind: "Resources",
+        created_at: "2026-08-30T10:20:00Z",
+        title: "New signet faucet for workshop exercises",
+        body: "The workshop track now has its own faucet so you are not competing with the public one for coins.",
+        audience: &["Learner - Self-paced", "Moderator"],
+    },
+];
+
+/// The fixture's notices.
+///
+/// All-or-nothing, `seed_curriculum`'s rule: a notice has no natural key, so
+/// "insert the missing ones" is not defined, and an empty table is the only
+/// honest "not seeded yet". One query on a warm boot. No author: they predate
+/// anyone posting them.
+async fn seed_notices(tx: &mut sqlx::PgTransaction<'_>) -> Result<(), sqlx::Error> {
+    let seeded = sqlx::query_scalar!(r#"SELECT EXISTS (SELECT 1 FROM notices) AS "seeded!""#)
+        .fetch_one(&mut **tx)
+        .await?;
+    if seeded {
+        return Ok(());
+    }
+
+    for notice in SEED_NOTICES {
+        sqlx::query!(
+            "INSERT INTO notices (kind, title, body, audience, created_at, updated_at)
+                  VALUES ($1, $2, $3, $4, $5::text::timestamptz, $5::text::timestamptz)",
+            notice.kind,
+            notice.title,
+            notice.body,
+            notice.audience as &[&str],
+            notice.created_at,
+        )
+        .execute(&mut **tx)
+        .await?;
+    }
+
+    tracing::info!(count = SEED_NOTICES.len(), "Seeded notices");
+    Ok(())
+}
+
+/// The twelve events `apps/frontend/lib/mock/events.ts` drew, chosen so every
+/// drawn state is reachable: July is the comp's month with a four-event day
+/// (the "N more…" overflow), August is a six-row month, and all six types and
+/// all three platform pills appear. Dates are literals and age out of
+/// "upcoming"; that is data, not code.
+struct SeedEvent {
+    title: &'static str,
+    event_type: &'static str,
+    date: &'static str,
+    starts_at: &'static str,
+    ends_at: &'static str,
+    location: &'static str,
+    capacity: Option<i32>,
+    audience: &'static [&'static str],
+    description: &'static str,
+    /// The hosting faculty account. `None` for the comp's Stephanie Titcombe,
+    /// who has no account here — her events render without a host, the
+    /// state a deleted host's events are in.
+    host_email: Option<&'static str>,
+}
+
+const SEED_EVENTS: &[SeedEvent] = &[
+    SeedEvent {
+        title: "Socratic Seminar #24: Raw Transactions & Script PubKey",
+        event_type: "Guest lecture",
+        date: "2026-07-09",
+        starts_at: "09:00",
+        ends_at: "10:00",
+        location: "https://us02web.zoom.us/j/8842019",
+        capacity: Some(50),
+        audience: &["All users"],
+        description: "A walk through raw transaction construction and scriptPubKey.",
+        host_email: None,
+    },
+    SeedEvent {
+        title: "Mastering Bitcoin — weekly cohort call",
+        event_type: "Cohort session",
+        date: "2026-07-16",
+        starts_at: "15:00",
+        ends_at: "16:30",
+        location: "https://meet.google.com/xqv-mnop-rst",
+        capacity: Some(40),
+        audience: &["Learner - Live cohort"],
+        description: "Week 6: transaction fees and replace-by-fee.",
+        host_email: Some("joshjoshua@example.com"),
+    },
+    SeedEvent {
+        title: "Office hours with the Rust faculty",
+        event_type: "Office hours",
+        date: "2026-07-17",
+        starts_at: "10:00",
+        ends_at: "11:00",
+        location: "https://us02web.zoom.us/j/5510223",
+        capacity: None,
+        audience: &["Learner - Self-paced", "Faculty"],
+        description: "Drop in with questions on the Rust for Bitcoiners track.",
+        host_email: Some("conorstraff@example.com"),
+    },
+    SeedEvent {
+        title: "Demo day rehearsal",
+        event_type: "Demo day",
+        date: "2026-07-17",
+        starts_at: "13:00",
+        ends_at: "14:00",
+        location: "Lagos Hub, Room 2",
+        capacity: Some(25),
+        audience: &["Learner - Live cohort", "Mentor"],
+        description: "Run-through ahead of Friday's demo day.",
+        host_email: Some("mathewanders@example.com"),
+    },
+    SeedEvent {
+        title: "Workshop: signing a PSBT end to end",
+        event_type: "Workshop",
+        date: "2026-07-17",
+        starts_at: "16:00",
+        ends_at: "18:00",
+        location: "https://meet.google.com/abc-defg-hij",
+        capacity: Some(30),
+        audience: &["All users"],
+        description: "Bring a laptop with Bitcoin Core built.",
+        host_email: Some("abdulwahab@example.com"),
+    },
+    SeedEvent {
+        title: "Community stand-up",
+        event_type: "Other",
+        date: "2026-07-17",
+        starts_at: "18:30",
+        ends_at: "19:00",
+        location: "Discord — #general",
+        capacity: None,
+        audience: &["All users"],
+        description: "Open floor.",
+        host_email: Some("umarkol@example.com"),
+    },
+    SeedEvent {
+        title: "Guest lecture: Lightning routing economics",
+        event_type: "Guest lecture",
+        date: "2026-08-12",
+        starts_at: "14:00",
+        ends_at: "15:30",
+        location: "https://us02web.zoom.us/j/7781004",
+        capacity: Some(100),
+        audience: &["All users"],
+        description: "How routing fees actually settle in practice.",
+        host_email: None,
+    },
+    SeedEvent {
+        title: "Bitcoin from CLI — cohort check-in",
+        event_type: "Cohort session",
+        date: "2026-09-26",
+        starts_at: "11:00",
+        ends_at: "12:00",
+        location: "https://meet.google.com/klm-nopq-rst",
+        capacity: Some(40),
+        audience: &["Learner - Live cohort"],
+        description: "Progress review and blockers.",
+        host_email: Some("joshjoshua@example.com"),
+    },
+    SeedEvent {
+        title: "Open Source Fellowship office hours",
+        event_type: "Office hours",
+        date: "2026-09-29",
+        starts_at: "09:30",
+        ends_at: "10:30",
+        location: "https://us02web.zoom.us/j/9930112",
+        capacity: None,
+        audience: &["Faculty", "Mentor"],
+        description: "Mentors and faculty only.",
+        host_email: Some("conorstraff@example.com"),
+    },
+    SeedEvent {
+        title: "Demo day — Mastering Bitcoin cohort 1",
+        event_type: "Demo day",
+        date: "2026-10-02",
+        starts_at: "15:00",
+        ends_at: "17:00",
+        location: "Lagos Hub, Main Room",
+        capacity: Some(80),
+        audience: &["All users"],
+        description: "Eight projects, ten minutes each.",
+        host_email: Some("mathewanders@example.com"),
+    },
+    SeedEvent {
+        title: "Workshop: running a signet node",
+        event_type: "Workshop",
+        date: "2026-10-07",
+        starts_at: "13:00",
+        ends_at: "15:00",
+        location: "https://meet.google.com/uvw-xyza-bcd",
+        capacity: Some(30),
+        audience: &["Learner - Self-paced"],
+        description: "From clone to first block.",
+        host_email: Some("abdulwahab@example.com"),
+    },
+    SeedEvent {
+        title: "Moderator sync",
+        event_type: "Other",
+        date: "2026-10-14",
+        starts_at: "17:00",
+        ends_at: "17:45",
+        location: "Discord — #moderators",
+        capacity: None,
+        audience: &["Moderator"],
+        description: "Fortnightly.",
+        host_email: Some("umarkol@example.com"),
+    },
+];
+
+/// The fixture's events. All-or-nothing on an empty table, like the notices.
+/// Hosts resolve by email; a missing account leaves the event hostless rather
+/// than failing the seed.
+async fn seed_events(tx: &mut sqlx::PgTransaction<'_>) -> Result<(), sqlx::Error> {
+    let seeded = sqlx::query_scalar!(r#"SELECT EXISTS (SELECT 1 FROM events) AS "seeded!""#)
+        .fetch_one(&mut **tx)
+        .await?;
+    if seeded {
+        return Ok(());
+    }
+
+    for event in SEED_EVENTS {
+        sqlx::query!(
+            "INSERT INTO events (title, type, held_on, starts_at, ends_at, location, capacity,
+                                 audience, description, host_id)
+                  VALUES ($1, $2, $3::text::date, $4::text::time, $5::text::time, $6, $7, $8, $9,
+                          (SELECT id FROM users WHERE email = $10))",
+            event.title,
+            event.event_type,
+            event.date,
+            event.starts_at,
+            event.ends_at,
+            event.location,
+            event.capacity,
+            event.audience as &[&str],
+            event.description,
+            event.host_email,
+        )
+        .execute(&mut **tx)
+        .await?;
+    }
+
+    tracing::info!(count = SEED_EVENTS.len(), "Seeded events");
     Ok(())
 }

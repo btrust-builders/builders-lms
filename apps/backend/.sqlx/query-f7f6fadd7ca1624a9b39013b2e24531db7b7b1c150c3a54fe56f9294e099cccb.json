@@ -1,0 +1,85 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT e.id, e.title, e.type AS event_type, e.held_on AS date,\n                  e.starts_at AS start_time, e.ends_at AS end_time,\n                  e.location, e.capacity, e.audience, e.description,\n                  COALESCE(u.name, '') AS \"host!\"\n             FROM events e\n             LEFT JOIN users u ON u.id = e.host_id\n            WHERE ($1::date IS NULL OR e.held_on >= $1)\n              AND ($2::date IS NULL OR e.held_on <= $2)\n              AND ($3::uuid IS NULL OR e.id = $3)\n         ORDER BY e.held_on, e.starts_at, e.title, e.id\n            LIMIT $4",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "title",
+        "type_info": "Varchar"
+      },
+      {
+        "ordinal": 2,
+        "name": "event_type",
+        "type_info": "Varchar"
+      },
+      {
+        "ordinal": 3,
+        "name": "date",
+        "type_info": "Date"
+      },
+      {
+        "ordinal": 4,
+        "name": "start_time",
+        "type_info": "Time"
+      },
+      {
+        "ordinal": 5,
+        "name": "end_time",
+        "type_info": "Time"
+      },
+      {
+        "ordinal": 6,
+        "name": "location",
+        "type_info": "Varchar"
+      },
+      {
+        "ordinal": 7,
+        "name": "capacity",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 8,
+        "name": "audience",
+        "type_info": "TextArray"
+      },
+      {
+        "ordinal": 9,
+        "name": "description",
+        "type_info": "Varchar"
+      },
+      {
+        "ordinal": 10,
+        "name": "host!",
+        "type_info": "Varchar"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Date",
+        "Date",
+        "Uuid",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      true,
+      false,
+      false,
+      null
+    ]
+  },
+  "hash": "f7f6fadd7ca1624a9b39013b2e24531db7b7b1c150c3a54fe56f9294e099cccb"
+}

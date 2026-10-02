@@ -50,22 +50,17 @@ export function asPage(value: string | undefined, totalPages: number) {
 }
 
 /**
- * Narrow `?month=` — both questions, like `asPage` above.
+ * Lesson 43's FIRST question only, for `?month=` — is it a well-formed
+ * `YYYY-MM`? `2026-13`, `2026-7` and `bogus` are not, and become `undefined`:
+ * no request at all, so the server picks today's month.
  *
- * One: is it a well-formed `YYYY-MM`? `2026-13`, `2026-7` and `bogus` are not.
- * Two: is it a month this data can address? That bound comes from the fixture,
- * so only the page can supply it. Clamps rather than 404s — a stale link to a
- * month outside the range is a stale link, not a missing resource.
+ * The second question, "is it a month this calendar can address", is the
+ * server's — the bounds come from the events — and it clamps rather than
+ * 404s: a stale link to a month outside the range is a stale link, not a
+ * missing resource. The same split as `asPageNumber` below.
  */
-export function asMonth(
-  value: string | undefined,
-  bounds: { min: string; max: string },
-  fallback: string,
-) {
-  if (!value || !/^\d{4}-(0[1-9]|1[0-2])$/.test(value)) return fallback;
-  if (value < bounds.min) return bounds.min;
-  if (value > bounds.max) return bounds.max;
-  return value;
+export function asMonth(value: string | undefined) {
+  return value && /^\d{4}-(0[1-9]|1[0-2])$/.test(value) ? value : undefined;
 }
 
 /**

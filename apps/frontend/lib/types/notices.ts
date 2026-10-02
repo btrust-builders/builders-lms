@@ -17,11 +17,9 @@ export interface Notice {
   /**
    * An ISO instant, not a display string.
    *
-   * This was `age: string`, holding literals like "2 days ago" — which meant
-   * `addNotice` wrote "just now" and it stayed "just now" for the life of the
-   * process, and the three seeds ("2 days ago", "7 days ago", "2026-06-12")
-   * had no orderable relation to each other at all. The label is derived by
-   * `relativeAge()` in lib/admin-display.ts, on the server's clock.
+   * The `notices.created_at` column. The label ("2 days ago") is derived by
+   * `relativeAge()` in lib/admin-display.ts, on the server's clock — a stored
+   * label would never age.
    */
   createdAt: string;
   title: string;

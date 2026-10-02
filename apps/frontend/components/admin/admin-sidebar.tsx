@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Suspense } from "react";
 import { logout } from "@/app/actions/auth";
 import { Logo } from "@/components/brand/logo";
 import {
@@ -19,6 +20,7 @@ import {
 } from "@/components/icons";
 import { Avatar } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
+import { listNotices } from "@/lib/api/notices";
 import { cn } from "@/lib/utils";
 
 /**
@@ -45,16 +47,39 @@ interface NavEntry {
    * its siblings, which is only ever the section root.
    */
   match?: "exact" | "prefix";
-  badge?: { text: string; tone: "gray" | "dark" };
+  /** Drawn at the item's right edge. */
+  badge?: React.ReactNode;
 }
 
+const UPCOMING = (
+  <Badge tone="dark" className="shrink-0">
+    Upcoming
+  </Badge>
+);
+
 /**
- * A function, not a const, because one badge counts a fixture array that
- * `addNotice` mutates — a const evaluated at import would report the seed
- * count forever. The `links()` / `cohortCounts()` rule.
+ * The Notices & Events badge: notices posted in the last seven days, counted
+ * by the backend. The comp draws 5 and never says of what; there is no
+ * read/unread state to count unread by, and every notice ever posted only
+ * grows. Raised with the designer.
+ *
+ * Its own async component inside a `<Suspense>`, so the count STREAMS in
+ * after the page rather than holding it up: AdminShell renders below each
+ * page's own fetches, and awaiting the count there made every admin page
+ * wait one more round trip for one integer. On the notices page and the
+ * dashboard `listNotices` is already cached, so it costs nothing. Omitted,
+ * not zero, when the count could not be fetched.
  */
-function groups(noticeCount: number): { heading: string; items: NavEntry[] }[] {
-  return [
+async function NoticeBadge() {
+  const list = await listNotices().catch(() => null);
+  return list ? (
+    <Badge tone="gray" className="shrink-0">
+      {list.recent}
+    </Badge>
+  ) : null;
+}
+
+const GROUPS: { heading: string; items: NavEntry[] }[] = [
     {
       heading: "CORE",
       items: [
@@ -72,23 +97,14 @@ function groups(noticeCount: number): { heading: string; items: NavEntry[] }[] {
           label: "Notices & Events",
           icon: Announcement02,
           href: "/admin/notices",
-          // The comp draws 5; there are three seeded notices, and nothing on
-          // the Notices & Events page is 5 either. Derived rather than frozen,
-          // because the item is a live link now and a badge that never moves
-          // while the page behind it changes is a visible lie. Raised with the
-          // designer: 5 of what?
-          badge: { text: String(noticeCount), tone: "gray" },
+          badge: (
+            <Suspense fallback={null}>
+              <NoticeBadge />
+            </Suspense>
+          ),
         },
-        {
-          label: "Community",
-          icon: CoinsHand,
-          badge: { text: "Upcoming", tone: "dark" },
-        },
-        {
-          label: "Resources",
-          icon: BookClosed,
-          badge: { text: "Upcoming", tone: "dark" },
-        },
+        { label: "Community", icon: CoinsHand, badge: UPCOMING },
+        { label: "Resources", icon: BookClosed, badge: UPCOMING },
       ],
     },
     {
@@ -96,10 +112,9 @@ function groups(noticeCount: number): { heading: string; items: NavEntry[] }[] {
       items: [
         { label: "Analytics", icon: PieChart02, href: "/admin/analytics" },
         { label: "Integrations", icon: PuzzlePiece01, href: "/admin/integrations" },
-        ],
-      },
-  ];
-}
+      ],
+    },
+];
 
 const ITEM_BASE = "flex w-full items-center gap-2 rounded-md px-3 py-2 text-left";
 
@@ -124,11 +139,7 @@ function NavItem({ entry, active }: { entry: NavEntry; active: boolean }) {
         <Icon />
         <span className="truncate text-sm">{label}</span>
       </span>
-      {badge ? (
-        <Badge tone={badge.tone === "dark" ? "dark" : "gray"} className="shrink-0">
-          {badge.text}
-        </Badge>
-      ) : null}
+      {badge}
     </>
   );
 
@@ -161,14 +172,12 @@ function NavItem({ entry, active }: { entry: NavEntry; active: boolean }) {
 }
 
 export interface AdminSidebarProps {
-  /** Drives the Notices & Events badge. Derived by AdminShell, like `attention`. */
-  noticeCount: number;
   /** Pathname of the current page, for the active state. */
   pathname: string;
   user: { name: string; role: string };
 }
 
-export function AdminSidebar({ pathname, user, noticeCount }: AdminSidebarProps) {
+export function AdminSidebar({ pathname, user }: AdminSidebarProps) {
   return (
     /* `overflow-y-auto` because AdminShell caps this at viewport height: on a
        short window the three groups, the footer links and the account block
@@ -182,7 +191,7 @@ export function AdminSidebar({ pathname, user, noticeCount }: AdminSidebarProps)
           <Logo tone="light" />
         </div>
         <div className="flex flex-col gap-6 px-4">
-          {groups(noticeCount).map((group) => (
+          {GROUPS.map((group) => (
             <div key={group.heading} className="flex flex-col gap-2">
               <h2 className="text-xs text-gray-300">{group.heading}</h2>
               {group.items.map((entry) => (

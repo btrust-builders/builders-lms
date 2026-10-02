@@ -1,0 +1,18 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO notices (kind, title, body, audience, created_at, updated_at)\n                  VALUES ($1, $2, $3, $4, $5::text::timestamptz, $5::text::timestamptz)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Varchar",
+        "Varchar",
+        "Varchar",
+        "TextArray",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "a5955f887683e8d205ce81e07d6d20a837cc3523e2a9e21309272daf66ca3947"
+}

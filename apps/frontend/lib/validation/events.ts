@@ -11,6 +11,9 @@ import {
 
 export { EVENT_TYPES } from "@/lib/validation/event-options";
 
+/** 24-hour `HH:mm` that is a real time — `99:99` used to pass the shape check. */
+const HH_MM = /^([01]\d|2[0-3]):[0-5]\d$/;
+
 /**
  * Schedule Event — Figma 12489:74335.
  *
@@ -27,8 +30,8 @@ export const scheduleEventSchema = z
       .max(MAX_EVENT_TITLE_CHARS, "That title is too long"),
     type: z.enum(EVENT_TYPES, { message: "Choose an event type" }),
     date: z.iso.date("Choose a date"),
-    startTime: z.string().regex(/^\d{2}:\d{2}$/, "Choose a start time"),
-    endTime: z.string().regex(/^\d{2}:\d{2}$/, "Choose an end time"),
+    startTime: z.string().regex(HH_MM, "Choose a start time"),
+    endTime: z.string().regex(HH_MM, "Choose an end time"),
     location: z.string().trim().max(MAX_EVENT_LOCATION_CHARS, "That location is too long"),
     /**
      * Blank is a real answer — "no cap" — so an empty box becomes null rather

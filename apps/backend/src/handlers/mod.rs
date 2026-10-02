@@ -1,8 +1,10 @@
 pub mod auth;
 pub mod cohorts;
 pub mod curriculum;
+pub mod events;
 pub mod groups;
 pub mod learners;
+pub mod notices;
 pub mod overview;
 pub mod pagination;
 pub mod pathways;

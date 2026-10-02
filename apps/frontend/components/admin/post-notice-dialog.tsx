@@ -11,6 +11,8 @@ import { Dialog } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import {
+  MAX_NOTICE_MESSAGE_CHARS,
+  MAX_NOTICE_TITLE_CHARS,
   NOTICE_TYPES,
   NOTICE_TYPE_OPTIONS,
   type AudienceLabel,
@@ -95,6 +97,7 @@ export function PostNoticeButton(props: Omit<ButtonProps, "children" | "onClick"
               label="Title"
               placeholder="e.g. Bitcoin Seminar #24 Scheduled"
               value={title}
+              maxLength={MAX_NOTICE_TITLE_CHARS}
               onChange={(event) => setTitle(event.target.value)}
               error={state?.fieldErrors?.title?.[0]}
             />
@@ -111,6 +114,7 @@ export function PostNoticeButton(props: Omit<ButtonProps, "children" | "onClick"
               label="Message"
               rows={5}
               value={message}
+              maxLength={MAX_NOTICE_MESSAGE_CHARS}
               onChange={(event) => setMessage(event.target.value)}
               placeholder="Write your announcement..."
               error={state?.fieldErrors?.message?.[0]}

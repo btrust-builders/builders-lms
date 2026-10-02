@@ -2,7 +2,6 @@ import { AdminSidebar } from "@/components/admin/admin-sidebar";
 import { AdminTopbar, type AdminHeading } from "@/components/admin/admin-topbar";
 import { adminDisplayRole, todayLabel } from "@/lib/admin-display";
 import { pendingActionsCount } from "@/lib/mock/admin";
-import { noticeCount } from "@/lib/mock/notices";
 import { requireAdmin } from "@/lib/session";
 
 export type AdminShellProps = AdminHeading & {
@@ -45,7 +44,6 @@ export async function AdminShell({ pathname, action, children, ...heading }: Adm
       <div className="hidden shrink-0 lg:flex">
         <AdminSidebar
           pathname={pathname}
-          noticeCount={noticeCount()}
           user={{ name: user.name, role: adminDisplayRole(user.roles) }}
         />
       </div>

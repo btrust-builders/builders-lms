@@ -51,9 +51,14 @@ export function eventTimeLabel(hhmm: string) {
 export const eventTimeRangeLabel = (start: string, end: string) =>
   `${eventTimeLabel(start)} - ${eventTimeLabel(end)}`;
 
-/** The row's meta line: "Friday Jul 9 • 9:00AM • Host: Stephanie Titcombe". */
+/**
+ * The row's meta line: "Friday Jul 16 • 3:00PM • Host: Josh Joshua". No
+ * "Host:" segment when there is no host — the account is gone.
+ */
 export const eventMetaLine = (event: Pick<Event, "date" | "startTime" | "host">) =>
-  `${eventDayLabel(event.date)} • ${eventTimeLabel(event.startTime)} • Host: ${event.host}`;
+  [eventDayLabel(event.date), eventTimeLabel(event.startTime), event.host && `Host: ${event.host}`]
+    .filter(Boolean)
+    .join(" • ");
 
 /**
  * The platform pill, derived from the location.
@@ -95,7 +100,7 @@ export interface DayCell {
  * that fill the first and last rows.
  *
  * All UTC — `getUTCDay()`, never `getDay()`, or a server in UTC-5 computes a
- * different leading offset than the fixtures assume.
+ * different leading offset than the stored dates assume.
  *
  * The row count is NOT fixed at the comp's five. Feb 2026 needs four (it
  * starts on a Sunday), Jul 2026 five, Aug 2026 six. Squeezing every month into
@@ -123,7 +128,7 @@ export function monthGrid(ym: string): DayCell[][] {
   return weeks;
 }
 
-/** Group a month's events by day. Presentation, so it lives here, not in the fixture. */
+/** Group a month's events by day. Presentation, so it lives here, not in the API mapper. */
 export function eventsByDate(events: readonly Event[]): Map<string, Event[]> {
   const out = new Map<string, Event[]>();
   for (const event of events) {

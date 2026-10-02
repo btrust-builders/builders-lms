@@ -1,0 +1,31 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO events (title, type, held_on, starts_at, ends_at, location, capacity,\n                             audience, description, host_id)\n              VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)\n           RETURNING id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Varchar",
+        "Varchar",
+        "Date",
+        "Time",
+        "Time",
+        "Varchar",
+        "Int4",
+        "TextArray",
+        "Varchar",
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "b7ed9f4926d47bc598de9ae192c5f53c38eb4c9e18f0118ed74e676356aa71b9"
+}

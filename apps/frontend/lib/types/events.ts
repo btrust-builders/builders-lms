@@ -2,9 +2,8 @@ import type { AudienceLabel } from "@/lib/validation/admin-options";
 import type { EventType } from "@/lib/validation/event-options";
 
 /**
- * Shapes for the Notices & Events screens, written as the API responses they
- * will become. Kept out of lib/mock/events.ts so the fixture module is
- * deletable in one commit, matching lib/types/groups.ts.
+ * Shapes for the Notices & Events screens, mapped from `/events` in
+ * `lib/api/events.ts`.
  *
  * There is no `EventRow`. `GroupRow extends Group` exists because a group has
  * real joins to make; an event joins to nothing.
@@ -35,12 +34,10 @@ export interface Event {
   audience: AudienceLabel[];
   description: string;
   /**
-   * The event row prints "Host: …" but the Schedule Event modal collects no
-   * host, so the action defaults this to the admin who scheduled it. Raised
-   * with the designer.
+   * The hosting user's name. The Schedule Event modal collects no host, so
+   * the backend makes the admin who scheduled it the host. Empty when that
+   * account is gone — the row then prints no "Host:". Raised with the
+   * designer.
    */
   host: string;
-  createdAt: string;
 }
-
-export type NewEvent = Omit<Event, "id" | "createdAt">;

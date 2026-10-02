@@ -1,5 +1,5 @@
 import { EventRow } from "@/components/admin/events/event-row";
-import { Calendar } from "@/components/icons";
+import { AlertTriangle, Calendar } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { Card, CardHeader } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -20,13 +20,25 @@ import type { Event } from "@/lib/types/events";
  * "View all" is drawn and disabled — the band contains no events list screen.
  * The card's hidden count badge (12489:72494) is a discarded variant, not a
  * state, so it is not built.
+ *
+ * `events: null` is "could not load", kept apart from "none upcoming".
  */
-export function UpcomingEventsCard({ events, month }: { events: Event[]; month: string }) {
+export function UpcomingEventsCard({
+  events,
+  month,
+}: {
+  events: Event[] | null;
+  month: string;
+}) {
   return (
     <Card className="flex h-[494px] flex-col gap-4 p-6">
       <CardHeader title="Upcoming Events" divider />
 
-      {events.length === 0 ? (
+      {events === null ? (
+        <div className="flex-1">
+          <EmptyState icon={AlertTriangle} message="Could not load events. Refresh to try again." />
+        </div>
+      ) : events.length === 0 ? (
         <div className="flex-1">
           <EmptyState icon={Calendar} message="No upcoming events" />
         </div>
@@ -39,7 +51,7 @@ export function UpcomingEventsCard({ events, month }: { events: Event[]; month: 
       )}
 
       <div className="flex justify-end">
-        <Button variant="secondary" size="sm" disabled className="w-[138px]">
+        <Button variant="secondary" size="sm" disabled className="min-w-[138px]">
           View all
         </Button>
       </div>

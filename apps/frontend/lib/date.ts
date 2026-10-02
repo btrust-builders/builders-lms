@@ -25,13 +25,6 @@ export const isoToday = () => new Date().toISOString().slice(0, 10);
 /** A `yyyy-mm-dd` as the UTC-midnight instant a UTC-pinned formatter wants. */
 export const utc = (iso: string) => new Date(`${iso}T00:00:00Z`);
 
-/** Prev/next month, as yyyy-mm. */
-export function shiftMonth(ym: string, by: number) {
-  const [y, m] = ym.split("-").map(Number);
-  const d = new Date(Date.UTC(y, m - 1 + by, 1));
-  return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}`;
-}
-
 /**
  * "16:00" or "16:00:00" -> `{ time: "4:00", meridiem: "PM" }`. Pure string
  * work; no Date, so no timezone.

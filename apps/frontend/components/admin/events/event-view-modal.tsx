@@ -87,7 +87,8 @@ export function EventViewModal({ event, closeHref }: { event: Event; closeHref: 
       label: "Capacity",
       value: event.capacity === null ? "No limit" : `${event.capacity} seats`,
     },
-    { label: "Host", value: event.host },
+    // Empty when the hosting account is gone.
+    event.host && { label: "Host", value: event.host },
     event.description.trim() && {
       label: "Description",
       value: <span className="whitespace-pre-line">{event.description}</span>,
