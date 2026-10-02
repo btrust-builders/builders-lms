@@ -1,9 +1,5 @@
 /**
- * Shapes for the admin screens, written as the API responses they will become.
- *
- * They live here rather than in lib/mock/admin.ts so that the fixture module is
- * deletable in one commit: components import their types from this file and
- * their data from wherever it comes from that week.
+ * Shapes for the admin directory and dashboard screens, mapped from the API.
  */
 
 import type { UserRole, UserStatus } from "@/lib/validation/admin-options";
@@ -33,21 +29,13 @@ export interface AdminUser {
   status: UserStatus;
 }
 
+/** One bar of Students Distribution by Pathway: enrolments, and their share. */
 export interface PathwayDistribution {
-  pathway: string;
-  learners: number;
-  percent: number;
-}
-
-export type PendingActionKind = "Flagged" | "Review" | "Applications";
-
-export interface PendingAction {
-  id: string;
+  slug: string;
   title: string;
-  kind: PendingActionKind;
-  meta: string;
-  age: string;
-  actionLabel: string;
+  learners: number;
+  /** Share of every enrolment, 0-100 — derived, never stored. */
+  percent: number;
 }
 
 /**

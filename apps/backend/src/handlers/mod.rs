@@ -2,6 +2,7 @@ pub mod analytics;
 pub mod auth;
 pub mod cohorts;
 pub mod curriculum;
+pub mod dashboard;
 pub mod events;
 pub mod groups;
 pub mod integrations;

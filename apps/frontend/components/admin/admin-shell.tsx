@@ -1,7 +1,6 @@
 import { AdminSidebar } from "@/components/admin/admin-sidebar";
 import { AdminTopbar, type AdminHeading } from "@/components/admin/admin-topbar";
 import { adminDisplayRole, todayLabel } from "@/lib/admin-display";
-import { pendingActionsCount } from "@/lib/mock/admin";
 import { requireAdmin } from "@/lib/session";
 
 export type AdminShellProps = AdminHeading & {
@@ -18,9 +17,8 @@ export type AdminShellProps = AdminHeading & {
  * Follows the AuthScreen / StepShell pattern: the shell owns the chrome and the
  * spacing rhythm, the page supplies only its title and its sections.
  *
- * The signed-in user, the date and the attention count are section-wide, so the
- * shell derives them rather than making every page rebuild the same three
- * props. `requireAdmin()` is free here — `requireUser` is React-`cache`d, so the
+ * The signed-in user and the date are section-wide, so the shell derives them
+ * rather than making every page rebuild the same props. `requireAdmin()` is free here — `requireUser` is React-`cache`d, so the
  * page's own call and this one share a single /auth/me per request.
  *
  * The sidebar is pinned and only the right-hand panel scrolls. The row is given
@@ -53,7 +51,6 @@ export async function AdminShell({ pathname, action, children, ...heading }: Adm
             {...heading}
             action={action}
             date={todayLabel()}
-            attention={`${pendingActionsCount} items need your attention`}
           />
           {children}
         </div>

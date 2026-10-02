@@ -1,6 +1,5 @@
 import { PostNoticeButton } from "@/components/admin/post-notice-dialog";
 import { Bell01, SearchLg } from "@/components/icons";
-import { Badge } from "@/components/ui/badge";
 import { BackLink } from "@/components/ui/back-link";
 import { buttonClasses } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -10,9 +9,11 @@ import { Input } from "@/components/ui/input";
  * a union: passing a title alongside a back link used to typecheck and then be
  * silently dropped, which is how the pathway detail page came to pass one.
  *
- * `description` replaces the date and pill with a sentence. The Pathways index
- * is drawn that way — "Create, edit, and publish learning pathways" — where the
- * dashboard and users screens show the date and what needs attention.
+ * `description` replaces the date with a sentence. The Pathways index is drawn
+ * that way — "Create, edit, and publish learning pathways" — where the
+ * dashboard and users screens show the date. The comp also draws a yellow
+ * "N items need your attention" pill beside it; nothing feeds a pending queue
+ * yet, so it is not drawn until one exists.
  */
 export type AdminHeading =
   | { title: string; description?: string; back?: never }
@@ -21,8 +22,6 @@ export type AdminHeading =
 export type AdminTopbarProps = AdminHeading & {
   /** Rendered under the title, e.g. "Monday, 22 June." */
   date: string;
-  /** The yellow attention pill. Omitted when there is nothing pending. */
-  attention?: string;
   /**
    * The primary button at the end of the row. Defaults to Post Notice, which is
    * what every frame draws except Analytics, whose frames draw Export Reports
@@ -50,7 +49,6 @@ export type AdminTopbarProps = AdminHeading & {
 export function AdminTopbar({
   title,
   date,
-  attention,
   description,
   back,
   action = <PostNoticeButton size="sm" />,
@@ -65,14 +63,7 @@ export function AdminTopbar({
           {description ? (
             <p className="text-sm text-gray-500">{description}</p>
           ) : (
-            <div className="flex items-center gap-4">
-              <p className="text-sm text-gray-900">{date}</p>
-              {attention ? (
-                <Badge tone="yellow" dot>
-                  {attention}
-                </Badge>
-              ) : null}
-            </div>
+            <p className="text-sm text-gray-900">{date}</p>
           )}
         </div>
       )}

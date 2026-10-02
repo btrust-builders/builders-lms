@@ -2,6 +2,7 @@ pub mod analytics;
 pub mod audience;
 pub mod cohort;
 pub mod curriculum;
+pub mod dashboard;
 pub mod enrolment;
 pub mod event;
 pub mod group;

@@ -7,10 +7,8 @@
  * STALE BY CONSTRUCTION, and knowingly so. `pathways` is a table now and the
  * admin screens read it through `lib/api/pathways.ts`; this list is frozen at
  * the six that existed when it was written, so a newer pathway is invisible to
- * the onboarding picker and to the dashboard's distribution chart, and
- * `pathwayLabel` cannot name it — which is why `createCohort` passes the
- * catalogue's title through to `addCohort` rather than letting the cohort card
- * resolve it.
+ * the onboarding picker and `pathwayLabel` cannot name it. Every admin screen
+ * reads titles from the table instead.
  *
  * Replacing it needs a PUBLIC catalogue endpoint: `lib/api/pathways.ts` is
  * `import "server-only"` and `GET /pathways` takes an `AdminUser`, while

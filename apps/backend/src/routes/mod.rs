@@ -6,6 +6,7 @@ use crate::AppState;
 pub mod analytics;
 pub mod auth;
 pub mod cohorts;
+pub mod dashboard;
 pub mod events;
 pub mod groups;
 pub mod integrations;
@@ -31,6 +32,7 @@ pub fn admin_routes(state: AppState) -> Router<AppState> {
     let admin = Router::new()
         .merge(analytics::analytics_routes())
         .merge(cohorts::cohort_routes())
+        .merge(dashboard::dashboard_routes())
         .merge(events::event_routes())
         .merge(groups::group_routes())
         .merge(integrations::integration_routes())

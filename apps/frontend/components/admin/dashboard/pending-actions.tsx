@@ -1,62 +1,22 @@
-import { Badge, type BadgeTone } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { CheckCircle } from "@/components/icons";
 import { Card, CardHeader } from "@/components/ui/card";
-import type { PendingAction, PendingActionKind } from "@/lib/types/admin";
-
-const KIND_TONE: Record<PendingActionKind, BadgeTone> = {
-  Flagged: "red",
-  Review: "blue",
-  Applications: "gray",
-};
+import { EmptyState } from "@/components/ui/empty-state";
+import { NOT_TRACKED } from "@/lib/validation/analytics-options";
 
 /**
  * "Pending Actions" — Figma 12489:71506.
  *
- * The action buttons are inert. Each one resolves a flagged submission,
- * approves content or opens an application, and none of those endpoints or
- * screens exist; wiring them to nothing would be worse than leaving them
- * plainly unwired.
+ * The comp's queue is flagged submissions, content to approve and
+ * applications to review. None of those exist anywhere — no submissions, no
+ * review workflow, no applications table — so the card says so rather than
+ * listing invented rows, and the "N items" badge and the topbar's "N items
+ * need your attention" pill go with them. Both return with a real queue.
  */
-export function PendingActionsCard({ items, count }: { items: PendingAction[]; count: number }) {
+export function PendingActionsCard() {
   return (
     <Card className="flex flex-col gap-4 p-6">
-      <CardHeader
-        title="Pending Actions"
-        badge={
-          <Badge tone="yellow" dot>
-            {count} items
-          </Badge>
-        }
-        divider
-      />
-
-      <ul className="flex flex-col">
-        {items.map((item, i) => (
-          <li
-            key={item.id}
-            className={
-              // Hairline between rows only, matching the design's open list.
-              i > 0 ? "border-t border-gray-200 pt-4" : undefined
-            }
-          >
-            <div className="flex items-start justify-between gap-4 pb-4">
-              <div className="flex min-w-0 flex-col gap-1">
-                <div className="flex flex-wrap items-center gap-2">
-                  <p className="text-base text-gray-900">{item.title}</p>
-                  <Badge tone={KIND_TONE[item.kind]}>{item.kind}</Badge>
-                </div>
-                <p className="text-xs text-gray-400">{item.meta}</p>
-              </div>
-              <div className="flex shrink-0 items-center gap-4">
-                <span className="text-xs whitespace-nowrap text-gray-500">{item.age}</span>
-                <Button variant="secondary" size="sm" disabled>
-                  {item.actionLabel}
-                </Button>
-              </div>
-            </div>
-          </li>
-        ))}
-      </ul>
+      <CardHeader title="Pending Actions" divider />
+      <EmptyState icon={CheckCircle} message={NOT_TRACKED} />
     </Card>
   );
 }

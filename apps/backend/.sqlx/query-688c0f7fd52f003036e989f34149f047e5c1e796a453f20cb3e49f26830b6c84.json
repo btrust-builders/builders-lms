@@ -1,0 +1,32 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT p.slug, p.title, count(*)::int AS \"learners!\"\n                 FROM enrolments e\n                 JOIN pathways p ON p.slug = e.pathway_slug\n             GROUP BY p.slug, p.title\n             ORDER BY count(*) DESC, p.title, p.slug",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "slug",
+        "type_info": "Varchar"
+      },
+      {
+        "ordinal": 1,
+        "name": "title",
+        "type_info": "Varchar"
+      },
+      {
+        "ordinal": 2,
+        "name": "learners!",
+        "type_info": "Int4"
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      false,
+      false,
+      null
+    ]
+  },
+  "hash": "688c0f7fd52f003036e989f34149f047e5c1e796a453f20cb3e49f26830b6c84"
+}

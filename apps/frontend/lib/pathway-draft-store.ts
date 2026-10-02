@@ -21,10 +21,9 @@ import {
  * rather than useState + an effect, because reading sessionStorage in an effect
  * means setState in an effect.
  *
- * Deliberately NOT a server-side draft in lib/mock. Those fixtures are process
- * memory shared by everyone on the server, which is tolerable for a posted
- * notice and wrong for a half-finished form: two admins would overwrite each
- * other mid-wizard.
+ * Deliberately NOT a server-side draft in process memory: that would be shared
+ * by everyone on the server, which is wrong for a half-finished form — two
+ * admins would overwrite each other mid-wizard.
  *
  * Unlike the onboarding draft this one is nested — weeks own items — so the
  * mutators below are targeted rather than one `updateDraft(patch)` shallow

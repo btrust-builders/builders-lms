@@ -22,8 +22,8 @@ import type {
  * `lib/api/` rather than `lib/data/pathways.ts`: that module is imported by a
  * client component, so `import "server-only"` there is a build error. The name
  * slots beside `lib/data`, `lib/types` and `lib/validation`, which is already
- * how this repo splits one noun across concerns — and it is where the other
- * `lib/mock/*` modules go as they become real.
+ * how this repo splits one noun across concerns — and it is where every
+ * screen's fetchers live, now that no fixture module is left.
  */
 
 /**
