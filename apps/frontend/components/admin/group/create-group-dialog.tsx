@@ -23,7 +23,7 @@ import type { PersonOptionResponse } from "@builders-lms/api-types";
  * "Create Group" — Figma 12489:74443 (manual assign on) / 74577 (off).
  *
  * One modal with one boolean swapping about 106px of body, not two modals.
- * Exports only the trigger, so `app/admin/groups/page.tsx` stays a server
+ * Exports only the trigger, so `app/admin/groups/(index)/page.tsx` stays a server
  * component — the `CreateCohortButton` pattern.
  *
  * `cohortOptions` arrives as a prop because Create Cohort mints cohorts at

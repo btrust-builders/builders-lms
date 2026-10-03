@@ -31,7 +31,7 @@ const twMerge = extendTailwindMerge({
       // --text-*
       text: ["display-xs", "display-sm", "display-md", "display-lg", "display-xl"],
       // --animate-*
-      animate: ["confetti-fall"],
+      animate: ["confetti-fall", "shimmer"],
     },
   },
 });

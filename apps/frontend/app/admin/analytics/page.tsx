@@ -1,10 +1,10 @@
 import { AdminShell } from "@/components/admin/admin-shell";
 import { AnalyticsTabs } from "@/components/admin/analytics/analytics-tabs";
+import { ExportReportsButton } from "@/components/admin/analytics/export-reports-button";
 import { LiveCohortTab } from "@/components/admin/analytics/live-cohort-tab";
 import { OverviewTab } from "@/components/admin/analytics/overview-tab";
 import { SelfPacedTab } from "@/components/admin/analytics/self-paced-tab";
-import { AlertTriangle, Download01 } from "@/components/icons";
-import { Button } from "@/components/ui/button";
+import { AlertTriangle } from "@/components/icons";
 import { Card } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { getAnalyticsOverview, getModeAnalytics } from "@/lib/api/analytics";
@@ -57,16 +57,7 @@ export default async function AdminAnalyticsPage({ searchParams }: { searchParam
       pathname="/admin/analytics"
       title="Program Analytics"
       description="Live metrics across all users, pathways, and cohorts"
-      action={
-        // Drawn and disabled: there is no export menu, modal, format picker or
-        // destination anywhere in the band. The comp gives it the
-        // `announcement-02` megaphone, copy-pasted from the Post Notice button
-        // it replaces; substituted with `Download01`.
-        <Button size="sm" disabled className="gap-2">
-          <Download01 className="size-5" />
-          Export Reports
-        </Button>
-      }
+      action={<ExportReportsButton />}
     >
       <AnalyticsTabs active={tab} />
 

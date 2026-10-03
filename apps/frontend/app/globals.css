@@ -160,5 +160,17 @@
       transform: translateY(var(--confetti-tile));
     }
   }
+
+  /* The skeleton shimmer: a band crossing a block at a steady speed. */
+  --animate-shimmer: shimmer 1.5s linear infinite;
+
+  @keyframes shimmer {
+    from {
+      transform: translateX(-100%);
+    }
+    to {
+      transform: translateX(100%);
+    }
+  }
 }
 

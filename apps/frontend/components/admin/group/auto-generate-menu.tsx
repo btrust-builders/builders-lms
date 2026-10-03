@@ -29,7 +29,7 @@ type Which = null | "cohort" | "all";
  * The menu and both dialogs live in one module because the menu is the only
  * thing that knows which dialog is which, and there is nowhere else for that
  * state to live. That deviates from the trigger-only shape the other dialogs
- * use, but the effect is the same: `app/admin/groups/page.tsx` imports one
+ * use, but the effect is the same: `app/admin/groups/(index)/page.tsx` imports one
  * thing and stays a server component.
  *
  * `DropdownMenu` runs `onSelect` and then `hidePopover()` synchronously, so the

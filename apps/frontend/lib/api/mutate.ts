@@ -63,9 +63,13 @@ export async function mutate(
  * to revalidate its own screens, so a suspend from the cohort page left the
  * pathway roster stale, and a removal from a pathway left cohort and group
  * counts stale. Route patterns, so every `?page=` form goes.
+ *
+ * The pathway detail by `layout`, not `page`: a page pattern must name the
+ * page file, route group included (`[id]/(index)/`), and silently matches
+ * nothing once that drifts. Everything under `[id]` carries the layout tag.
  */
 export function revalidateEnrolments() {
-  revalidatePath("/admin/pathways/[id]", "page");
+  revalidatePath("/admin/pathways/[id]", "layout");
   revalidatePath("/admin/cohorts");
   revalidatePath("/admin/cohorts/[id]", "page");
   revalidatePath("/admin/groups");
