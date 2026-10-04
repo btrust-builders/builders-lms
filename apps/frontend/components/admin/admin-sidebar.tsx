@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { Suspense } from "react";
 import { logout } from "@/app/actions/auth";
-import { Logo } from "@/components/brand/logo";
+import { Logo, LogoMark } from "@/components/brand/logo";
 import {
   Announcement02,
   Award01,
@@ -36,6 +36,13 @@ import { cn } from "@/lib/utils";
  * finished product, and linking them would only produce 404s. `NavItem` takes
  * an optional `href` precisely so adding a page later is a one-line change
  * here.
+ *
+ * Below `xl` (1280px) it collapses to an 80px rail of icons — our call, not a
+ * drawn state: the design is 1440 wide, and on a smaller laptop 265px of
+ * sidebar squeezes the 1111px content column the frames are built on. Labels
+ * and group headings go `sr-only` rather than away, so every item keeps its
+ * accessible name; `title` gives sighted users the name on hover (a CSS
+ * flyout would be clipped by the nav's `overflow-y-auto`).
  */
 interface NavEntry {
   label: string;
@@ -51,8 +58,9 @@ interface NavEntry {
   badge?: React.ReactNode;
 }
 
+// A label, so it has nothing to say in the rail.
 const UPCOMING = (
-  <Badge tone="dark" className="shrink-0">
+  <Badge tone="dark" className="hidden shrink-0 xl:inline-flex">
     Upcoming
   </Badge>
 );
@@ -73,7 +81,8 @@ const UPCOMING = (
 async function NoticeBadge() {
   const list = await listNotices().catch(() => null);
   return list ? (
-    <Badge tone="gray" className="shrink-0">
+    // In the rail, pinned to the icon's corner; inline beside the label at `xl`.
+    <Badge tone="gray" className="absolute top-0 right-0.5 shrink-0 xl:static">
       {list.recent}
     </Badge>
   ) : null;
@@ -116,7 +125,7 @@ const GROUPS: { heading: string; items: NavEntry[] }[] = [
     },
 ];
 
-const ITEM_BASE = "flex w-full items-center gap-2 rounded-md px-3 py-2 text-left";
+const ITEM_BASE = "relative flex w-full items-center gap-2 rounded-md px-3 py-2 text-left";
 
 /**
  * A section stays lit on its own sub-routes — `/admin/pathways/[id]` must keep
@@ -130,15 +139,28 @@ function isActive(entry: NavEntry, pathname: string) {
   return pathname === href || pathname.startsWith(`${href}/`);
 }
 
+/**
+ * Icon and label, centred icon-only in the rail. The label is wrapped rather
+ * than given `truncate` directly: `not-sr-only` and `truncate` both set
+ * overflow and white-space, and which wins would come down to CSS order.
+ */
+function ItemLabel({ icon: Icon, label }: { icon: NavEntry["icon"]; label: string }) {
+  return (
+    <span className="flex min-w-0 flex-1 items-center justify-center gap-3 xl:justify-start">
+      <Icon />
+      <span className="sr-only xl:not-sr-only xl:min-w-0">
+        <span className="block truncate text-sm">{label}</span>
+      </span>
+    </span>
+  );
+}
+
 function NavItem({ entry, active }: { entry: NavEntry; active: boolean }) {
   const { label, icon: Icon, href, badge } = entry;
 
   const body = (
     <>
-      <span className="flex min-w-0 flex-1 items-center gap-3">
-        <Icon />
-        <span className="truncate text-sm">{label}</span>
-      </span>
+      <ItemLabel icon={Icon} label={label} />
       {badge}
     </>
   );
@@ -150,7 +172,7 @@ function NavItem({ entry, active }: { entry: NavEntry; active: boolean }) {
       // strength rather than dimmed, because the design draws these items as
       // ordinary nav entries and dimming them would invent a disabled state
       // that no frame specifies.
-      <span className={cn(ITEM_BASE, "text-gray-100")} aria-disabled="true">
+      <span className={cn(ITEM_BASE, "text-gray-100")} aria-disabled="true" title={label}>
         {body}
       </span>
     );
@@ -159,6 +181,7 @@ function NavItem({ entry, active }: { entry: NavEntry; active: boolean }) {
   return (
     <Link
       href={href}
+      title={label}
       aria-current={active ? "page" : undefined}
       className={cn(
         ITEM_BASE,
@@ -184,16 +207,17 @@ export function AdminSidebar({ pathname, user }: AdminSidebarProps) {
        together exceed it, and Logout would otherwise be unreachable. */
     <nav
       aria-label="Admin"
-      className="flex w-[265px] shrink-0 flex-col justify-between border-r border-primary-950 bg-primary-800 lg:overflow-y-auto"
+      className="flex w-20 shrink-0 flex-col justify-between overflow-y-auto border-r border-primary-950 bg-primary-800 xl:w-[265px]"
     >
       <div className="flex flex-col gap-6 pt-8">
-        <div className="px-4">
-          <Logo tone="light" />
+        <div className="flex justify-center px-4 xl:justify-start">
+          <Logo tone="light" className="hidden xl:block" />
+          <LogoMark className="xl:hidden" />
         </div>
         <div className="flex flex-col gap-6 px-4">
           {GROUPS.map((group) => (
             <div key={group.heading} className="flex flex-col gap-2">
-              <h2 className="text-xs text-gray-300">{group.heading}</h2>
+              <h2 className="sr-only text-xs text-gray-300 xl:not-sr-only">{group.heading}</h2>
               {group.items.map((entry) => (
                 <NavItem key={entry.label} entry={entry} active={isActive(entry, pathname)} />
               ))}
@@ -209,23 +233,24 @@ export function AdminSidebar({ pathname, user }: AdminSidebarProps) {
           <form action={logout}>
             <button
               type="submit"
+              title="Logout"
               className={cn(
                 ITEM_BASE,
                 "text-gray-100 transition-colors hover:bg-white/5",
                 "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white",
               )}
             >
-              <span className="flex min-w-0 flex-1 items-center gap-3">
-                <LogOut />
-                <span className="truncate text-sm">Logout</span>
-              </span>
+              <ItemLabel icon={LogOut} label="Logout" />
             </button>
           </form>
         </div>
 
-        <div className="flex items-center gap-3 border-t border-gray-600 pt-6 pl-2">
+        <div
+          className="flex items-center justify-center gap-3 border-t border-gray-600 pt-6 xl:justify-start xl:pl-2"
+          title={user.name}
+        >
           <Avatar name={user.name} />
-          <div className="min-w-0">
+          <div className="hidden min-w-0 xl:block">
             <p className="truncate text-sm font-semibold text-gray-100">{user.name}</p>
             <p className="truncate text-sm text-gray-300">{user.role}</p>
           </div>

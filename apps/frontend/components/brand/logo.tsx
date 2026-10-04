@@ -32,3 +32,23 @@ export function Logo({
     />
   );
 }
+
+/**
+ * The wordmark's leading "B" alone, for the collapsed admin sidebar, where the
+ * 72px wordmark does not fit the 80px rail. Not new artwork: the light
+ * wordmark's three "B" paths (the letter and its two strokes), its `viewBox`
+ * cut at x=25, just short of the next glyph. Light only — the rail is the one
+ * place it appears.
+ */
+export function LogoMark({ className }: { className?: string }) {
+  return (
+    // eslint-disable-next-line @next/next/no-img-element
+    <img
+      src="/brand/btrust-builders-mark-white.svg"
+      alt="Btrust Builders"
+      width={25}
+      height={32}
+      className={cn("h-8 w-[25px]", className)}
+    />
+  );
+}
