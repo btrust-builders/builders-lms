@@ -5,7 +5,7 @@ import { ApiError, serverFetch } from "@/lib/api-client";
 import { cohortLearnerOptions } from "@/lib/api/cohorts";
 import { mutate, revalidateEnrolments, seg } from "@/lib/api/mutate";
 import { getAuthCookie } from "@/lib/auth";
-import logger from "@/lib/logger";
+import logger, { toError } from "@/lib/logger";
 import { requireAdmin } from "@/lib/session";
 import type { ActionState } from "@/lib/types/action-state";
 import { formText, invalid } from "@/lib/validation/form-errors";
@@ -33,8 +33,8 @@ export async function cohortLearnerOptionsAction(
   await requireAdmin();
   try {
     return await cohortLearnerOptions(cohortSlug);
-  } catch (error) {
-    logger.warn({ error, cohortSlug }, "could not load cohort learners for the group picker");
+  } catch (err) {
+    logger.warn({ err: toError(err), cohortSlug }, "could not load cohort learners for the group picker");
     return [];
   }
 }

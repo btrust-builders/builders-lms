@@ -5,6 +5,7 @@ import { learnersForExport } from "@/lib/api/learners";
 import { mutate, revalidateCohorts, revalidateEnrolments, seg } from "@/lib/api/mutate";
 import { getAuthCookie } from "@/lib/auth";
 import { learnerCsv } from "@/lib/csv";
+import logger, { toError } from "@/lib/logger";
 import { requireAdmin } from "@/lib/session";
 import type { ActionState } from "@/lib/types/action-state";
 import { formText, invalid } from "@/lib/validation/form-errors";
@@ -104,7 +105,10 @@ export async function exportCohortLearnersAction(
   try {
     const rows = await learnersForExport(`/cohorts/${seg(cohortSlug)}/learners`, enrolmentIds);
     return { ok: true, csv: learnerCsv(rows) };
-  } catch {
+  } catch (err) {
+    // API failures were logged by serverFetch; this catches a fault in
+    // building the CSV, which nothing else would see.
+    if (!(err instanceof ApiError)) logger.error({ err: toError(err), cohortSlug }, "could not export cohort learners");
     return { ok: false, error: "Could not export those learners. Try again." };
   }
 }

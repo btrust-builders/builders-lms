@@ -1,5 +1,6 @@
 import "server-only";
-import logger from "@/lib/logger";
+import { APP_ENV } from "@/lib/app-env";
+import logger, { toError } from "@/lib/logger";
 
 const SERVER_API_BASE = process.env.API_URL || "http://localhost:3001";
 
@@ -7,13 +8,53 @@ const SERVER_API_BASE = process.env.API_URL || "http://localhost:3001";
 // server render — including /admin and /dashboard — for five minutes.
 const REQUEST_TIMEOUT_MS = 5000;
 
+// Request and response bodies, one line per call. They carry learner records,
+// so staging must opt in and production refuses outright, whatever is set.
+const LOG_BODIES =
+  APP_ENV === "local"
+    ? process.env.LOG_API_BODIES !== "false"
+    : APP_ENV === "staging" && process.env.LOG_API_BODIES === "true";
+const BODY_LOG_LIMIT = 4000;
+const CREDENTIAL_KEY = /pass(word)?|token|secret|authorization|^code$/i;
+
 export class ApiError extends Error {
   constructor(
     public status: number,
     message: string,
+    // The id `serverFetch` sent, so a caller can name the call the backend logged.
+    public requestId: string,
   ) {
     super(message);
   }
+}
+
+function redact(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(redact);
+  if (value && typeof value === "object") {
+    return Object.fromEntries(
+      Object.entries(value).map(([key, v]) => [key, CREDENTIAL_KEY.test(key) ? "[redacted]" : redact(v)]),
+    );
+  }
+  return value;
+}
+
+/**
+ * A body as it may appear in a log line. Redacted before truncation, so a
+ * cut can never leave half a password behind its key. A body that is not JSON
+ * is not logged at all: there are no keys to redact by.
+ */
+function bodyForLog(body: unknown): unknown {
+  if (body === undefined || body === null || body === "") return undefined;
+  if (typeof body !== "string") return "[non-JSON body]";
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(body);
+  } catch {
+    return "[non-JSON body]";
+  }
+  const redacted = redact(parsed);
+  const json = JSON.stringify(redacted);
+  return json.length > BODY_LOG_LIMIT ? `${json.slice(0, BODY_LOG_LIMIT)}… (truncated)` : redacted;
 }
 
 /**
@@ -36,27 +77,65 @@ export async function serverFetch<T>(
   options?: RequestInit & { token?: string },
 ): Promise<T> {
   const { token, ...fetchOptions } = options || {};
+  const method = (fetchOptions.method ?? "GET").toUpperCase();
+  // The backend adopts this id and echoes it, so one id finds both sides of
+  // a call in the logs.
+  const requestId = crypto.randomUUID();
   const headers: Record<string, string> = {
     "Content-Type": "application/json",
     ...(options?.headers as Record<string, string>),
+    "x-request-id": requestId,
   };
   if (token) {
     headers["Authorization"] = `Bearer ${token}`;
   }
-  const res = await fetch(`${SERVER_API_BASE}${path}`, {
-    ...fetchOptions,
-    headers,
-    signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
-  });
-  if (!res.ok) {
-    logger.warn({ status: res.status, path }, "API request failed");
-    throw new ApiError(res.status, `API error: ${res.status}`);
+  const start = performance.now();
+  const elapsed = () => Math.round(performance.now() - start);
+  // serverFetch owns the logging of API failures: every one is logged here,
+  // once, with the id the backend logged too. Callers log only what an API
+  // call cannot see.
+  const log = logger.child({ request_id: requestId, method, path });
+
+  let res: Response;
+  let text: string;
+  try {
+    res = await fetch(`${SERVER_API_BASE}${path}`, {
+      ...fetchOptions,
+      headers,
+      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+    });
+    // Read inside the try: the timeout covers the body too, and a stall
+    // mid-body is the same outage as one before the headers.
+    text = await res.text();
+  } catch (err) {
+    log.error({ err: toError(err), ms: elapsed() }, "API request threw");
+    throw err;
   }
-  // A 204 has no body, and `res.json()` on an empty one throws. Without this
+  const ms = elapsed();
+
+  if (LOG_BODIES) {
+    log.info(
+      { status: res.status, ms, request: bodyForLog(fetchOptions.body), response: bodyForLog(text) },
+      "API response",
+    );
+  }
+  if (!res.ok) {
+    // A 5xx is the API failing. A 4xx is usually an outcome the caller
+    // expects and maps — a 404 shown as "no longer exists" — so it is a warn.
+    if (res.status >= 500) log.error({ status: res.status, ms }, "API request failed");
+    else log.warn({ status: res.status, ms }, "API request failed");
+    throw new ApiError(res.status, `API error: ${res.status}`, requestId);
+  }
+  // A 204 has no body, and `JSON.parse` on an empty one throws. Without this
   // every endpoint that correctly answers "done, nothing to say" — the
   // deletes, the lecture-content PUT — reports failure after succeeding,
   // which is worse than failing: the caller retries work that already landed.
   // Typed as `T` because callers of a 204 endpoint ask for `void`.
   if (res.status === 204) return undefined as T;
-  return res.json();
+  try {
+    return JSON.parse(text);
+  } catch (err) {
+    log.error({ err: toError(err), status: res.status, ms }, "API response was not JSON");
+    throw err;
+  }
 }
