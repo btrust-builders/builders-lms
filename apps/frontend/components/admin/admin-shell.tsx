@@ -26,20 +26,21 @@ export type AdminShellProps = AdminHeading & {
  * container; without that the document scrolls and the nav leaves with it, and
  * both frames are taller than 1024 so that happens immediately.
  *
- * The design specifies 1440x1024 and nothing else. Below `lg` the sidebar is
- * dropped rather than made into a drawer — that is our call, not the
- * designer's, and matches how SplitPanelLayout handles the same gap. A drawer
- * needs a trigger, a close affordance and focus handling that no frame
- * describes, so guessing at one would be inventing design. The pinning is
- * likewise `lg`-only: with no sidebar to hold still it would buy nothing, and
- * it would trade the document scroll for an inner one, which is the case
- * mobile browsers handle worst against a collapsing URL bar.
+ * The design specifies 1440x1024 and nothing else. Below `xl` the sidebar
+ * collapses to an icon rail (see AdminSidebar) rather than leaving or becoming
+ * a drawer — our call, not the designer's: a drawer needs a trigger, a close
+ * affordance and focus handling that no frame describes, and the rail needs
+ * none of them.
+ *
+ * The panel-scroll pinning is `lg`-only: below it the document scrolls, since
+ * an inner scroll is what mobile browsers handle worst against a collapsing URL
+ * bar, so the rail holds still with `sticky` and a `dvh` height instead.
  */
 export async function AdminShell({ pathname, action, children, ...heading }: AdminShellProps) {
   const user = await requireAdmin();
   return (
     <div className="flex min-h-screen bg-gray-50 lg:h-screen lg:overflow-hidden">
-      <div className="hidden shrink-0 lg:flex">
+      <div className="sticky top-0 flex h-dvh shrink-0 self-start lg:static lg:h-auto lg:self-auto">
         <AdminSidebar
           pathname={pathname}
           user={{ name: user.name, role: adminDisplayRole(user.roles) }}

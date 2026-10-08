@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { Suspense } from "react";
 import { logout } from "@/app/actions/auth";
-import { Logo } from "@/components/brand/logo";
+import { Logo, LogoMark } from "@/components/brand/logo";
 import {
   Announcement02,
   Award01,
@@ -20,6 +20,7 @@ import {
 } from "@/components/icons";
 import { Avatar } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
+import { Tooltip } from "@/components/ui/tooltip";
 import { listNotices } from "@/lib/api/notices";
 import { cn } from "@/lib/utils";
 
@@ -36,6 +37,17 @@ import { cn } from "@/lib/utils";
  * finished product, and linking them would only produce 404s. `NavItem` takes
  * an optional `href` precisely so adding a page later is a one-line change
  * here.
+ *
+ * Below `xl` (1280px) it collapses to an 80px rail of icons — our call, not a
+ * drawn state: the design is 1440 wide, and on a smaller laptop 265px of
+ * sidebar squeezes the 1111px content column the frames are built on. Labels
+ * and group headings go `sr-only` rather than away, so every item keeps its
+ * accessible name. Sighted users get the name back two ways, because a native
+ * `title` shows on neither touch nor keyboard focus:
+ * - mouse and keyboard: a `Tooltip` on hover and on focus — top layer, so the
+ *   nav's `overflow-y-auto` cannot clip it;
+ * - any touch screen (`any-pointer: coarse`), where nothing hovers: a caption
+ *   under each icon, like a mobile tab bar.
  */
 interface NavEntry {
   label: string;
@@ -51,8 +63,9 @@ interface NavEntry {
   badge?: React.ReactNode;
 }
 
+// A label, so it has nothing to say in the rail.
 const UPCOMING = (
-  <Badge tone="dark" className="shrink-0">
+  <Badge tone="dark" className="hidden shrink-0 xl:inline-flex">
     Upcoming
   </Badge>
 );
@@ -73,7 +86,8 @@ const UPCOMING = (
 async function NoticeBadge() {
   const list = await listNotices().catch(() => null);
   return list ? (
-    <Badge tone="gray" className="shrink-0">
+    // In the rail, pinned to the icon's corner; inline beside the label at `xl`.
+    <Badge tone="gray" className="absolute top-0 right-0.5 shrink-0 xl:static">
       {list.recent}
     </Badge>
   ) : null;
@@ -116,7 +130,19 @@ const GROUPS: { heading: string; items: NavEntry[] }[] = [
     },
 ];
 
-const ITEM_BASE = "flex w-full items-center gap-2 rounded-md px-3 py-2 text-left";
+// The touch rail's captions need the width: its item and container padding
+// drop to 4px, leaving ~70px for a 10px caption.
+const ITEM_BASE =
+  "relative flex w-full items-center gap-2 rounded-md px-3 py-2 text-left any-pointer-coarse:max-xl:px-1";
+
+/**
+ * When the rail's labels are hidden, which is when its tooltips should show:
+ * below `xl`, and on no device with a touch screen, where the captions show
+ * instead. `any-pointer`, not `pointer`: a touchscreen laptop's PRIMARY
+ * pointer is its trackpad, so `pointer: coarse` would leave a finger with
+ * neither captions nor tooltips. The `xl` breakpoint is 80rem.
+ */
+const RAIL_TOOLTIP_MEDIA = "(width < 80rem) and (not (any-pointer: coarse))";
 
 /**
  * A section stays lit on its own sub-routes — `/admin/pathways/[id]` must keep
@@ -130,15 +156,37 @@ function isActive(entry: NavEntry, pathname: string) {
   return pathname === href || pathname.startsWith(`${href}/`);
 }
 
+/**
+ * Icon and label: centred icon-only in the rail, or icon over a caption on a
+ * touch screen. The caption wraps rather than clamps, and is sized in rem, so
+ * neither a larger browser font nor a text-spacing override clips it (WCAG
+ * 1.4.4, 1.4.12) — the rail scrolls. The label is wrapped rather than given
+ * `truncate` directly: `not-sr-only` and `truncate` both set overflow and
+ * white-space, and which wins would come down to CSS order.
+ *
+ * Every caption class is `any-pointer-coarse:max-xl:`, so none can collide with
+ * an `xl:` class whatever order the CSS lands in — at `xl` they simply do not
+ * apply.
+ */
+function ItemLabel({ icon: Icon, label }: { icon: NavEntry["icon"]; label: string }) {
+  return (
+    <span className="flex min-w-0 flex-1 items-center justify-center gap-3 xl:justify-start any-pointer-coarse:max-xl:flex-col any-pointer-coarse:max-xl:gap-1">
+      <Icon />
+      <span className="sr-only xl:not-sr-only xl:min-w-0 any-pointer-coarse:max-xl:not-sr-only any-pointer-coarse:max-xl:w-full">
+        <span className="block truncate text-sm any-pointer-coarse:max-xl:text-center any-pointer-coarse:max-xl:text-[0.625rem] any-pointer-coarse:max-xl:leading-tight any-pointer-coarse:max-xl:break-words any-pointer-coarse:max-xl:whitespace-normal">
+          {label}
+        </span>
+      </span>
+    </span>
+  );
+}
+
 function NavItem({ entry, active }: { entry: NavEntry; active: boolean }) {
   const { label, icon: Icon, href, badge } = entry;
 
   const body = (
     <>
-      <span className="flex min-w-0 flex-1 items-center gap-3">
-        <Icon />
-        <span className="truncate text-sm">{label}</span>
-      </span>
+      <ItemLabel icon={Icon} label={label} />
       {badge}
     </>
   );
@@ -150,24 +198,28 @@ function NavItem({ entry, active }: { entry: NavEntry; active: boolean }) {
       // strength rather than dimmed, because the design draws these items as
       // ordinary nav entries and dimming them would invent a disabled state
       // that no frame specifies.
-      <span className={cn(ITEM_BASE, "text-gray-100")} aria-disabled="true">
-        {body}
-      </span>
+      <Tooltip label={label} media={RAIL_TOOLTIP_MEDIA}>
+        <span className={cn(ITEM_BASE, "text-gray-100")} aria-disabled="true">
+          {body}
+        </span>
+      </Tooltip>
     );
   }
 
   return (
-    <Link
-      href={href}
-      aria-current={active ? "page" : undefined}
-      className={cn(
-        ITEM_BASE,
-        "transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white",
-        active ? "bg-secondary-800 text-white" : "text-gray-100 hover:bg-white/5",
-      )}
-    >
-      {body}
-    </Link>
+    <Tooltip label={label} media={RAIL_TOOLTIP_MEDIA}>
+      <Link
+        href={href}
+        aria-current={active ? "page" : undefined}
+        className={cn(
+          ITEM_BASE,
+          "transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white",
+          active ? "bg-secondary-800 text-white" : "text-gray-100 hover:bg-white/5",
+        )}
+      >
+        {body}
+      </Link>
+    </Tooltip>
   );
 }
 
@@ -184,16 +236,17 @@ export function AdminSidebar({ pathname, user }: AdminSidebarProps) {
        together exceed it, and Logout would otherwise be unreachable. */
     <nav
       aria-label="Admin"
-      className="flex w-[265px] shrink-0 flex-col justify-between border-r border-primary-950 bg-primary-800 lg:overflow-y-auto"
+      className="flex w-20 shrink-0 flex-col justify-between overflow-y-auto border-r border-primary-950 bg-primary-800 xl:w-[265px]"
     >
       <div className="flex flex-col gap-6 pt-8">
-        <div className="px-4">
-          <Logo tone="light" />
+        <div className="flex justify-center px-4 xl:justify-start">
+          <Logo tone="light" className="hidden xl:block" />
+          <LogoMark className="xl:hidden" />
         </div>
-        <div className="flex flex-col gap-6 px-4">
+        <div className="flex flex-col gap-6 px-4 any-pointer-coarse:max-xl:px-1">
           {GROUPS.map((group) => (
             <div key={group.heading} className="flex flex-col gap-2">
-              <h2 className="text-xs text-gray-300">{group.heading}</h2>
+              <h2 className="sr-only text-xs text-gray-300 xl:not-sr-only">{group.heading}</h2>
               {group.items.map((entry) => (
                 <NavItem key={entry.label} entry={entry} active={isActive(entry, pathname)} />
               ))}
@@ -202,33 +255,40 @@ export function AdminSidebar({ pathname, user }: AdminSidebarProps) {
         </div>
       </div>
 
-      <div className="flex flex-col gap-6 px-4 pb-8">
+      <div className="flex flex-col gap-6 px-4 pb-8 any-pointer-coarse:max-xl:px-1">
         <div className="flex flex-col gap-1">
           <NavItem entry={{ label: "Support", icon: HelpCircle }} active={false} />
           <NavItem entry={{ label: "Settings", icon: Settings01 }} active={false} />
           <form action={logout}>
-            <button
-              type="submit"
-              className={cn(
-                ITEM_BASE,
-                "text-gray-100 transition-colors hover:bg-white/5",
-                "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white",
-              )}
-            >
-              <span className="flex min-w-0 flex-1 items-center gap-3">
-                <LogOut />
-                <span className="truncate text-sm">Logout</span>
-              </span>
-            </button>
+            <Tooltip label="Logout" media={RAIL_TOOLTIP_MEDIA}>
+              <button
+                type="submit"
+                className={cn(
+                  ITEM_BASE,
+                  "text-gray-100 transition-colors hover:bg-white/5",
+                  "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white",
+                )}
+              >
+                <ItemLabel icon={LogOut} label="Logout" />
+              </button>
+            </Tooltip>
           </form>
         </div>
 
-        <div className="flex items-center gap-3 border-t border-gray-600 pt-6 pl-2">
-          <Avatar name={user.name} />
-          <div className="min-w-0">
-            <p className="truncate text-sm font-semibold text-gray-100">{user.name}</p>
-            <p className="truncate text-sm text-gray-300">{user.role}</p>
-          </div>
+        {/* The name and role stay in the accessibility tree in the rail —
+            `sr-only`, not `hidden` — since the avatar is `aria-hidden` and the
+            block would otherwise have no text at all. Hover-only tooltip: the
+            block is not focusable, and should not be made so for a tooltip. */}
+        <div className="border-t border-gray-600 pt-6">
+          <Tooltip label={`${user.name} · ${user.role}`} media={RAIL_TOOLTIP_MEDIA}>
+            <div className="flex items-center justify-center gap-3 xl:justify-start xl:pl-2">
+              <Avatar name={user.name} />
+              <div className="sr-only min-w-0 xl:not-sr-only">
+                <p className="truncate text-sm font-semibold text-gray-100">{user.name}</p>
+                <p className="truncate text-sm text-gray-300">{user.role}</p>
+              </div>
+            </div>
+          </Tooltip>
         </div>
       </div>
     </nav>
