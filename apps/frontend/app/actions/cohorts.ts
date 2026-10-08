@@ -1,6 +1,6 @@
 "use server";
 
-import { ApiError, serverFetch } from "@/lib/api-client";
+import { ApiError, ApiFailure, serverFetch } from "@/lib/api-client";
 import { learnersForExport } from "@/lib/api/learners";
 import { mutate, revalidateCohorts, revalidateEnrolments, seg } from "@/lib/api/mutate";
 import { getAuthCookie } from "@/lib/auth";
@@ -108,7 +108,7 @@ export async function exportCohortLearnersAction(
   } catch (err) {
     // API failures were logged by serverFetch; this catches a fault in
     // building the CSV, which nothing else would see.
-    if (!(err instanceof ApiError)) logger.error({ err: toError(err), cohortSlug }, "could not export cohort learners");
+    if (!(err instanceof ApiFailure)) logger.error({ err: toError(err), cohortSlug }, "could not export cohort learners");
     return { ok: false, error: "Could not export those learners. Try again." };
   }
 }

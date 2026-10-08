@@ -3,12 +3,18 @@
 //!
 //! Railway lifts every top-level field of a JSON line into an `@name:value`
 //! filter. `railway_json` therefore lifts the current span's fields — the
-//! request's `request_id`, `method`, `route`, `path` — onto every line logged
-//! inside a request, not just the access line: `@request_id:<id>` then finds
-//! the `db_err` / `internal` line that explains a 500 as well as the 500
-//! itself. The access event carries only what the span cannot: `status` and
-//! `latency_ms`. Repeating a span field on it would write the key twice and
-//! make the line invalid JSON.
+//! request's `request_id`, `http_method`, `http_route`, `http_path` — onto
+//! every line logged inside a request, not just the access line:
+//! `@request_id:<id>` then finds the `db_err` / `internal` line that explains
+//! a 500 as well as the 500 itself, and `@http_route:/admin/cohorts/{slug}`
+//! finds every line for one endpoint.
+//!
+//! json-subscriber does not merge an event field with a span field of the
+//! same name; it writes the key twice, and the line is invalid JSON. Hence the
+//! `http_` prefix: an event's own `path` or `method` cannot clash. An event
+//! inside a request must still never use `request_id`, `name` (the span's
+//! name, also lifted) or an `http_*` name — the access event carries only what
+//! the span cannot: `status` and `latency_ms`.
 
 use std::time::Duration;
 
@@ -99,9 +105,9 @@ fn make_span(req: &Request) -> Span {
     tracing::info_span!(
         "request",
         request_id,
-        method = %req.method(),
-        route,
-        path,
+        http_method = %req.method(),
+        http_route = route,
+        http_path = path,
     )
 }
 
@@ -121,8 +127,12 @@ fn on_response(res: &Response, latency: Duration, _span: &Span) {
 mod tests {
     use super::*;
     use axum::{body::Body, http::StatusCode, routing::get};
-    use serde_json::Value;
-    use std::sync::{Arc, Mutex};
+    use serde::de::{Deserializer, Error as _, MapAccess, Visitor};
+    use serde_json::{Map, Value};
+    use std::{
+        fmt,
+        sync::{Arc, Mutex},
+    };
     use tower::ServiceExt;
     use tracing_subscriber::{layer::SubscriberExt, EnvFilter};
 
@@ -140,13 +150,57 @@ mod tests {
     }
 
     impl Capture {
+        /// Every line, parsed strictly: a repeated top-level key fails the test.
         fn lines(&self) -> Vec<Value> {
             String::from_utf8(self.0.lock().unwrap().clone())
                 .unwrap()
                 .lines()
-                .map(|l| serde_json::from_str(l).unwrap())
+                .map(|l| parse_strict(l).unwrap_or_else(|e| panic!("{e}: {l}")))
                 .collect()
         }
+    }
+
+    /// `serde_json::from_str` silently keeps the last of two equal keys, which
+    /// would hide exactly the clash flattening can cause. Only the top level is
+    /// checked: that is the only level `railway_json` merges.
+    fn parse_strict(line: &str) -> serde_json::Result<Value> {
+        struct NoDuplicateKeys;
+
+        impl<'de> Visitor<'de> for NoDuplicateKeys {
+            type Value = Map<String, Value>;
+
+            fn expecting(&self, f: &mut fmt::Formatter) -> fmt::Result {
+                f.write_str("a JSON object")
+            }
+
+            fn visit_map<A: MapAccess<'de>>(self, mut map: A) -> Result<Self::Value, A::Error> {
+                let mut out = Map::new();
+                while let Some((key, value)) = map.next_entry::<String, Value>()? {
+                    if out.contains_key(&key) {
+                        return Err(A::Error::custom(format!("duplicate key `{key}`")));
+                    }
+                    out.insert(key, value);
+                }
+                Ok(out)
+            }
+        }
+
+        let mut de = serde_json::Deserializer::from_str(line);
+        let map = (&mut de).deserialize_map(NoDuplicateKeys)?;
+        de.end()?;
+        Ok(Value::Object(map))
+    }
+
+    #[test]
+    fn parse_strict_rejects_a_repeated_key() {
+        assert!(parse_strict(r#"{"path":"a","path":"b"}"#).is_err());
+        assert!(parse_strict(r#"{"path":"a","http_path":"b"}"#).is_ok());
+    }
+
+    /// Logs a field named like a request attribute, as a handler might.
+    async fn item() -> &'static str {
+        tracing::warn!(path = "event-level", "inside handler");
+        "item"
     }
 
     async fn boom() -> &'static str {
@@ -156,7 +210,7 @@ mod tests {
     /// Mounted as `main` does: the health check outside the stack.
     fn app() -> Router {
         let router = Router::new()
-            .route("/items/{id}", get(|| async { "item" }))
+            .route("/items/{id}", get(item))
             .route("/boom", get(boom));
         layer(router, CorsLayer::new()).route("/health", get(|| async { "ok" }))
     }
@@ -221,11 +275,22 @@ mod tests {
         let first = completed[0];
         assert_eq!(first["level"], "INFO");
         assert_eq!(first["status"], 200);
-        assert_eq!(first["method"], "GET");
-        assert_eq!(first["route"], "/items/{id}");
+        assert_eq!(first["http_method"], "GET");
+        assert_eq!(first["http_route"], "/items/{id}");
         assert_eq!(first["request_id"], minted_id.as_str());
         assert!(first["latency_ms"].is_u64());
-        assert_eq!(first["path"], "/items/7");
+        assert_eq!(first["http_path"], "/items/7");
+
+        // The handler's own `path` sits beside the span's `http_path`, each
+        // with its own value — and `lines()` has already proved no key repeats.
+        let inside = lines
+            .iter()
+            .find(|l| l["message"] == "inside handler")
+            .expect("the handler logs");
+        assert_eq!(inside["level"], "WARN");
+        assert_eq!(inside["path"], "event-level");
+        assert_eq!(inside["http_path"], "/items/7");
+        assert_eq!(inside["request_id"], minted_id.as_str());
 
         assert_eq!(completed[1]["request_id"], "abc-123");
 
@@ -235,7 +300,7 @@ mod tests {
         let failed = completed[3];
         assert_eq!(failed["level"], "ERROR");
         assert_eq!(failed["status"], 500);
-        assert_eq!(failed["route"], "/boom");
+        assert_eq!(failed["http_route"], "/boom");
         assert_eq!(failed["request_id"], "p-1");
 
         let panic_line = lines

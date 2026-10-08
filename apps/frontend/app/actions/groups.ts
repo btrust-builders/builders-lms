@@ -1,7 +1,7 @@
 "use server";
 
 import { redirect } from "next/navigation";
-import { ApiError, serverFetch } from "@/lib/api-client";
+import { ApiError, ApiFailure, serverFetch } from "@/lib/api-client";
 import { cohortLearnerOptions } from "@/lib/api/cohorts";
 import { mutate, revalidateEnrolments, seg } from "@/lib/api/mutate";
 import { getAuthCookie } from "@/lib/auth";
@@ -24,8 +24,8 @@ import type { AutoGenerateGroupsResponse, PersonOptionResponse } from "@builders
 /**
  * The cohort's learners, for the Create Group picker. An action rather than
  * page props: serialising every cohort's roster into the index would pay for
- * a modal nobody opened. A failure is an empty list plus a log line — the
- * picker then says there is nobody to choose rather than spinning forever.
+ * a modal nobody opened. A failure is an empty list — the picker then says
+ * there is nobody to choose rather than spinning forever.
  */
 export async function cohortLearnerOptionsAction(
   cohortSlug: string,
@@ -34,7 +34,10 @@ export async function cohortLearnerOptionsAction(
   try {
     return await cohortLearnerOptions(cohortSlug);
   } catch (err) {
-    logger.warn({ err: toError(err), cohortSlug }, "could not load cohort learners for the group picker");
+    // An API failure was logged by serverFetch, with its request id.
+    if (!(err instanceof ApiFailure)) {
+      logger.warn({ err: toError(err), cohortSlug }, "could not load cohort learners for the group picker");
+    }
     return [];
   }
 }

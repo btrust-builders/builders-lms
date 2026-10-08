@@ -1,6 +1,6 @@
 import "server-only";
 import { revalidatePath } from "next/cache";
-import { ApiError, serverFetch } from "@/lib/api-client";
+import { ApiError, ApiFailure, serverFetch } from "@/lib/api-client";
 import { getAuthCookie } from "@/lib/auth";
 import logger, { toError } from "@/lib/logger";
 import { requireAdmin } from "@/lib/session";
@@ -53,7 +53,7 @@ export async function mutate(
     }
     // An API failure was logged by serverFetch, with its request id. What is
     // left — a throw from `revalidate`, say — never reached the API.
-    if (!(error instanceof ApiError)) logger.error({ err: toError(error), path }, "admin write failed");
+    if (!(error instanceof ApiFailure)) logger.error({ err: toError(error), path }, "admin write failed");
     return { error: "Something went wrong. Try again." };
   }
 }

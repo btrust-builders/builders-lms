@@ -2,7 +2,7 @@
 
 import { redirect } from "next/navigation";
 import { setAuthCookie, clearAuthCookie } from "@/lib/auth";
-import { serverFetch, ApiError } from "@/lib/api-client";
+import { serverFetch, ApiError, ApiFailure } from "@/lib/api-client";
 import type { AuthResponse, MessageResponse } from "@builders-lms/api-types";
 import {
   forgotPasswordSchema,
@@ -46,7 +46,9 @@ export async function login(
     if (e instanceof ApiError && e.status === 401) {
       return { error: "Invalid email or password" };
     }
-    logger.error({ err: toError(e), email }, "login failed");
+    // An API failure was logged by serverFetch, and by the backend with the
+    // email under the same request_id.
+    if (!(e instanceof ApiFailure)) logger.error({ err: toError(e), email }, "login failed");
     return { error: "Something went wrong" };
   }
 
@@ -86,7 +88,8 @@ async function requestResetCode(
       body: JSON.stringify({ email }),
     });
   } catch (e) {
-    logger.error({ err: toError(e) }, "reset code request failed");
+    // Logged by serverFetch and the backend under one request_id.
+    if (!(e instanceof ApiFailure)) logger.error({ err: toError(e) }, "reset code request failed");
     return {
       error: redirectOnward
         ? "Something went wrong. Please try again."
@@ -136,7 +139,8 @@ export async function verifyResetCode(
     if (e instanceof ApiError && e.status === 400) {
       return { error: "Invalid or expired code." };
     }
-    logger.error({ err: toError(e) }, "verify reset code failed");
+    // Logged by serverFetch and the backend under one request_id.
+    if (!(e instanceof ApiFailure)) logger.error({ err: toError(e) }, "verify reset code failed");
     return { error: "Something went wrong. Please try again." };
   }
 
@@ -177,7 +181,8 @@ async function submitNewPassword(
     if (e instanceof ApiError && e.status === 400) {
       return { error: "Invalid or expired code. Please request a new one." };
     }
-    logger.error({ err: toError(e) }, "password reset failed");
+    // Logged by serverFetch and the backend under one request_id.
+    if (!(e instanceof ApiFailure)) logger.error({ err: toError(e) }, "password reset failed");
     return { error: "Something went wrong. Please try again." };
   }
 

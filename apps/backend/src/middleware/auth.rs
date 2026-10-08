@@ -148,10 +148,9 @@ impl FromRequestParts<AppState> for AdminUser {
         _state: &AppState,
     ) -> Result<Self, Self::Rejection> {
         parts.extensions.get::<AdminUser>().cloned().ok_or_else(|| {
-            tracing::error!(
-                path = %parts.uri.path(),
-                "AdminUser extracted on a route without require_admin; refusing"
-            );
+            // No path field: the request span's `http_route` already names the
+            // mis-mounted route.
+            tracing::error!("AdminUser extracted on a route without require_admin; refusing");
             StatusCode::INTERNAL_SERVER_ERROR
         })
     }

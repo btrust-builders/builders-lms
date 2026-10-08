@@ -17,14 +17,30 @@ const LOG_BODIES =
 const BODY_LOG_LIMIT = 4000;
 const CREDENTIAL_KEY = /pass(word)?|token|secret|authorization|^code$/i;
 
-export class ApiError extends Error {
+/**
+ * Everything serverFetch has already logged — callers must not log it again.
+ * Test for this, not `ApiError`, to skip the log: a timeout or a body that is
+ * not JSON is logged too, and is not an `ApiError`.
+ */
+export class ApiFailure extends Error {
   constructor(
-    public status: number,
     message: string,
     // The id `serverFetch` sent, so a caller can name the call the backend logged.
     public requestId: string,
+    options?: { cause?: unknown },
   ) {
-    super(message);
+    super(message, options);
+  }
+}
+
+/** The API answered, with a non-2xx status. */
+export class ApiError extends ApiFailure {
+  constructor(
+    public status: number,
+    message: string,
+    requestId: string,
+  ) {
+    super(message, requestId);
   }
 }
 
@@ -92,9 +108,10 @@ export async function serverFetch<T>(
   const start = performance.now();
   const elapsed = () => Math.round(performance.now() - start);
   // serverFetch owns the logging of API failures: every one is logged here,
-  // once, with the id the backend logged too. Callers log only what an API
-  // call cannot see.
-  const log = logger.child({ request_id: requestId, method, path });
+  // once, with the id the backend logged too, and thrown as an `ApiFailure`.
+  // Callers log only what an API call cannot see. The fields are named as the
+  // backend names its span fields, so one `@http_path` filter finds both.
+  const log = logger.child({ request_id: requestId, http_method: method, http_path: path });
 
   let res: Response;
   let text: string;
@@ -109,7 +126,7 @@ export async function serverFetch<T>(
     text = await res.text();
   } catch (err) {
     log.error({ err: toError(err), ms: elapsed() }, "API request threw");
-    throw err;
+    throw new ApiFailure("API request threw", requestId, { cause: err });
   }
   const ms = elapsed();
 
@@ -136,6 +153,6 @@ export async function serverFetch<T>(
     return JSON.parse(text);
   } catch (err) {
     log.error({ err: toError(err), status: res.status, ms }, "API response was not JSON");
-    throw err;
+    throw new ApiFailure("API response was not JSON", requestId, { cause: err });
   }
 }
