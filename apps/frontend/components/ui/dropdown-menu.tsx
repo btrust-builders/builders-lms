@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useId, useState } from "react";
 import Link from "next/link";
 import type { IconProps } from "@/components/icons";
+import { ANCHOR_SUPPORTED } from "@/lib/anchor";
 import { cn } from "@/lib/utils";
 
 export interface MenuItem {
@@ -49,12 +50,6 @@ export interface DropdownMenuProps {
 }
 
 const ITEM_SELECTOR = '[role="menuitem"]:not(:disabled)';
-
-/**
- * Whether the browser can place the panel itself. Cannot change at runtime, so
- * it is read once rather than on every open.
- */
-const ANCHOR_SUPPORTED = typeof CSS !== "undefined" && CSS.supports("position-anchor: --a");
 
 /**
  * Dropdown menu, on the native Popover API.
