@@ -21,6 +21,7 @@ const HIDE_DELAY_MS = 100;
 /**
  * Browsers without the Popover API (pre-2024) get no tooltip rather than an
  * error: `:popover-open` is an invalid selector there and `matches` throws.
+ * The panel itself is hidden there by CSS — see its classes.
  */
 const POPOVER_SUPPORTED =
   typeof HTMLElement !== "undefined" && "showPopover" in HTMLElement.prototype;
@@ -136,7 +137,13 @@ export function Tooltip({ label, media, children }: TooltipProps) {
         onFocus={(event) => {
           if ((event.target as Element).matches(":focus-visible")) show(event.currentTarget);
         }}
-        onBlur={hide}
+        // Focus leaving is not the end while the pointer still holds it open:
+        // closing here would drop a hovered tooltip that no pointer-enter can
+        // bring back until the pointer leaves and returns.
+        onBlur={() => {
+          const tip = document.getElementById(tipId);
+          if (!wrapRef.current?.matches(":hover") && !tip?.matches(":hover")) hide();
+        }}
       >
         {children}
       </div>
@@ -151,6 +158,12 @@ export function Tooltip({ label, media, children }: TooltipProps) {
         onPointerLeave={hideSoon}
         style={{ positionAnchor: anchor } as React.CSSProperties}
         className={cn(
+          // Hidden unless open, by a rule a browser without the Popover API
+          // cannot parse: there `popover` is an unknown attribute, the UA
+          // never hides the panel, and `:popover-open` invalidates the rule
+          // that would show it — so it stays hidden, with no mount-time state
+          // to keep server and client markup apart.
+          "hidden [&:popover-open]:block",
           "m-0 ml-2 rounded-md border-0 bg-gray-900 px-2.5 py-1.5 text-xs font-medium whitespace-nowrap text-white shadow-lg",
           "[position-area:inline-end]",
           // Gone, not floating over nothing, once its trigger scrolls away.
