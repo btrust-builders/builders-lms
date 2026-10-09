@@ -110,8 +110,14 @@ export async function serverFetch<T>(
   // serverFetch owns the logging of API failures: every one is logged here,
   // once, with the id the backend logged too, and thrown as an `ApiFailure`.
   // Callers log only what an API call cannot see. The fields are named as the
-  // backend names its span fields, so one `@http_path` filter finds both.
-  const log = logger.child({ request_id: requestId, http_method: method, http_path: path });
+  // backend names its span fields, so one `@http_path` filter finds both —
+  // pathname only, as the backend logs it: the query can carry what an admin
+  // typed into a search (`/users?q=…`), which has no place in a failure log.
+  const log = logger.child({
+    request_id: requestId,
+    http_method: method,
+    http_path: path.split("?")[0],
+  });
 
   let res: Response;
   let text: string;
