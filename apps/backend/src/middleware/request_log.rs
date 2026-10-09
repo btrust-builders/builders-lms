@@ -102,7 +102,12 @@ fn make_span(req: &Request) -> Span {
         .extensions()
         .get::<MatchedPath>()
         .map_or(path, MatchedPath::as_str);
-    tracing::info_span!(
+    // ERROR, so the span is enabled under any filter that still shows errors:
+    // at production's RUST_LOG=warn an INFO span would be filtered out, and
+    // the very lines worth correlating — a 500, a panic, an `internal` — would
+    // lose request_id and the http_* fields. A span's level only decides
+    // whether it exists; spans are never written as lines of their own.
+    tracing::error_span!(
         "request",
         request_id,
         http_method = %req.method(),
@@ -230,17 +235,57 @@ mod tests {
         res.headers().get(X_REQUEST_ID).unwrap().to_str().unwrap()
     }
 
-    /// The same log shape as `main` uses for staging and production.
-    #[tokio::test]
-    async fn one_flat_info_line_per_request() {
+    /// The same log shape as `main` uses for staging and production, captured
+    /// at `filter` (a RUST_LOG value).
+    fn capture_at(filter: &str) -> (Capture, tracing::subscriber::DefaultGuard) {
         let capture = Capture::default();
         let writer = capture.clone();
         let mut json = JsonLayer::new(move || writer.clone());
         railway_json(&mut json);
         let subscriber = tracing_subscriber::registry()
-            .with(EnvFilter::new("info"))
+            .with(EnvFilter::new(filter))
             .with(json);
-        let _guard = tracing::subscriber::set_default(subscriber);
+        (capture, tracing::subscriber::set_default(subscriber))
+    }
+
+    /// Production runs at RUST_LOG=warn: the INFO access lines go, but every
+    /// line that remains must still carry the request's fields.
+    #[tokio::test]
+    async fn warn_filter_keeps_request_fields_on_failures() {
+        let (capture, _guard) = capture_at("warn");
+        let app = app();
+
+        send(&app, "/items/7", Some("w-ok")).await;
+        send(&app, "/boom", Some("w-boom")).await;
+
+        let lines = capture.lines();
+        assert!(
+            !lines
+                .iter()
+                .any(|l| l["message"] == "request completed" && l["level"] == "INFO"),
+            "INFO access lines are filtered at warn: {lines:#?}"
+        );
+        let handler_warn = lines
+            .iter()
+            .find(|l| l["message"] == "inside handler")
+            .expect("the handler's WARN survives the filter");
+        assert_eq!(handler_warn["request_id"], "w-ok");
+        assert_eq!(handler_warn["http_route"], "/items/{id}");
+
+        for line in lines.iter().filter(|l| l["request_id"] == "w-boom") {
+            assert_eq!(line["level"], "ERROR");
+            assert_eq!(line["http_route"], "/boom");
+        }
+        let boom_lines = lines.iter().filter(|l| l["request_id"] == "w-boom").count();
+        assert_eq!(
+            boom_lines, 2,
+            "the panic and its 500 access line: {lines:#?}"
+        );
+    }
+
+    #[tokio::test]
+    async fn one_flat_info_line_per_request() {
+        let (capture, _guard) = capture_at("info");
         let app = app();
 
         let minted = send(&app, "/items/7", None).await;
