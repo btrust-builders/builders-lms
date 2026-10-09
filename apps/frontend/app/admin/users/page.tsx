@@ -1,6 +1,5 @@
 import { AdminShell } from "@/components/admin/admin-shell";
-import { SearchFilterRow } from "@/components/admin/search-filter-row";
-import { UserRoleFilter } from "@/components/admin/user-role-filter";
+import { UserDirectorySearch } from "@/components/admin/user-directory-search";
 import { UsersTable } from "@/components/admin/users-table";
 import { InviteUsersButton } from "@/components/admin/invite-users-dialog";
 import {
@@ -32,10 +31,10 @@ export const metadata = { title: "Manage Users" };
  * The directory, the badge and three stat cards come from `GET /users`; Live
  * Cohorts comes from `GET /cohorts`.
  *
- * `?q=` and `?role=` filter server-side through a plain GET form: the query
- * lives in the URL, so it survives a reload, can be shared and works without
- * JavaScript, and submitting drops `?page=` — page 4 of the old results means
- * nothing. `?page=` is shape-checked here and CLAMPED by the server, the only
+ * `?q=` and `?role=` filter server-side through a GET form that searches as
+ * you type (UserDirectorySearch): the query lives in the URL, so it survives
+ * a reload, can be shared and works without JavaScript, and searching drops
+ * `?page=` — page 4 of the old results means nothing. `?page=` is shape-checked here and CLAMPED by the server, the only
  * side that knows the total.
  */
 export default async function AdminUsersPage({ searchParams }: { searchParams: SearchParams }) {
@@ -126,18 +125,7 @@ export default async function AdminUsersPage({ searchParams }: { searchParams: S
             }
             divider
           />
-          <form role="search" method="get" className="pb-4">
-            <SearchFilterRow
-              id="user-directory-search"
-              label="Search users"
-              placeholder="Search by name or email..."
-              disabled={false}
-              defaultValue={q}
-              // Keyed on the URL's role so back/forward remounts it with the
-              // right value instead of keeping the last one chosen.
-              actions={<UserRoleFilter key={role} value={role} />}
-            />
-          </form>
+          <UserDirectorySearch q={q} role={role} />
         </div>
 
         {directory === null ? (
