@@ -2,7 +2,7 @@
 
 import { useActionState, useEffect, startTransition } from "react";
 import { useRouter } from "next/navigation";
-import { createPathway } from "@/app/actions/pathways";
+import { createPathway, uploadPathwayCover, type CreatePathwayState } from "@/app/actions/pathways";
 import { PathwayCover } from "@/components/admin/pathway-cover";
 import { PathwayLevelTag } from "@/components/admin/pathway-level";
 import { useStepGuard } from "@/components/admin/pathway/use-pathway-draft";
@@ -17,7 +17,7 @@ import { weekLabel } from "@/lib/types/pathways";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { FormError } from "@/components/ui/form-actions";
-import { type PathwayDraft } from "@/lib/pathway-draft-store";
+import { getCover, useCoverFile, type PathwayDraft } from "@/lib/pathway-draft-store";
 import type { PathwayLevel } from "@/lib/validation/pathway-options";
 
 /** Strips the draft down to what `createPathwaySchema` expects. */
@@ -44,6 +44,41 @@ function payloadOf(draft: PathwayDraft) {
   };
 }
 
+/** `createPathway`'s result, plus whether the cover that followed it failed. */
+type SubmitState =
+  | Exclude<CreatePathwayState, { ok: true }>
+  | { ok: true; slug: string; coverFailed: boolean };
+
+/**
+ * Create the pathway, then send its cover, as one pending state — the button
+ * stays busy until both are done, so nobody leaves mid-upload.
+ *
+ * The cover is best-effort, like the weeks `createPathway` saves: the pathway
+ * exists by now, so a failed upload (or a rejected action, such as a body over
+ * the action limit) is reported on the success screen rather than here, where
+ * a retry of Create would make a duplicate. Read from the store at submit time
+ * rather than from a render's closure.
+ */
+async function submit(
+  prev: SubmitState,
+  payload: ReturnType<typeof payloadOf>,
+): Promise<SubmitState> {
+  const created = await createPathway(prev, payload);
+  if (!created?.ok) return created;
+
+  const cover = getCover();
+  if (!cover) return { ...created, coverFailed: false };
+
+  const form = new FormData();
+  form.set("file", cover.file);
+  // Anything but a clean `null` — an error state or a throw — is a failure.
+  const coverFailed = await uploadPathwayCover(created.slug, form).then(
+    (result) => result !== null,
+    () => true,
+  );
+  return { ...created, coverFailed };
+}
+
 /**
  * Step 4, Review & Publish — Figma 12489:83972.
  *
@@ -54,7 +89,8 @@ function payloadOf(draft: PathwayDraft) {
 export default function PathwayReviewStep() {
   const { draft, ready } = useStepGuard("review");
   const router = useRouter();
-  const [state, dispatch, pending] = useActionState(createPathway, null);
+  const cover = useCoverFile();
+  const [state, dispatch, pending] = useActionState(submit, null);
 
   /**
    * On success, go to the success screen and let it close the draft out. The
@@ -64,7 +100,10 @@ export default function PathwayReviewStep() {
    */
   useEffect(() => {
     if (state?.ok) {
-      router.replace(`/admin/pathways/new/done?slug=${encodeURIComponent(state.slug)}`);
+      const coverParam = state.coverFailed ? "&cover=failed" : "";
+      router.replace(
+        `/admin/pathways/new/done?slug=${encodeURIComponent(state.slug)}${coverParam}`,
+      );
     }
   }, [state, router]);
 
@@ -79,7 +118,9 @@ export default function PathwayReviewStep() {
         <WizardFooter cancel>
           <Button
             size="md"
-            loading={pending}
+            // Held after success too: until the redirect lands, a second click
+            // would create a second pathway (and give it the cover).
+            loading={pending || state?.ok === true}
             onClick={() => startTransition(() => dispatch(payloadOf(draft)))}
           >
             Create Pathway
@@ -107,7 +148,11 @@ export default function PathwayReviewStep() {
         )}
 
         <Card className="flex gap-4 p-4">
-          <PathwayCover title={draft.title} coverUrl={null} className="h-[120px] w-[136px]" />
+          <PathwayCover
+            title={draft.title}
+            coverUrl={cover?.previewUrl}
+            className="h-[120px] w-[136px]"
+          />
           <div className="flex min-w-0 flex-1 flex-col gap-2">
             {draft.level && <PathwayLevelTag level={draft.level as PathwayLevel} />}
             <p className="text-base font-semibold text-gray-900">{draft.title}</p>

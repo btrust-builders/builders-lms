@@ -26,9 +26,10 @@ export const seg = encodeURIComponent;
  *
  * `gone` is the message for a 404, which always means someone else removed
  * the thing between the page rendering and the click — worth saying plainly
- * rather than "something went wrong". Pass `{ 404, 409 }` when a 409 means
- * something the admin should hear too ("already connected"); a 409 that
- * belongs against a form field is the caller's to map.
+ * rather than "something went wrong". Pass a map instead when other statuses
+ * mean something the admin should hear too — a 409 "already connected", a
+ * cover's 400 and 413; a 409 that belongs against a form field is the
+ * caller's to map.
  *
  * `revalidate` runs inside the try, where success is known: evicting the
  * router cache for a failed call costs a re-render and changes nothing. A caller that passes none — the lecture
@@ -37,18 +38,18 @@ export const seg = encodeURIComponent;
 export async function mutate(
   path: string,
   init: RequestInit,
-  gone: string | { 404: string; 409?: string },
+  gone: string | { 404: string } & Partial<Record<number, string>>,
   revalidate?: () => void,
 ): Promise<ActionState> {
   await requireAdmin();
-  const messages: { 404: string; 409?: string } = typeof gone === "string" ? { 404: gone } : gone;
+  const messages: Partial<Record<number, string>> = typeof gone === "string" ? { 404: gone } : gone;
   try {
     await serverFetch<unknown>(path, { ...init, token: await getAuthCookie() });
     revalidate?.();
     return null;
   } catch (error) {
     if (error instanceof ApiError) {
-      const message = error.status === 404 || error.status === 409 ? messages[error.status] : undefined;
+      const message = messages[error.status];
       if (message) return { error: message };
     }
     // An API failure was logged by serverFetch, with its request id. What is

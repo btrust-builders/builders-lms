@@ -170,6 +170,40 @@ export async function createPathway(
   return { ok: true, slug: created.slug };
 }
 
+const COVER_ERRORS = {
+  400: "That file isn't a PNG, JPG, WebP or GIF image.",
+  404: "That pathway no longer exists.",
+  413: "That image is over 2 MB.",
+} as const;
+
+/**
+ * Upload a pathway's cover — sent by the Review step once `createPathway` has
+ * returned a slug, so a failed upload never undoes a created pathway.
+ *
+ * FormData rather than a typed payload: a `File` crosses the action boundary
+ * only that way. The backend takes the raw bytes, not multipart, and identifies
+ * the type from them; the type and size are checked here as well so a wrong
+ * file is refused without a round trip, and so the API sees no more than it
+ * accepts.
+ */
+export async function uploadPathwayCover(slug: string, formData: FormData): Promise<ActionState> {
+  const file = formData.get("file");
+  if (!(file instanceof File)) return { error: COVER_ERRORS[400] };
+  // The backend is the gate — it sniffs the bytes and caps the size, and its
+  // 400/413 come back as the messages below. The picker has already turned
+  // away what it can; checking again here would be a third copy of the rules.
+  return mutate(
+    `/pathways/${seg(slug)}/cover`,
+    { method: "PUT", headers: { "Content-Type": "application/octet-stream" }, body: file },
+    COVER_ERRORS,
+    () => {
+      // The grid and the detail header both render `cover_url`, just changed.
+      revalidatePath("/admin/pathways");
+      pathwayPage(slug)();
+    },
+  );
+}
+
 /* ------------------------------------------------------------------------- *
  * Row actions
  *

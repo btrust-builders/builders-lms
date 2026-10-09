@@ -2,7 +2,7 @@ import { FinishPathwayDraft } from "@/components/admin/pathway/finish-pathway-dr
 import { WizardShell } from "@/components/admin/pathway/wizard-shell";
 import { SuccessScreen } from "@/components/ui/success-screen";
 import { getPathway } from "@/lib/api/pathways";
-import { requireParams, type SearchParams } from "@/lib/search-params";
+import { one, requireParams, type SearchParams } from "@/lib/search-params";
 import { requireAdmin } from "@/lib/session";
 
 export const metadata = { title: "Pathway created" };
@@ -20,6 +20,8 @@ export default async function PathwayCreatedStep({ searchParams }: { searchParam
   await requireAdmin();
 
   const { slug } = await requireParams(searchParams, ["slug"], "/admin/pathways");
+  // Set by the Review step when the pathway was created but its cover was not.
+  const coverFailed = one(await searchParams, "cover") === "failed";
   // Was a fixture lookup, which 404'd for a pathway that was a row but not a
   // fixture. The fallback stays for the case where the fetch itself fails —
   // the success screen must not blow up after the pathway was created.
@@ -34,6 +36,15 @@ export default async function PathwayCreatedStep({ searchParams }: { searchParam
             does — Confetti is `absolute inset-0` against the nearest positioned
             ancestor and inherits its overflow. */}
         <div className="relative -m-8 overflow-hidden p-8">
+          {coverFailed && (
+            // z-10, as SuccessScreen's copy is, so the confetti falls behind it.
+            <p
+              role="status"
+              className="relative z-10 mb-6 rounded-lg border border-yellow-500 bg-yellow-50 px-4 py-3 text-sm text-yellow-700"
+            >
+              The pathway was created, but its cover image couldn&apos;t be uploaded.
+            </p>
+          )}
           <SuccessScreen
             size="md"
             title="Pathway Created Successfully"
