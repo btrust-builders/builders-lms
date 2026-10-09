@@ -270,7 +270,10 @@ pub async fn create_cohort(
         .into_iter()
         .next()
         .map(Json)
-        .ok_or(StatusCode::INTERNAL_SERVER_ERROR)
+        .ok_or_else(|| {
+            tracing::error!(slug = %slug, "created cohort missing on re-read");
+            StatusCode::INTERNAL_SERVER_ERROR
+        })
 }
 
 /// The publish switch.

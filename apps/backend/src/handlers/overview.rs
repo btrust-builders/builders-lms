@@ -68,11 +68,10 @@ pub async fn get_overview(
     // practice; the 500 is for a row that somehow escaped its CHECK.
     let mode = match requested {
         Some(mode) if lists.modes.iter().any(|m| m == mode) => mode.to_string(),
-        _ => lists
-            .modes
-            .first()
-            .cloned()
-            .ok_or(StatusCode::INTERNAL_SERVER_ERROR)?,
+        _ => lists.modes.first().cloned().ok_or_else(|| {
+            tracing::error!(slug = %slug, "pathway has no modes");
+            StatusCode::INTERNAL_SERVER_ERROR
+        })?,
     };
 
     let external_links = sqlx::query_as!(

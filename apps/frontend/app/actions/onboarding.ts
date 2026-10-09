@@ -2,7 +2,7 @@
 
 import { redirect } from "next/navigation";
 import { setAuthCookie } from "@/lib/auth";
-import { serverFetch, ApiError } from "@/lib/api-client";
+import { serverFetch, ApiError, ApiFailure } from "@/lib/api-client";
 import type { AuthResponse, SignupRequest } from "@builders-lms/api-types";
 import { completeOnboardingSchema } from "@/lib/validation/onboarding";
 import { formText, invalid } from "@/lib/validation/form-errors";
@@ -79,7 +79,9 @@ export async function completeOnboarding(
       }
       if (e.status === 400) return { error: "Invalid input" };
     }
-    logger.error({ err: toError(e), email }, "onboarding signup failed");
+    // An API failure was logged by serverFetch, and by the backend with the
+    // email under the same request_id. What is left is `setAuthCookie`.
+    if (!(e instanceof ApiFailure)) logger.error({ err: toError(e), email }, "onboarding signup failed");
     return { error: "Something went wrong. Please try again." };
   }
 

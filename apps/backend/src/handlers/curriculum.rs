@@ -21,8 +21,16 @@ use crate::AppState;
 /// `sqlx::Error` away, so a 500 from any of these endpoints had no cause
 /// anywhere in the log and could only be diagnosed by reproducing it.
 pub fn db_err(error: sqlx::Error) -> StatusCode {
-    tracing::error!(error = %error, "query failed");
-    StatusCode::INTERNAL_SERVER_ERROR
+    internal("query")(error)
+}
+
+/// `db_err` for any other error: log it with what was being attempted, then
+/// 500. `context` is a static string so it is a stable filter value.
+pub fn internal<E: std::fmt::Display>(context: &'static str) -> impl FnOnce(E) -> StatusCode {
+    move |error| {
+        tracing::error!(error = %error, context, "internal error");
+        StatusCode::INTERNAL_SERVER_ERROR
+    }
 }
 
 /// `db_err`, except a foreign-key violation is a 404: the row the write
@@ -511,7 +519,10 @@ pub async fn get_lecture(
             row.name,
             row.language,
         )
-        .ok_or(StatusCode::INTERNAL_SERVER_ERROR)?;
+        .ok_or_else(|| {
+            tracing::error!(block_id = %row.id, kind = %row.kind, "lecture block row has an invalid shape");
+            StatusCode::INTERNAL_SERVER_ERROR
+        })?;
         blocks.push(block);
     }
 

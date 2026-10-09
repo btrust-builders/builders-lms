@@ -1,4 +1,5 @@
 use api::config::{AppEnv, Config};
+use api::middleware::request_log::{self, X_REQUEST_ID};
 use api::AppState;
 use axum::{
     extract::State,
@@ -9,8 +10,8 @@ use axum::{
 use jsonwebtoken::{DecodingKey, EncodingKey, Validation};
 use serde::Serialize;
 use std::sync::Arc;
-use tower_http::{cors::CorsLayer, trace::TraceLayer};
-use tracing_subscriber::EnvFilter;
+use tower_http::cors::CorsLayer;
+use tracing_subscriber::{layer::SubscriberExt, util::SubscriberInitExt, EnvFilter};
 
 #[derive(Serialize)]
 struct HealthResponse {
@@ -47,9 +48,15 @@ async fn main() {
             tracing_subscriber::fmt().with_env_filter(filter).init();
         }
         AppEnv::Staging | AppEnv::Production => {
-            tracing_subscriber::fmt()
-                .with_env_filter(filter)
-                .json()
+            // Railway reads `message` and `level` only at the top level, and
+            // makes every other top-level field filterable. tracing-subscriber's
+            // JSON nests the event under "fields" and the span under "span";
+            // `railway_json` lifts both — see middleware::request_log.
+            let mut json = json_subscriber::JsonLayer::stdout();
+            request_log::railway_json(&mut json);
+            tracing_subscriber::registry()
+                .with(filter)
+                .with(json)
                 .init();
         }
     };
@@ -99,7 +106,9 @@ async fn main() {
             Method::DELETE,
             Method::PATCH,
         ])
-        .allow_headers([header::AUTHORIZATION, header::CONTENT_TYPE]);
+        .allow_headers([header::AUTHORIZATION, header::CONTENT_TYPE, X_REQUEST_ID])
+        // Lets the frontend read the id back and quote it in a bug report.
+        .expose_headers([X_REQUEST_ID]);
 
     let state = AppState {
         db: pool,
@@ -116,14 +125,17 @@ async fn main() {
 
     let addr = format!("0.0.0.0:{}", state.config.port);
 
-    let app = Router::new()
-        .route("/health", get(health))
+    let api = Router::new()
         .merge(api::routes::auth::auth_routes())
         .merge(api::routes::catalogue::catalogue_routes())
         .merge(api::routes::admin_routes(state.clone()))
-        .with_state(state.clone())
-        .layer(cors)
-        .layer(TraceLayer::new_for_http());
+        .with_state(state.clone());
+    // The health check is added AFTER the logging stack, so it sits outside
+    // it: Railway polls it every few seconds, so it would flood the access log,
+    // and `health()` already logs the one failure that matters. `.route`, not
+    // `.merge`: a merge would replace the layered fallback, and unmatched
+    // paths would lose their access line and request id.
+    let app = request_log::layer(api, cors).route("/health", get(health).with_state(state.clone()));
 
     tracing::info!(env = %state.config.app_env, "API server listening on {addr}");
 

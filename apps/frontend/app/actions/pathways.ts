@@ -1,9 +1,9 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { ApiError, serverFetch } from "@/lib/api-client";
+import { ApiError, ApiFailure, serverFetch } from "@/lib/api-client";
 import { mutate, revalidateEnrolments, seg } from "@/lib/api/mutate";
-import logger from "@/lib/logger";
+import logger, { toError } from "@/lib/logger";
 import type { CurriculumWeekResponse } from "@builders-lms/api-types";
 import { learnersForExport } from "@/lib/api/learners";
 import type { ActionState } from "@/lib/types/action-state";
@@ -150,9 +150,17 @@ export async function createPathway(
           },
         );
       }
-    } catch (error) {
+    } catch (err) {
+      // Logged even for an API failure: serverFetch's line says a call failed,
+      // this one says what it cost — the pathway exists, the admin saw success,
+      // and this week was dropped. The request id ties the two together.
       logger.error(
-        { error, slug: created.slug, week: week.title },
+        {
+          err: toError(err),
+          request_id: err instanceof ApiFailure ? err.requestId : undefined,
+          slug: created.slug,
+          week: week.title,
+        },
         "pathway created but a curriculum week could not be saved",
       );
     }
@@ -351,7 +359,10 @@ export async function exportLearnersAction(
   try {
     const rows = await learnersForExport(`/pathways/${seg(pathwayId)}/learners`, ids);
     return { ok: true, csv: learnerCsv(rows) };
-  } catch {
+  } catch (err) {
+    // API failures were logged by serverFetch; this catches a fault in
+    // building the CSV, which nothing else would see.
+    if (!(err instanceof ApiFailure)) logger.error({ err: toError(err), pathwayId }, "could not export pathway learners");
     return { ok: false, error: "Could not export those learners. Try again." };
   }
 }

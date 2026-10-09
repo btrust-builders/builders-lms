@@ -273,7 +273,10 @@ pub async fn create_group(
         .into_iter()
         .next()
         .map(Json)
-        .ok_or(StatusCode::INTERNAL_SERVER_ERROR)
+        .ok_or_else(|| {
+            tracing::error!(slug = %slug, "created group missing on re-read");
+            StatusCode::INTERNAL_SERVER_ERROR
+        })
 }
 
 /// Put every unassigned learner of a cohort — or of every cohort — into new

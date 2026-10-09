@@ -6,6 +6,7 @@ use axum::{extract::State, http::StatusCode, Json};
 use rand::Rng;
 use validator::ValidateEmail;
 
+use crate::handlers::curriculum::internal;
 use crate::middleware::auth::{create_token, AuthUser};
 use crate::models::pathway::ENGAGEMENT_MODES;
 use crate::models::user::{
@@ -31,7 +32,7 @@ fn build_auth_response(user: User, state: &AppState) -> Result<Json<AuthResponse
         &state.encoding_key,
         state.config.jwt_expiry,
     )
-    .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+    .map_err(internal("sign jwt"))?;
     Ok(Json(AuthResponse {
         token,
         user: user.into(),
@@ -112,7 +113,7 @@ pub async fn signup(
                 return StatusCode::CONFLICT;
             }
         }
-        StatusCode::INTERNAL_SERVER_ERROR
+        internal("insert user")(e)
     })?;
 
     tracing::info!(user_id = %user.id, email = %email, "user signed up");
@@ -147,7 +148,7 @@ pub async fn login(
     )
     .fetch_optional(&state.db)
     .await
-    .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?
+    .map_err(internal("look up user for login"))?
     else {
         tracing::warn!(email = %email, "login failed: invalid credentials");
         return Err(StatusCode::UNAUTHORIZED);
@@ -188,7 +189,7 @@ pub async fn me(
     )
     .fetch_optional(&state.db)
     .await
-    .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?
+    .map_err(internal("load current user"))?
     .ok_or(StatusCode::NOT_FOUND)?;
 
     Ok(Json(user))
@@ -231,7 +232,7 @@ pub(crate) async fn issue_reset_code(
     )
     .fetch_optional(db)
     .await
-    .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+    .map_err(internal("store reset code"))?;
 
     Ok(user_id.map(|_| raw_code))
 }
@@ -261,19 +262,24 @@ pub(crate) async fn argon2_hash(secret: String) -> Result<String, StatusCode> {
             .map(|h| h.to_string())
     })
     .await
-    .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?
-    .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)
+    .map_err(internal("join argon2 hash task"))?
+    .map_err(internal("argon2 hash"))
 }
 
 async fn argon2_verify(hash: String, secret: String) -> Result<bool, StatusCode> {
+    // The error is mapped after `.await`, not inside the closure: a blocking
+    // thread has no request span, so a log line from in there would lose the
+    // request_id that ties it to the 500.
     tokio::task::spawn_blocking(move || {
-        let parsed = PasswordHash::new(&hash).map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
-        Ok(Argon2::default()
-            .verify_password(secret.as_bytes(), &parsed)
-            .is_ok())
+        PasswordHash::new(&hash).map(|parsed| {
+            Argon2::default()
+                .verify_password(secret.as_bytes(), &parsed)
+                .is_ok()
+        })
     })
     .await
-    .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?
+    .map_err(internal("join argon2 verify task"))?
+    .map_err(internal("parse stored argon2 hash"))
 }
 
 pub async fn forgot_password(
@@ -369,7 +375,7 @@ pub async fn reset_password(
     )
     .fetch_optional(&state.db)
     .await
-    .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+    .map_err(internal("set new password"))?;
 
     let Some(user) = user else {
         tracing::warn!("reset_password: code consumed by concurrent request");
@@ -396,7 +402,7 @@ async fn check_reset_code(
     )
     .fetch_optional(&state.db)
     .await
-    .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+    .map_err(internal("look up reset code"))?;
 
     let Some(row) = row else {
         return Err(StatusCode::BAD_REQUEST);
@@ -425,7 +431,7 @@ async fn check_reset_code(
         )
         .execute(&state.db)
         .await
-        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+        .map_err(internal("count reset code attempt"))?;
         tracing::warn!(user_id = %row.id, "reset code: wrong code");
         return Err(StatusCode::BAD_REQUEST);
     }
