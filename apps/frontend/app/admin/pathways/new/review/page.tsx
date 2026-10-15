@@ -56,17 +56,18 @@ type SubmitState =
  * The cover is best-effort, like the weeks `createPathway` saves: the pathway
  * exists by now, so a failed upload (or a rejected action, such as a body over
  * the action limit) is reported on the success screen rather than here, where
- * a retry of Create would make a duplicate. Read from the store at submit time
- * rather than from a render's closure.
+ * a retry of Create would make a duplicate. Read from the store when the
+ * submission STARTS, before anything is awaited: Cancel stays enabled while
+ * this runs and clears the store, and a cover read afterwards would be
+ * silently skipped.
  */
 async function submit(
   prev: SubmitState,
   payload: ReturnType<typeof payloadOf>,
 ): Promise<SubmitState> {
+  const cover = getCover();
   const created = await createPathway(prev, payload);
   if (!created?.ok) return created;
-
-  const cover = getCover();
   if (!cover) return { ...created, coverFailed: false };
 
   const form = new FormData();

@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT content_type, bytes FROM pathway_covers WHERE slug = $1",
+  "query": "SELECT content_type, bytes, updated_at FROM pathway_covers WHERE slug = $1",
   "describe": {
     "columns": [
       {
@@ -12,6 +12,11 @@
         "ordinal": 1,
         "name": "bytes",
         "type_info": "Bytea"
+      },
+      {
+        "ordinal": 2,
+        "name": "updated_at",
+        "type_info": "Timestamptz"
       }
     ],
     "parameters": {
@@ -21,8 +26,9 @@
     },
     "nullable": [
       false,
+      false,
       false
     ]
   },
-  "hash": "97556b09a6ab96236b13f54e444f6468b1f9faa4ce0fb4757f46857340ed5e44"
+  "hash": "12efdc3ef5f10ca93aeac6c68a24170778fe4e5e7bc45bf3964f0261900cbf17"
 }

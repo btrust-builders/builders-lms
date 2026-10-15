@@ -181,10 +181,10 @@ const COVER_ERRORS = {
  * returned a slug, so a failed upload never undoes a created pathway.
  *
  * FormData rather than a typed payload: a `File` crosses the action boundary
- * only that way. The backend takes the raw bytes, not multipart, and identifies
- * the type from them; the type and size are checked here as well so a wrong
- * file is refused without a round trip, and so the API sees no more than it
- * accepts.
+ * only that way. The backend takes the raw bytes, not multipart, and is the
+ * only gate: it identifies the type from the bytes and caps the size, and its
+ * 400/413 come back as messages. This action checks nothing beyond the entry
+ * being a file; the picker turns away what it can before Create.
  */
 export async function uploadPathwayCover(slug: string, formData: FormData): Promise<ActionState> {
   const file = formData.get("file");

@@ -1,6 +1,6 @@
 use axum::{
     body::Bytes,
-    extract::{Path, State},
+    extract::{Path, Query, State},
     http::{header, StatusCode},
     response::IntoResponse,
     Json,
@@ -10,6 +10,7 @@ use crate::handlers::curriculum::db_err;
 use crate::middleware::auth::AdminUser;
 use crate::models::pathway::PathwayCoverResponse;
 use crate::AppState;
+use serde::Deserialize;
 
 /// Identify an upload from its first bytes, the only part of the request a
 /// client cannot simply mislabel. The four types are `pathway_covers`'
@@ -104,21 +105,31 @@ pub async fn put_pathway_cover(
     Ok(Json(PathwayCoverResponse { cover_url }))
 }
 
+/// `?v=` on a cover request: the version `cover_url` carries.
+#[derive(Deserialize)]
+pub struct CoverQuery {
+    v: Option<i64>,
+}
+
 /// A pathway's uploaded cover, as the image itself.
 ///
 /// PUBLIC, beside `GET /catalogue/pathways`: a cover is not sensitive, and
 /// the Next.js server fetches it on the browser's behalf without a login.
 ///
-/// Cached as immutable because the URL that reaches it carries `?v=`, which
-/// every upload changes — so no ETag: nothing would ever revalidate. `nosniff` holds the browser to the type `sniff`
-/// stored, so bytes that only look like an image are never run as anything
-/// else.
+/// Immutable ONLY when `?v=` names the version stored now — then those bytes
+/// can never change under that URL. Without it, or with an old version, the
+/// response is `no-cache`: this endpoint is public, and a year-long cache on a
+/// URL that a re-upload reuses would keep serving the replaced image to any
+/// client or intermediary that fetched it first. `nosniff` holds the browser
+/// to the type `sniff` stored, so bytes that only look like an image are
+/// never run as anything else.
 pub async fn get_pathway_cover(
     State(state): State<AppState>,
     Path(slug): Path<String>,
+    Query(query): Query<CoverQuery>,
 ) -> Result<impl IntoResponse, StatusCode> {
     let cover = sqlx::query!(
-        "SELECT content_type, bytes FROM pathway_covers WHERE slug = $1",
+        "SELECT content_type, bytes, updated_at FROM pathway_covers WHERE slug = $1",
         &slug
     )
     .fetch_optional(&state.db)
@@ -126,13 +137,17 @@ pub async fn get_pathway_cover(
     .map_err(db_err)?
     .ok_or(StatusCode::NOT_FOUND)?;
 
+    let current = query.v == Some(cover.updated_at.timestamp_millis());
+    let cache_control = if current {
+        "public, max-age=31536000, immutable"
+    } else {
+        "no-cache"
+    };
+
     Ok((
         [
             (header::CONTENT_TYPE, cover.content_type),
-            (
-                header::CACHE_CONTROL,
-                "public, max-age=31536000, immutable".to_string(),
-            ),
+            (header::CACHE_CONTROL, cache_control.to_string()),
             (header::X_CONTENT_TYPE_OPTIONS, "nosniff".to_string()),
         ],
         cover.bytes,
