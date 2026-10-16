@@ -153,7 +153,7 @@ pub async fn send_invite_email(
         .unwrap_or_default();
 
     let html = format!(
-        r#"<h2>You're invited to Btrust Builders</h2>
+        r#"<h2>You're invited to Btrust Builders LMS</h2>
         <p>An administrator has created an account for you.</p>
         {note}
         <p><a href="{link}">Set your password and activate your account</a></p>
@@ -163,5 +163,11 @@ pub async fn send_invite_email(
         ttl_days = ttl_days,
     );
 
-    send_email(state, to_email, "You're invited to Btrust Builders", &html).await
+    send_email(
+        state,
+        to_email,
+        "You're invited to Btrust Builders LMS",
+        &html,
+    )
+    .await
 }

@@ -187,3 +187,17 @@ pub struct PathwayOptionResponse {
     pub slug: String,
     pub title: String,
 }
+
+/// The cover upload's ceiling, 2 MiB. Mirrors `pathway_covers_bytes_bounded`
+/// and is the PUT route's `DefaultBodyLimit`, so an oversized upload is a 413
+/// from the extractor rather than a 23514 surfaced as a 500.
+pub const MAX_COVER_BYTES: usize = 2 * 1024 * 1024;
+
+/// What `PUT /pathways/{slug}/cover` returns: the pathway's new `coverUrl`,
+/// versioned so the image behind it can be cached forever.
+#[derive(Debug, Serialize, ts_rs::TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct PathwayCoverResponse {
+    pub cover_url: String,
+}

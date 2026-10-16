@@ -1,7 +1,8 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { ArrowRight, Plus, UploadCloud } from "@/components/icons";
+import { ArrowRight, Plus } from "@/components/icons";
+import { CoverUpload } from "@/components/admin/pathway/cover-upload";
 import { ObjectiveList } from "@/components/admin/pathway/objective-list";
 import { useStepGuard } from "@/components/admin/pathway/use-pathway-draft";
 import { WizardFooter, WizardSection, WizardShell } from "@/components/admin/pathway/wizard-shell";
@@ -15,12 +16,13 @@ import { ChipGroup } from "@/components/ui/chip-group";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
-import { UploadPlaceholder } from "@/components/ui/upload-placeholder";
 import {
   addObjective,
   removeObjective,
+  setCoverFile,
   updateDraft,
   updateObjective,
+  useCoverFile,
 } from "@/lib/pathway-draft-store";
 import {
   ENGAGEMENT_CHOICES,
@@ -47,6 +49,7 @@ import {
 export default function PathwayDetailsStep() {
   const { draft } = useStepGuard("details");
   const router = useRouter();
+  const cover = useCoverFile();
 
   const canAdvance = detailsComplete(draft);
 
@@ -152,11 +155,7 @@ export default function PathwayDetailsStep() {
         // The comp's sentence is cut off mid-clause ("…image that makes").
         description="Upload a thumbnail image for this pathway"
       >
-        <UploadPlaceholder
-          icon={UploadCloud}
-          cta="Click to upload"
-          hint="SVG, PNG, JPG or GIF (max. 800x400px)"
-        />
+        <CoverUpload value={cover} onChange={setCoverFile} />
       </WizardSection>
     </WizardShell>
   );

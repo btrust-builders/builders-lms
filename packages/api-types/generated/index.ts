@@ -12,6 +12,7 @@ export type { CreatePathwayRequest } from "./CreatePathwayRequest";
 export type { PathwayDetailResponse } from "./PathwayDetailResponse";
 export type { ModeStatsResponse } from "./ModeStatsResponse";
 export type { UpdatePathwayRequest } from "./UpdatePathwayRequest";
+export type { PathwayCoverResponse } from "./PathwayCoverResponse";
 export type { ExternalLinkResponse } from "./ExternalLinkResponse";
 export type { SessionResponse } from "./SessionResponse";
 export type { GroupResponse } from "./GroupResponse";

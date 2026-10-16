@@ -1,4 +1,5 @@
 use axum::{
+    extract::DefaultBodyLimit,
     routing::{delete, get, patch, post, put},
     Router,
 };
@@ -11,7 +12,9 @@ use crate::handlers::learners::{
     delete_enrolment, delete_enrolments, export_learners, list_learners, update_enrolment,
 };
 use crate::handlers::overview::{create_external_link, get_overview};
+use crate::handlers::pathway_covers::put_pathway_cover;
 use crate::handlers::pathways::{create_pathway, get_pathway, list_pathways, update_pathway};
+use crate::models::pathway::MAX_COVER_BYTES;
 use crate::AppState;
 
 /// Everything hangs off `/pathways/`. Ungated on its own: the admin gate is
@@ -26,6 +29,12 @@ pub fn pathway_routes() -> Router<AppState> {
     Router::new()
         .route("/pathways", get(list_pathways).post(create_pathway))
         .route("/pathways/{slug}", get(get_pathway).patch(update_pathway))
+        // The limit on this route alone, and stated rather than left to axum's
+        // default: it is the upload rule, and 413 is the answer past it.
+        .route(
+            "/pathways/{slug}/cover",
+            put(put_pathway_cover).layer(DefaultBodyLimit::max(MAX_COVER_BYTES)),
+        )
         .route("/pathways/{slug}/curriculum", get(get_curriculum))
         .route("/pathways/{slug}/overview", get(get_overview))
         .route(

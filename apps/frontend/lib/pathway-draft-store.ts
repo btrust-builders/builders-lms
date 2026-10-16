@@ -1,5 +1,6 @@
 "use client";
 
+import { useSyncExternalStore } from "react";
 import {
   ENGAGEMENT_CHOICES,
   PATHWAY_LEVELS,
@@ -215,6 +216,43 @@ export function getFinishedSlug() {
   return finishedSlug;
 }
 
+/** The cover image picked on Details, and the object URL its previews share. */
+export interface DraftCover {
+  file: File;
+  previewUrl: string;
+}
+
+/**
+ * Held in memory beside `finishedSlug` rather than on the draft: a `File`
+ * cannot go through JSON, so it survives moving between steps but not a
+ * reload, after which the picker is simply empty again.
+ *
+ * The preview URL lives here with the file, not in the components that show
+ * it: Details and Review both render the same image, and a URL revoked when
+ * Details unmounted would be a broken image on Review.
+ */
+let cover: DraftCover | null = null;
+
+export function getCover() {
+  return cover;
+}
+
+function replaceCover(next: DraftCover | null) {
+  if (cover) URL.revokeObjectURL(cover.previewUrl);
+  cover = next;
+}
+
+/** Hold `file` as the cover, or drop the one held. */
+export function setCoverFile(file: File | null) {
+  replaceCover(file ? { file, previewUrl: URL.createObjectURL(file) } : null);
+  for (const listener of listeners) listener();
+}
+
+/** Subscribe to the held cover. `null` on the server, where there is no file. */
+export function useCoverFile(): DraftCover | null {
+  return useSyncExternalStore(subscribe, getCover, () => null);
+}
+
 /**
  * There is always at least one objective row: the design draws the first one
  * without a delete control, so it cannot be removed, and a Details step with an
@@ -278,6 +316,7 @@ export function updateDraft(patch: Partial<PathwayDraft>) {
  */
 export function resetDraft() {
   finishedSlug = null;
+  replaceCover(null);
   commit(withSeededObjective(EMPTY_DRAFT));
 }
 
@@ -294,6 +333,8 @@ export function resetDraft() {
  */
 export function finishDraft(slug: string) {
   finishedSlug = slug;
+  // Uploaded (or given up on) by now: the Review step sends it before leaving.
+  replaceCover(null);
   clearPersistedDraft();
   for (const listener of listeners) listener();
 }
