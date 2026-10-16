@@ -630,3 +630,88 @@ export function Tool02(props: IconProps) {
     </Icon>
   );
 }
+
+/** Untitled UI `sun` (13334:110830) — the landing page's light-theme segment. */
+export function Sun(props: IconProps) {
+  return (
+    <Icon16 strokeWidth={1} {...props}>
+      <path d="M8 1.33V2.67M8 13.33V14.67M2.67 8H1.33M4.21 4.21L3.27 3.27M11.79 4.21L12.73 3.27M4.21 11.79L3.27 12.74M11.79 11.79L12.73 12.74M14.67 8H13.33M11.33 8C11.33 9.84 9.84 11.33 8 11.33C6.16 11.33 4.67 9.84 4.67 8C4.67 6.16 6.16 4.67 8 4.67C9.84 4.67 11.33 6.16 11.33 8Z" />
+    </Icon16>
+  );
+}
+
+/** Untitled UI `moon` — the landing page's dark-theme segment. */
+export function Moon(props: IconProps) {
+  return (
+    <Icon16 strokeWidth={1} {...props}>
+      <path d="M14 8.53C13.9 9.66 13.47 10.74 12.77 11.64C12.08 12.55 11.14 13.23 10.06 13.62C8.99 14 7.83 14.08 6.72 13.83C5.61 13.58 4.59 13.02 3.78 12.22C2.98 11.41 2.42 10.39 2.17 9.28C1.92 8.17 2 7.01 2.38 5.94C2.77 4.86 3.45 3.92 4.36 3.23C5.26 2.53 6.34 2.1 7.47 2C6.81 2.9 6.49 4.01 6.57 5.12C6.66 6.24 7.14 7.28 7.93 8.07C8.72 8.86 9.76 9.34 10.88 9.43C11.99 9.51 13.1 9.19 14 8.53Z" />
+    </Icon16>
+  );
+}
+
+/** Untitled UI `menu-01` (I13624:4676;14771:35013) — the landing nav's menu button at 390 and 834. */
+export function Menu01(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="M3 12H21M3 6H21M3 18H21" />
+    </Icon>
+  );
+}
+
+/* ---- Landing feature grid (13563:151645). Figma draws these at 36px with a
+   3px stroke, which is the 24 grid scaled 1.5x — so they sit on the base
+   `Icon` and render at `size-9` with no stroke override. ---- */
+
+/** Untitled UI `hash-02` (11711:87685) — "Your personalized dashboard". */
+export function Hash02(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="M9.5 3L8.67 8M8.67 8L7.33 16M8.67 8H16.67M8.67 8H3.5M7.33 16L6.5 21M7.33 16H15.33M7.33 16H2.5M17.5 3L16.67 8M16.67 8L15.33 16M16.67 8H20.5M15.33 16L14.5 21M15.33 16H19.5" />
+    </Icon>
+  );
+}
+
+/** Untitled UI `presentation-chart-02` (11711:85583) — "Weekly curriculum delivery". */
+export function PresentationChart02(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="M12 16V21M18 21L14.05 17.71C13.32 17.1 12.96 16.8 12.55 16.68C12.19 16.58 11.81 16.58 11.45 16.68C11.04 16.8 10.68 17.1 9.95 17.71L6 21M8 11V12M12 9V12M16 7V12M22 3H2M3 3H21V11.2C21 12.88 21 13.72 20.67 14.36C20.39 14.93 19.93 15.39 19.36 15.67C18.72 16 17.88 16 16.2 16H7.8C6.12 16 5.28 16 4.64 15.67C4.07 15.39 3.61 14.93 3.33 14.36C3 13.72 3 12.88 3 11.2V3Z" />
+    </Icon>
+  );
+}
+
+/** Untitled UI `bell-ringing-04` (11711:86379) — "Submission and feedback". */
+export function BellRinging04(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="M15.65 18.01C16.07 19.62 15.13 21.26 13.52 21.69C11.92 22.12 10.28 21.17 9.85 19.57M2.06 11.61C1.67 10.22 2.07 8.7 3.11 7.69M12.15 5.74C12.45 5.19 12.55 4.53 12.38 3.88C12.02 2.55 10.65 1.75 9.31 2.11C7.98 2.47 7.19 3.84 7.55 5.17C7.72 5.83 8.14 6.35 8.68 6.67M20.32 6.72C19.96 5.31 18.85 4.21 17.45 3.85M17.49 9.45C17.13 8.11 16.18 7 14.84 6.35C13.5 5.7 11.89 5.56 10.35 5.98C8.81 6.39 7.48 7.31 6.65 8.54C5.81 9.78 5.54 11.22 5.9 12.55C6.49 14.76 6.38 16.51 6 17.85C5.58 19.37 5.36 20.13 5.42 20.29C5.49 20.46 5.54 20.51 5.71 20.58C5.86 20.64 6.5 20.46 7.78 20.12L19.65 16.94C20.93 16.6 21.57 16.43 21.67 16.3C21.79 16.16 21.8 16.09 21.77 15.91C21.75 15.74 21.18 15.19 20.05 14.09C19.06 13.11 18.08 11.65 17.49 9.45Z" />
+    </Icon>
+  );
+}
+
+/**
+ * The GitHub mark (13563:151672) — "GitHub integration". Unlike `Discord`, the
+ * export is an outline (the Feather-style stroked octocat), so it strokes like
+ * its neighbours rather than filling.
+ */
+export function Github(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="M9 19C4 20.5 4 16.5 2 16M16 22V18.13C16.04 17.65 15.97 17.17 15.81 16.72C15.65 16.27 15.39 15.86 15.06 15.52C18.2 15.17 21.5 13.98 21.5 8.52C21.5 7.12 20.96 5.78 20 4.77C20.46 3.55 20.42 2.2 19.91 1C19.91 1 18.73 0.65 16 2.48C13.71 1.86 11.29 1.86 9 2.48C6.27 0.65 5.09 1 5.09 1C4.58 2.2 4.54 3.55 5 4.77C4.03 5.79 3.49 7.14 3.5 8.55C3.5 13.97 6.8 15.16 9.94 15.55C9.61 15.89 9.36 16.3 9.2 16.74C9.03 17.18 8.97 17.66 9 18.13V22" />
+    </Icon>
+  );
+}
+
+/**
+ * Untitled UI `video-recorder` (11711:85179) — "Live sessions and cohort tools".
+ * Same Figma name as `VideoRecorder` above but a different glyph: that one is
+ * the 20-grid export with a rounded lens, this is the 24-grid one with the
+ * triangular lens the landing page draws.
+ */
+export function VideoRecorder24(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="M17 12L20.63 8.37C21.06 7.94 21.28 7.72 21.46 7.71C21.62 7.7 21.78 7.76 21.88 7.88C22 8.02 22 8.33 22 8.93V15.07C22 15.67 22 15.98 21.88 16.12C21.78 16.24 21.62 16.3 21.46 16.29C21.28 16.28 21.06 16.06 20.63 15.63L17 12ZM6.8 19H12.2C13.88 19 14.72 19 15.36 18.67C15.93 18.39 16.39 17.93 16.67 17.36C17 16.72 17 15.88 17 14.2V9.8C17 8.12 17 7.28 16.67 6.64C16.39 6.07 15.93 5.61 15.36 5.33C14.72 5 13.88 5 12.2 5H6.8C5.12 5 4.28 5 3.64 5.33C3.07 5.61 2.61 6.07 2.33 6.64C2 7.28 2 8.12 2 9.8V14.2C2 15.88 2 16.72 2.33 17.36C2.61 17.93 3.07 18.39 3.64 18.67C4.28 19 5.12 19 6.8 19Z" />
+    </Icon>
+  );
+}

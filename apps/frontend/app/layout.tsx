@@ -4,7 +4,8 @@ import "./globals.css";
 
 const figtree = Figtree({
   subsets: ["latin"],
-  weight: ["500", "600"],
+  // 400 for the landing page's "Display lg/xl Regular" headings.
+  weight: ["400", "500", "600"],
   variable: "--font-figtree",
   display: "swap",
 });

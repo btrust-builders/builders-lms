@@ -1,7 +1,7 @@
 import "server-only";
 import { cache } from "react";
 import { redirect } from "next/navigation";
-import { getAuthCookie, clearAuthCookie } from "@/lib/auth";
+import { getAuthCookie } from "@/lib/auth";
 import { serverFetch, ApiError } from "@/lib/api-client";
 import type { UserResponse } from "@builders-lms/api-types";
 
@@ -39,9 +39,10 @@ export const requireUser = cache(async function requireUser(): Promise<UserRespo
   } catch (e) {
     // Only a rejected token means the cookie is stale. A timeout or a 500 says
     // the API is unwell, not that the session is invalid — clearing the cookie
-    // there would sign everyone out whenever the backend hiccups.
+    // there would sign everyone out whenever the backend hiccups. Cleared by a
+    // route handler, because a server component cannot write cookies.
     if (e instanceof ApiError && (e.status === 401 || e.status === 403)) {
-      await clearAuthCookie();
+      redirect("/session-expired");
     }
     redirect("/login");
   }

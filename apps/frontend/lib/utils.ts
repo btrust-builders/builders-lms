@@ -29,7 +29,7 @@ const twMerge = extendTailwindMerge({
   extend: {
     theme: {
       // --text-*
-      text: ["display-xs", "display-sm", "display-md", "display-lg", "display-xl"],
+      text: ["display-xs", "display-sm", "display-md", "display-lg", "display-xl", "display-2xl"],
       // --animate-*
       animate: ["confetti-fall", "shimmer"],
     },

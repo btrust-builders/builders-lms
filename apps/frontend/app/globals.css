@@ -1,6 +1,23 @@
 @import "tailwindcss";
 
 /*
+ * `dark:` applies only inside a theme root — the landing page's
+ * `[data-theme]` wrapper — never app-wide: the admin has no dark design.
+ * `system` follows the OS until the visitor picks a side with the toggle.
+ * The server renders the attribute from a cookie, so there is no flash.
+ */
+@custom-variant dark {
+  &:where([data-theme="dark"], [data-theme="dark"] *) {
+    @slot;
+  }
+  @media (prefers-color-scheme: dark) {
+    &:where([data-theme="system"], [data-theme="system"] *) {
+      @slot;
+    }
+  }
+}
+
+/*
  * Design tokens from the Figma file "Btrust Builders LMS", sections
  * "Onboarding and Authentication" (12489:70667) and "Super Admin Dashboard"
  * (12489:71502). Values come straight from the Figma variables, so the names
@@ -16,14 +33,17 @@
   --color-primary-50: #d5d5d5;
   --color-primary-100: #b9b9b9; /* code-input focus ring */
   --color-primary-300: #737373; /* filled code-input border */
+  --color-primary-400: #505050; /* landing nav pill text */
   --color-primary-500: #2d2d2d; /* body text */
   --color-primary-600: #262626; /* button fill + border */
   --color-primary-700: #1e1e1e; /* headings */
   --color-primary-800: #171717; /* admin sidebar fill */
+  --color-primary-900: #0f0f0f; /* landing page, dark theme */
   --color-primary-950: #090909; /* admin sidebar border */
   --color-secondary-25: #f3f6ff;
   --color-secondary-50: #dbe0ef; /* modal featured-icon fill */
   --color-secondary-100: #e9efff; /* 4px ring on the wizard's current step */
+  --color-secondary-400: #677ebb; /* landing Live Cohort dividers */
   --color-secondary-500: #4964ad; /* links, stepper fill, focus ring */
   --color-secondary-600: #3d5390; /* selected chip label */
   --color-secondary-700: #314373; /* wizard stepper's current-step label */
@@ -39,6 +59,7 @@
   --color-accent-700: #348289; /* "Learner - Self-paced" pill label */
 
   /* Neutral Gray */
+  --color-gray-25: #fcfcfd; /* landing headings, dark theme */
   --color-gray-50: #f9fafb;
   --color-gray-100: #f2f4f7;
   --color-gray-200: #eaecf0;
@@ -105,6 +126,12 @@
   /* Type scale. Tailwind's stock --text-sm (14/20) already matches Figma's
      "Text sm", and --text-base (16/24) matches "Text md", so neither is
      redefined here. */
+  /* The landing hero — Figma "Display 2xl/Medium". */
+  --text-display-2xl: 4.5rem; /* 72px */
+  --text-display-2xl--line-height: 5.625rem; /* 90px */
+  --text-display-2xl--letter-spacing: -0.09rem; /* -1.44px, i.e. Figma's -2% */
+  --text-display-2xl--font-weight: 500;
+
   --text-display-xl: 3.75rem; /* 60px */
   --text-display-xl--line-height: 4.5rem; /* 72px */
   --text-display-xl--letter-spacing: -0.075rem; /* -1.2px, i.e. Figma's -2% */
