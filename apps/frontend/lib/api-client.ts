@@ -2,11 +2,11 @@ import "server-only";
 import { APP_ENV } from "@/lib/app-env";
 import logger, { toError } from "@/lib/logger";
 
-const SERVER_API_BASE = process.env.API_URL || "http://localhost:3001";
+export const SERVER_API_BASE = process.env.API_URL || "http://localhost:3001";
 
 // undici defaults to a 300s timeout, so without this a hung API pins every
 // server render — including /admin and /dashboard — for five minutes.
-const REQUEST_TIMEOUT_MS = 5000;
+export const REQUEST_TIMEOUT_MS = 5000;
 
 // Request and response bodies, one line per call. They carry learner records,
 // so staging must opt in and production refuses outright, whatever is set.

@@ -141,3 +141,36 @@ export const WIZARD_SEGMENT = "new";
 export const EXTERNAL_LINK_KINDS = ["discord", "video-call", "other"] as const;
 
 export type ExternalLinkKind = (typeof EXTERNAL_LINK_KINDS)[number];
+
+/**
+ * What a pathway cover may be. The backend identifies the type from the file's
+ * first bytes and is the real gate; these exist so the picker and the server
+ * action can refuse a wrong file before 2 MB crosses the network. No SVG: one
+ * served from our own origin can carry script. Mirrors `MAX_COVER_BYTES` and
+ * `sniff` in the backend.
+ */
+export const COVER_TYPES = ["image/png", "image/jpeg", "image/webp", "image/gif"] as const;
+export const MAX_COVER_BYTES = 2 * 1024 * 1024;
+
+/**
+ * The image type a file's first bytes name, or `null` — the backend's `sniff`,
+ * mirrored. A file's `type` comes from its extension, so a text file renamed
+ * `.png` would pass a type check; reading the signature catches it at the
+ * picker instead of as a failed upload after Create.
+ */
+export function sniffCoverType(head: Uint8Array): (typeof COVER_TYPES)[number] | null {
+  const starts = (...bytes: number[]) => bytes.every((b, i) => head[i] === b);
+  const ascii = (text: string, at: number) =>
+    [...text].every((ch, i) => head[at + i] === ch.charCodeAt(0));
+  if (starts(0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a)) return "image/png";
+  if (starts(0xff, 0xd8, 0xff)) return "image/jpeg";
+  if (ascii("GIF87a", 0) || ascii("GIF89a", 0)) return "image/gif";
+  if (ascii("RIFF", 0) && ascii("WEBP", 8)) return "image/webp";
+  return null;
+}
+
+/** The first 12 bytes — enough for every signature `sniffCoverType` knows. */
+export const COVER_SNIFF_BYTES = 12;
+
+/** The backend's slug shape, checked before a slug is put into an API path. */
+export const isPathwaySlug = (value: string) => /^[a-z0-9]+(-[a-z0-9]+)*$/.test(value);

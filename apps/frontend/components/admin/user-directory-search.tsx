@@ -33,6 +33,10 @@ export function UserDirectorySearch({ q, role }: { q: string; role: string }) {
   const [pending, startTransition] = useTransition();
   const formRef = useRef<HTMLFormElement>(null);
   const timer = useRef<number | undefined>(undefined);
+  // The query this component last navigated with. A `q` that matches it is
+  // our own search landing; anything else — Back, Forward, a link — is the
+  // URL changing underneath, and the field must follow it.
+  const sent = useRef<string | null>(null);
 
   function navigate(form: HTMLFormElement, mode: "push" | "replace") {
     window.clearTimeout(timer.current);
@@ -42,18 +46,26 @@ export function UserDirectorySearch({ q, role }: { q: string; role: string }) {
     const nextRole = String(data.get("role") ?? "");
     if (query) next.set("q", query);
     if (nextRole) next.set("role", nextRole);
+    // Only a change of query lands as a new `q`; a role-only change leaves it
+    // as it is, and a remembered value would then be stale.
+    sent.current = query === q ? null : query;
     const href = next.size > 0 ? `${pathname}?${next}` : pathname;
     startTransition(() => router[mode](href, { scroll: false }));
   }
 
   // Back/forward changes `q` without remounting the field (it is deliberately
   // unkeyed, or every search would remount it and steal focus), so bring the
-  // text in line — unless someone is typing in it.
+  // text in line. Not by focus — history navigation usually leaves the field
+  // focused — but by origin: our own search landing is skipped, so text typed
+  // since it was sent survives; any other change wins. Spent on every change:
+  // the router renders only its newest state, so a different `q` means ours
+  // was overtaken (Back before it landed) and will never land.
   useEffect(() => {
+    const own = sent.current === q;
+    sent.current = null;
+    if (own) return;
     const field = formRef.current?.elements.namedItem("q");
-    if (field instanceof HTMLInputElement && document.activeElement !== field) {
-      field.value = q;
-    }
+    if (field instanceof HTMLInputElement) field.value = q;
   }, [q]);
 
   useEffect(() => () => window.clearTimeout(timer.current), []);
@@ -74,7 +86,10 @@ export function UserDirectorySearch({ q, role }: { q: string; role: string }) {
         if (!(field instanceof HTMLInputElement) || field.name !== "q") return;
         window.clearTimeout(timer.current);
         const value = field.value.trim();
-        if (value === q) return;
+        // Against the search in flight, if any: retyping the current query
+        // while another is on its way must still send, or that one lands
+        // under the retyped text.
+        if (value === (sent.current ?? q)) return;
         const form = event.currentTarget;
         if (value.length === 0) navigate(form, "replace");
         else if (value.length >= MIN_QUERY_LENGTH) {

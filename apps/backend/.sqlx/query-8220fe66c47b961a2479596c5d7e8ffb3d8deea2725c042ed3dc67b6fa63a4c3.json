@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE pathways SET cover_url = $2, updated_at = NOW() WHERE slug = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "8220fe66c47b961a2479596c5d7e8ffb3d8deea2725c042ed3dc67b6fa63a4c3"
+}
