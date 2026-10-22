@@ -20,7 +20,7 @@ use crate::models::cohort::{
 use crate::models::enrolment::{
     percent, DeleteEnrolmentsRequest, LearnerPageResponse, LearnerResponse, DROPOUT_RISK_STATUSES,
 };
-use crate::models::user::{PersonOptionResponse, ROLE_INSTRUCTOR};
+use crate::models::user::{PersonOptionResponse, ROLE_FACULTY};
 use crate::services::slug::{candidates, slugify};
 use crate::AppState;
 
@@ -183,8 +183,8 @@ pub async fn get_cohort(
 /// Create a cohort from the dialog.
 ///
 /// The slug is minted from the title (`history` reserved), `published` starts
-/// false, and the faculty must all be instructors — validated against `users`
-/// here, where the fixture validated against a hardcoded list of five.
+/// false, and every picked id must hold the `faculty` role — validated against
+/// `users` here, where the fixture validated against a hardcoded list of five.
 /// Cohort and faculty go in one transaction: a cohort without the faculty the
 /// admin picked would be a half-created thing the dialog reported as done.
 pub async fn create_cohort(
@@ -206,15 +206,15 @@ pub async fn create_cohort(
         return Err(StatusCode::BAD_REQUEST);
     }
 
-    let instructors = sqlx::query_scalar!(
+    let faculty_count = sqlx::query_scalar!(
         r#"SELECT count(*) AS "count!" FROM users WHERE id = ANY($1) AND $2 = ANY(roles)"#,
         &faculty_ids as &[Uuid],
-        ROLE_INSTRUCTOR,
+        ROLE_FACULTY,
     )
     .fetch_one(&state.db)
     .await
     .map_err(db_err)?;
-    if instructors as usize != faculty_ids.len() {
+    if faculty_count as usize != faculty_ids.len() {
         return Err(StatusCode::BAD_REQUEST);
     }
 
@@ -373,7 +373,7 @@ pub async fn remove_cohort_faculty(
     Ok(StatusCode::NO_CONTENT)
 }
 
-/// Every instructor, for the Create Cohort faculty picker. Unpaged: it is a
+/// Every faculty member, for the Create Cohort faculty picker. Unpaged: it is a
 /// picker over the faculty list, not a directory.
 pub async fn list_faculty(
     State(state): State<AppState>,
@@ -382,7 +382,7 @@ pub async fn list_faculty(
     let faculty = sqlx::query_as!(
         PersonOptionResponse,
         "SELECT id, name, email FROM users WHERE $1 = ANY(roles) ORDER BY name, id",
-        ROLE_INSTRUCTOR,
+        ROLE_FACULTY,
     )
     .fetch_all(&state.db)
     .await

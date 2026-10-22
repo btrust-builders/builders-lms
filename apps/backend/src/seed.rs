@@ -99,7 +99,7 @@ use uuid::Uuid;
 use crate::config::Config;
 use crate::handlers::auth::argon2_hash;
 use crate::models::pathway::{MODE_LIVE_COHORT, MODE_SELF_PACED, STATUS_DRAFT, STATUS_PUBLISHED};
-use crate::models::user::{ROLE_ADMIN, ROLE_INSTRUCTOR, ROLE_STUDENT};
+use crate::models::user::{ROLE_ADMIN, ROLE_FACULTY, ROLE_STUDENT};
 
 /// Arbitrary but fixed — any two processes must pick the same number for the
 /// lock to mean anything.
@@ -127,9 +127,9 @@ const SEED_USERS: &[SeedUser] = &[
         has_password: true,
     },
     SeedUser {
-        email: "instructor@example.com",
-        name: "Ivan Instructor",
-        roles: &[ROLE_INSTRUCTOR],
+        email: "faculty@example.com",
+        name: "Fiona Faculty",
+        roles: &[ROLE_FACULTY],
         has_password: true,
     },
     SeedUser {
@@ -1219,8 +1219,8 @@ async fn seed_self_paced_enrolments(tx: &mut sqlx::PgTransaction<'_>) -> Result<
  * Overview tab
  * -------------------------------------------------------------------------- */
 
-/// The five instructors the frontend once hardcoded as faculty slugs, as real
-/// accounts with the `instructor` role.
+/// The five faculty the frontend once hardcoded as slugs, as real accounts
+/// with the `faculty` role.
 ///
 /// `@example.com` for the same reason the learners are: `forgot_password`
 /// resolves by email alone, so seeding a real-looking address would let
@@ -1388,7 +1388,7 @@ const SESSION_TIMEZONE_LABEL: &str = "GMT";
 async fn seed_faculty_users(tx: &mut sqlx::PgTransaction<'_>) -> Result<(), sqlx::Error> {
     let emails: Vec<&str> = SEED_FACULTY.iter().map(|f| f.email).collect();
     let names: Vec<&str> = SEED_FACULTY.iter().map(|f| f.name).collect();
-    let roles = vec![ROLE_INSTRUCTOR.to_string()];
+    let roles = vec![ROLE_FACULTY.to_string()];
 
     let created = sqlx::query_scalar!(
         r#"INSERT INTO users (email, name, roles)

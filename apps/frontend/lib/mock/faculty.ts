@@ -5,9 +5,9 @@ import type { FacultyDashboard } from "@/lib/types/faculty-dashboard";
 
 /**
  * FIXTURE — the faculty dashboard's data until the backend has an
- * instructor-scoped endpoint. Every data route today sits behind
+ * faculty-scoped endpoint. Every data route today sits behind
  * `require_admin` and nothing filters by `cohort_faculty.user_id`, so there is
- * nothing an instructor's token may read; building that is its own change.
+ * nothing a faculty member's token may read; building that is its own change.
  *
  * Copy follows the comp (Figma 13728:147419) with two corrections: "Excercise"
  * is spelled properly, and the ages are real instants run through
@@ -88,8 +88,8 @@ export const getFacultyDashboard = cache(async function getFacultyDashboard(
 });
 
 /**
- * The notices an instructor sees, shaped as `listNotices()` returns them so
- * the swap is to that reader once `GET /notices` admits instructors. Read by
+ * The notices a faculty member sees, shaped as `listNotices()` returns them so
+ * the swap is to that reader once `GET /notices` admits faculty. Read by
  * the dashboard card and by the sidebar badge on every faculty page, which is
  * why it is not part of the dashboard document.
  */

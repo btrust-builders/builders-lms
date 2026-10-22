@@ -4,7 +4,7 @@ use sqlx::FromRow;
 use uuid::Uuid;
 
 pub const ROLE_STUDENT: &str = "student";
-pub const ROLE_INSTRUCTOR: &str = "instructor";
+pub const ROLE_FACULTY: &str = "faculty";
 pub const ROLE_ADMIN: &str = "admin";
 /// Storable since `20261001143428_add_mentor_moderator_roles`, and granting
 /// nothing yet: no gate or screen checks either. The Invite dialog offered
@@ -17,7 +17,7 @@ pub const ROLE_MODERATOR: &str = "moderator";
 /// disagree about a spelling.
 pub const USER_ROLES: [&str; 5] = [
     ROLE_STUDENT,
-    ROLE_INSTRUCTOR,
+    ROLE_FACULTY,
     ROLE_ADMIN,
     ROLE_MENTOR,
     ROLE_MODERATOR,

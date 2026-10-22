@@ -50,17 +50,17 @@ export const NOTICE_KIND_TONES: Record<NoticeKind, BadgeTone> = {
  * `apps/backend/src/models/user.rs`; the type derives from the array so
  * `narrowed()` has something to check a wire value against (lesson 56).
  */
-export const USER_ROLES = ["student", "instructor", "admin", "mentor", "moderator"] as const;
+export const USER_ROLES = ["student", "faculty", "admin", "mentor", "moderator"] as const;
 
 export type UserRole = (typeof USER_ROLES)[number];
 
 /**
- * What each role is called on screen. `instructor` is "Faculty" because that
- * is the design's word; `student` is "Learner" for the same reason.
+ * What each role is called on screen. `student` is "Learner" because that is
+ * the design's word.
  */
 export const USER_ROLE_LABELS: Record<UserRole, string> = {
   student: "Learner",
-  instructor: "Faculty",
+  faculty: "Faculty",
   admin: "Admin",
   mentor: "Mentor",
   moderator: "Moderator",
@@ -74,7 +74,7 @@ export const USER_ROLE_LABELS: Record<UserRole, string> = {
  */
 export const USER_ROLE_TONES: Record<UserRole, BadgeTone> = {
   student: "blue",
-  instructor: "gray",
+  faculty: "gray",
   admin: "primary",
   mentor: "purple",
   moderator: "yellow",
@@ -105,7 +105,7 @@ export const INVITE_MESSAGE_MAX_LENGTH = 1000;
  * put a mode was `users.engagement_mode`, which is marked SUPERSEDED. So both
  * learner chips are one "Learner", and the mode is chosen where the pathway is.
  */
-export const INVITE_ROLES = ["student", "admin", "instructor", "mentor", "moderator"] as const;
+export const INVITE_ROLES = ["student", "admin", "faculty", "mentor", "moderator"] as const;
 
 /**
  * `ChipGroup` takes value/label pairs. For notice types the stored value IS

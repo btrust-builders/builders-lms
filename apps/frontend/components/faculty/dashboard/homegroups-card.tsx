@@ -5,8 +5,8 @@ import { Card, CardHeader } from "@/components/ui/card";
 import type { FacultyDashboard } from "@/lib/types/faculty-dashboard";
 
 /**
- * "Homegroups" — Figma 13728:147707: this instructor's groups, each with its
- * size and a stack of 24px avatars overlapping by 4px.
+ * "Homegroups" — Figma 13728:147707: this faculty member's groups, each with
+ * its size and a stack of 24px avatars overlapping by 4px.
  *
  * Not `GroupMemberAvatars`: that is the admin card's 32px stack with an "add
  * member" button, and nothing here adds anyone. The "+N" counts members beyond

@@ -12,11 +12,11 @@ import type { GroupRow } from "@/lib/types/groups";
  * they are a global, audience-scoped list (`NoticeList`), read on every
  * faculty page by the sidebar badge, not a dashboard figure.
  *
- * Scoped to the signed-in instructor: "my cohorts" means `cohort_faculty` rows
- * for that user once the endpoint exists.
+ * Scoped to the signed-in faculty member: "my cohorts" means `cohort_faculty`
+ * rows for that user once the endpoint exists.
  */
 export interface FacultyDashboard {
-  /** Every cohort this instructor teaches — the badges under the greeting. */
+  /** Every cohort this faculty member teaches — the badges under the greeting. */
   cohorts: Pick<Cohort, "slug" | "title">[];
   /** The cohort the summary card is about. */
   featured: FacultyCohortSummary;
@@ -29,7 +29,7 @@ export type FacultyCohortSummary = Pick<
   Cohort,
   "slug" | "title" | "pathwayTitle" | "startDate" | "endDate" | "status" | "capacityTotal" | "enrolled"
 > & {
-  /** Submissions awaiting this instructor's review. */
+  /** Submissions awaiting this faculty member's review. */
   pendingReviews: number;
   /** Mean `enrolments.progress` across the cohort, 0-100. */
   averageProgress: number;

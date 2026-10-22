@@ -4,20 +4,24 @@ import { redirect } from "next/navigation";
 import { getAuthCookie } from "@/lib/auth";
 import { serverFetch, ApiError } from "@/lib/api-client";
 import type { UserResponse } from "@builders-lms/api-types";
+import type { UserRole } from "@/lib/validation/admin-options";
 
-// The backend constrains roles to student | instructor | admin — see the
-// users_roles_valid constraint in the schema.
-const isAdmin = (user: UserResponse) => user.roles.includes("admin");
-export const isInstructor = (user: UserResponse) => user.roles.includes("instructor");
+// `roles` is `string[]` on the wire, so each literal is checked against
+// USER_ROLES (lib/validation/admin-options.ts, which mirrors the database's
+// users_roles_valid): a renamed or misspelt role is a compile error here, not a
+// gate that silently stops matching.
+const isAdmin = (user: UserResponse) => user.roles.includes("admin" satisfies UserRole);
+export const isFaculty = (user: UserResponse) =>
+  user.roles.includes("faculty" satisfies UserRole);
 
 /**
  * Where a user belongs after signing in. Admins get the admin section;
  * everyone else gets /dashboard. An admin can still visit /dashboard directly —
  * this only decides the default landing page.
  *
- * Instructors need no branch of their own: the faculty app lives under
- * /dashboard, which renders it for an instructor and the student view for
- * everyone else. If a role ever gains a different root, this becomes an
+ * Faculty need no branch of their own: the faculty app lives under
+ * /dashboard, which renders it for faculty and the student view for everyone
+ * else. If a role ever gains a different root, this becomes an
  * ordered list rather than a second ternary, so the precedence is stated
  * rather than implied.
  */
@@ -67,14 +71,14 @@ export async function requireAdmin(): Promise<UserResponse> {
 }
 
 /**
- * As requireUser, but also requires the instructor role.
+ * As requireUser, but also requires the faculty role.
  *
  * Like requireAdmin, call it from every faculty page. /dashboard itself is the
- * exception: it serves students too, so it branches on `isInstructor` instead
+ * exception: it serves students too, so it branches on `isFaculty` instead
  * of redirecting — a student sent to landingPath from there would loop.
  */
 export async function requireFaculty(): Promise<UserResponse> {
   const user = await requireUser();
-  if (!isInstructor(user)) redirect(landingPath(user));
+  if (!isFaculty(user)) redirect(landingPath(user));
   return user;
 }

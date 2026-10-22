@@ -101,7 +101,7 @@ export async function cohortLearnerOptions(slug: string) {
   });
 }
 
-/** Every instructor, for the Create Cohort faculty picker. */
+/** Every faculty member, for the Create Cohort faculty picker. */
 export const listFacultyOptions = cache(async function listFacultyOptions() {
   return serverFetch<PersonOptionResponse[]>("/faculty", { token: await getAuthCookie() });
 });

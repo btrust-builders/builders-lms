@@ -40,8 +40,8 @@ export const createCohortSchema = z
      * is off the subtree is unmounted so nothing is submitted. One fewer field
      * that can disagree with the list beside it.
      */
-    // Instructor `users` ids. That each IS an instructor is the backend's
-    // check, against the real list — the old hardcoded list of five is gone.
+    // `users` ids. That each holds the `faculty` role is the backend's check,
+    // against the real list — the old hardcoded list of five is gone.
     facultyIds: z
       .array(z.uuid("Choose faculty from the list"))
       .max(MAX_FACULTY_PER_COHORT, `Pick at most ${MAX_FACULTY_PER_COHORT} faculty`)

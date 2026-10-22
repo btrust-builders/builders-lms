@@ -24,8 +24,8 @@ import { createCohortSchema } from "@/lib/validation/cohorts";
  * Create Cohort — Figma 12489:74924 / 75054. `POST /cohorts`.
  *
  * The backend mints the slug, starts it unpublished, and checks that every
- * faculty id is an instructor. A missing pathway comes back as a 404 and is
- * put against the pathway field — the only one it can be about.
+ * picked id holds the `faculty` role. A missing pathway comes back as a 404
+ * and is put against the pathway field — the only one it can be about.
  */
 export async function createCohort(
   _prevState: ActionState,

@@ -15,7 +15,7 @@ import type { UserResponse } from "@builders-lms/api-types";
  * Faculty dashboard — Figma "Faculty Dashboard > Dashboard" (13728:147419).
  *
  * Every figure is a FIXTURE (lib/mock/faculty.ts) until the backend grows an
- * instructor-scoped endpoint; the greeting and the sidebar account are the only
+ * faculty-scoped endpoint; the greeting and the sidebar account are the only
  * real data. The layout is the admin dashboard's: a full-width cohort card,
  * then a 735/360 split.
  *

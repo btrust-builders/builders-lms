@@ -23,10 +23,10 @@ import type { PersonOptionResponse } from "@builders-lms/api-types";
  * The comp draws square checkboxes, `Checkbox` already gives the Square /
  * CheckSquare swap, keyboard activation and the focus ring, and a checkbox
  * group has no keyboard model to get subtly wrong. The trade: Tab steps through
- * every row. With a handful of instructors that is right; past ~20 it would
+ * every row. With a handful of faculty that is right; past ~20 it would
  * want a listbox.
  *
- * The options are real instructor accounts, passed in as a prop from the page,
+ * The options are real faculty accounts, passed in as a prop from the page,
  * which fetched them — a client component cannot call the API.
  *
  * This opens from inside a `<dialog>`, so both are in the top layer. Verified
@@ -38,7 +38,7 @@ export function FacultyPicker({
   selected,
   onChange,
 }: {
-  /** Instructors, from `GET /faculty` — threaded from the page. */
+  /** Faculty, from `GET /faculty` — threaded from the page. */
   options: readonly PersonOptionResponse[];
   selected: readonly string[];
   onChange: (ids: string[]) => void;

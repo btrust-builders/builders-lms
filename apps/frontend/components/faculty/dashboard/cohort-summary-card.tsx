@@ -12,7 +12,7 @@ import {
   type CohortStatus,
 } from "@/lib/validation/cohort-options";
 
-/** The comp's word for a live cohort, from the instructor's side of it. */
+/** The comp's word for a live cohort, from the faculty member's side of it. */
 const STATUS_LABEL: Record<CohortStatus, string> = {
   ...COHORT_STATUS_LABELS,
   live: "Active Cohort",

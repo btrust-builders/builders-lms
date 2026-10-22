@@ -6,7 +6,7 @@ import type { ReviewQueueItem } from "@/lib/types/faculty-dashboard";
 
 /**
  * "Active Submission Review Queue" — Figma 13728:147523: the oldest work
- * waiting on this instructor, newest first.
+ * waiting on this faculty member, newest first.
  *
  * The header badge counts every pending submission (`pendingReviews`), not the rows
  * shown — the comp draws five rows under "20 pending".

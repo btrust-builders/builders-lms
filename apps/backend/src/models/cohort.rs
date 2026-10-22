@@ -82,7 +82,7 @@ pub struct CohortDetailResponse {
     pub suspended: i32,
 }
 
-/// What Create Cohort sends. `facultyIds` are `users` ids of instructors; the
+/// What Create Cohort sends. `facultyIds` are `users` ids of faculty; the
 /// slug is minted server-side and `published` starts false.
 #[derive(Debug, Deserialize, ts_rs::TS)]
 #[serde(rename_all = "camelCase")]

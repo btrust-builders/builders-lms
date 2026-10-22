@@ -23,7 +23,7 @@ export function firstName(name: string) {
  * back to the raw value rather than pretending an unknown role is a member.
  */
 export function adminDisplayRole(roles: readonly string[]) {
-  if (roles.includes("admin")) return "Super Admin";
+  if (roles.includes("admin" satisfies UserRole)) return "Super Admin";
   const role = primaryRole(roles);
   return role ? USER_ROLE_LABELS[role] : (roles[0] ?? "Member");
 }
@@ -33,7 +33,7 @@ export function adminDisplayRole(roles: readonly string[]) {
  * is also a student — and the pill names the one that says most about what
  * they do here.
  */
-const ROLE_PRECEDENCE: readonly UserRole[] = ["admin", "instructor", "mentor", "moderator", "student"];
+const ROLE_PRECEDENCE: readonly UserRole[] = ["admin", "faculty", "mentor", "moderator", "student"];
 
 /** The highest-ranked role a person holds, or `null` for none we know. */
 export const primaryRole = (roles: readonly string[]): UserRole | null =>
