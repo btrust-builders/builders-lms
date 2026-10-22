@@ -8,7 +8,7 @@ import type { GroupRow } from "@/lib/types/groups";
 /**
  * The block above the roster on the group detail page — Figma 12489:91120.
  *
- * Supplies the page's `<h1>`, because `AdminTopbar` renders none in `back`
+ * Supplies the page's `<h1>`, because `AppTopbar` renders none in `back`
  * mode. The pencil is drawn and disabled: no edit-group surface exists.
  */
 export function GroupHeader({ group, memberCount }: { group: GroupRow; memberCount: number }) {

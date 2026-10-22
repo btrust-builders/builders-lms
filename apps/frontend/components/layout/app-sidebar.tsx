@@ -1,42 +1,27 @@
 import Link from "next/link";
-import { Suspense } from "react";
 import { logout } from "@/app/actions/auth";
 import { Logo, LogoMark } from "@/components/brand/logo";
-import {
-  Announcement02,
-  Award01,
-  BarChartSquare02,
-  BookClosed,
-  BookOpen01,
-  CoinsHand,
-  Folder,
-  HelpCircle,
-  LogOut,
-  PieChart02,
-  PuzzlePiece01,
-  Settings01,
-  Users01,
-  type IconProps,
-} from "@/components/icons";
+import { HelpCircle, LogOut, Settings01, type IconProps } from "@/components/icons";
 import { Avatar } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Tooltip } from "@/components/ui/tooltip";
-import { listNotices } from "@/lib/api/notices";
+import { adminDisplayRole } from "@/lib/admin-display";
 import { cn } from "@/lib/utils";
 
 /**
- * Admin sidebar — Figma "LMS Navigation" (component 11990:33010, instanced on
- * every admin frame as 12489:71504).
+ * The signed-in app's sidebar — Figma "LMS Navigation" (component 11990:33010),
+ * instanced on every admin frame as 12489:71504 and on every faculty frame as
+ * 13728:147420. The two roles draw the same component with a different item
+ * list, so the list is a prop and everything else lives here.
  *
  * 265px on a #171717 field. Items are 20px icons with a 14px label; the active
- * one fills Brand/Secondary/800. Three labelled groups, then a pinned footer of
+ * one fills Brand/Secondary/800. Labelled groups, then a pinned footer of
  * Support / Settings / Logout above the signed-in account.
  *
- * Dashboard, Users, Pathways, Cohorts and Groups are real routes. The other
- * seven are rendered exactly as drawn but as plain spans — the design shows the
- * finished product, and linking them would only produce 404s. `NavItem` takes
- * an optional `href` precisely so adding a page later is a one-line change
- * here.
+ * An entry without an `href` is rendered exactly as drawn but as a plain span —
+ * the design shows the finished product, and linking an unbuilt page would only
+ * produce a 404. `NavEntry.href` is optional precisely so adding a page later is
+ * a one-line change in the caller's list.
  *
  * Below `xl` (1280px) it collapses to an 80px rail of icons — our call, not a
  * drawn state: the design is 1440 wide, and on a smaller laptop 265px of
@@ -49,7 +34,7 @@ import { cn } from "@/lib/utils";
  * - any touch screen (`any-pointer: coarse`), where nothing hovers: a caption
  *   under each icon, like a mobile tab bar.
  */
-interface NavEntry {
+export interface NavEntry {
   label: string;
   icon: React.ComponentType<IconProps>;
   href?: string;
@@ -63,72 +48,29 @@ interface NavEntry {
   badge?: React.ReactNode;
 }
 
-// A label, so it has nothing to say in the rail.
-const UPCOMING = (
+export interface NavGroup {
+  heading: string;
+  items: NavEntry[];
+}
+
+/** The "Upcoming" marker. A label, so it has nothing to say in the rail. */
+export const UPCOMING = (
   <Badge tone="dark" className="hidden shrink-0 xl:inline-flex">
     Upcoming
   </Badge>
 );
 
 /**
- * The Notices & Events badge: notices posted in the last seven days, counted
- * by the backend. The comp draws 5 and never says of what; there is no
- * read/unread state to count unread by, and every notice ever posted only
- * grows. Raised with the designer.
- *
- * Its own async component inside a `<Suspense>`, so the count STREAMS in
- * after the page rather than holding it up: AdminShell renders below each
- * page's own fetches, and awaiting the count there made every admin page
- * wait one more round trip for one integer. On the notices page and the
- * dashboard `listNotices` is already cached, so it costs nothing. Omitted,
- * not zero, when the count could not be fetched.
+ * A count beside a nav item — the Notices & Events "5". In the rail it is pinned
+ * to the icon's corner; inline beside the label at `xl`.
  */
-async function NoticeBadge() {
-  const list = await listNotices().catch(() => null);
-  return list ? (
-    // In the rail, pinned to the icon's corner; inline beside the label at `xl`.
+export function NavCount({ children }: { children: React.ReactNode }) {
+  return (
     <Badge tone="gray" className="absolute top-0 right-0.5 shrink-0 xl:static">
-      {list.recent}
+      {children}
     </Badge>
-  ) : null;
+  );
 }
-
-const GROUPS: { heading: string; items: NavEntry[] }[] = [
-    {
-      heading: "CORE",
-      items: [
-        { label: "Dashboard", icon: BarChartSquare02, href: "/admin", match: "exact" },
-        { label: "Users", icon: Users01, href: "/admin/users" },
-        { label: "Pathways", icon: BookOpen01, href: "/admin/pathways" },
-        { label: "Cohorts", icon: Award01, href: "/admin/cohorts" },
-        { label: "Groups", icon: Folder, href: "/admin/groups" },
-      ],
-    },
-    {
-      heading: "ENGAGEMENT",
-      items: [
-        {
-          label: "Notices & Events",
-          icon: Announcement02,
-          href: "/admin/notices",
-          badge: (
-            <Suspense fallback={null}>
-              <NoticeBadge />
-            </Suspense>
-          ),
-        },
-        { label: "Community", icon: CoinsHand, badge: UPCOMING },
-        { label: "Resources", icon: BookClosed, badge: UPCOMING },
-      ],
-    },
-    {
-      heading: "INSIGHTS & TOOLS",
-      items: [
-        { label: "Analytics", icon: PieChart02, href: "/admin/analytics" },
-        { label: "Integrations", icon: PuzzlePiece01, href: "/admin/integrations" },
-      ],
-    },
-];
 
 // The touch rail's captions need the width: its item and container padding
 // drop to 4px, leaving ~70px for a 10px caption.
@@ -146,8 +88,9 @@ const RAIL_TOOLTIP_MEDIA = "(width < 80rem) and (not (any-pointer: coarse))";
 
 /**
  * A section stays lit on its own sub-routes — `/admin/pathways/[id]` must keep
- * Pathways highlighted — so `prefix` is the default. Dashboard opts out, since
- * `/admin` prefixes every other route and would otherwise never go dark.
+ * Pathways highlighted — so `prefix` is the default. A section root opts out,
+ * since `/admin` prefixes every other admin route and would otherwise never go
+ * dark.
  */
 function isActive(entry: NavEntry, pathname: string) {
   const { href, match = "prefix" } = entry;
@@ -223,19 +166,24 @@ function NavItem({ entry, active }: { entry: NavEntry; active: boolean }) {
   );
 }
 
-export interface AdminSidebarProps {
+export interface AppSidebarProps {
+  /** The nav landmark's accessible name — "Admin", "Faculty". */
+  label: string;
+  groups: readonly NavGroup[];
   /** Pathname of the current page, for the active state. */
   pathname: string;
-  user: { name: string; role: string };
+  /** The signed-in account; the role line under the name is derived here. */
+  user: { name: string; roles: readonly string[] };
 }
 
-export function AdminSidebar({ pathname, user }: AdminSidebarProps) {
+export function AppSidebar({ label, groups, pathname, user }: AppSidebarProps) {
+  const role = adminDisplayRole(user.roles);
   return (
-    /* `overflow-y-auto` because AdminShell caps this at viewport height: on a
-       short window the three groups, the footer links and the account block
+    /* `overflow-y-auto` because AppFrame caps this at viewport height: on a
+       short window the groups, the footer links and the account block
        together exceed it, and Logout would otherwise be unreachable. */
     <nav
-      aria-label="Admin"
+      aria-label={label}
       className="flex w-20 shrink-0 flex-col justify-between overflow-y-auto border-r border-primary-950 bg-primary-800 xl:w-[265px]"
     >
       <div className="flex flex-col gap-6 pt-8">
@@ -244,7 +192,7 @@ export function AdminSidebar({ pathname, user }: AdminSidebarProps) {
           <LogoMark className="xl:hidden" />
         </div>
         <div className="flex flex-col gap-6 px-4 any-pointer-coarse:max-xl:px-1">
-          {GROUPS.map((group) => (
+          {groups.map((group) => (
             <div key={group.heading} className="flex flex-col gap-2">
               <h2 className="sr-only text-xs text-gray-300 xl:not-sr-only">{group.heading}</h2>
               {group.items.map((entry) => (
@@ -280,12 +228,12 @@ export function AdminSidebar({ pathname, user }: AdminSidebarProps) {
             block would otherwise have no text at all. Hover-only tooltip: the
             block is not focusable, and should not be made so for a tooltip. */}
         <div className="border-t border-gray-600 pt-6">
-          <Tooltip label={`${user.name} · ${user.role}`} media={RAIL_TOOLTIP_MEDIA}>
+          <Tooltip label={`${user.name} · ${role}`} media={RAIL_TOOLTIP_MEDIA}>
             <div className="flex items-center justify-center gap-3 xl:justify-start xl:pl-2">
               <Avatar name={user.name} />
               <div className="sr-only min-w-0 xl:not-sr-only">
                 <p className="truncate text-sm font-semibold text-gray-100">{user.name}</p>
-                <p className="truncate text-sm text-gray-300">{user.role}</p>
+                <p className="truncate text-sm text-gray-300">{role}</p>
               </div>
             </div>
           </Tooltip>

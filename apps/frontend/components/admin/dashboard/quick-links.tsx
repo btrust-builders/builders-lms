@@ -3,7 +3,7 @@ import { Award01, BookOpen01, PieChart02, UserPlus02, type IconProps } from "@/c
 import { Card, CardHeader } from "@/components/ui/card";
 import { plural } from "@/lib/analytics-display";
 import type { CohortList } from "@/lib/api/cohorts";
-import { TONES } from "@/components/ui/stat-card";
+import { IconChip } from "@/components/ui/stat-card";
 import { cn } from "@/lib/utils";
 
 /**
@@ -59,12 +59,10 @@ function links(cohorts: CohortList["counts"] | null): QuickLink[] {
 }
 
 function Tile({ link }: { link: QuickLink }) {
-  const { title, caption, icon: Icon, tone } = link;
+  const { title, caption, icon, tone } = link;
   const body = (
     <>
-      <span className={cn("flex size-10 items-center justify-center rounded-full", TONES[tone])}>
-        <Icon />
-      </span>
+      <IconChip icon={icon} tone={tone} />
       <span className="flex flex-col gap-1">
         <span className="text-sm font-medium text-gray-900">{title}</span>
         <span className="text-xs text-gray-500">{caption}</span>

@@ -41,7 +41,7 @@ export function GroupCard({ group }: { group: GroupRow }) {
         <div className="flex items-center justify-between gap-2">
           <GroupMemberAvatars members={members} total={memberCount} groupName={name} />
           <div className="flex shrink-0 items-center gap-3.5">
-            <Button variant="ghost" size="sm" disabled className="px-0 text-secondary-500">
+            <Button variant="link" size="sm" disabled className="px-0">
               Auto-assign
             </Button>
             <Link

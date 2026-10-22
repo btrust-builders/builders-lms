@@ -8,14 +8,18 @@ import type { UserResponse } from "@builders-lms/api-types";
 // The backend constrains roles to student | instructor | admin — see the
 // users_roles_valid constraint in the schema.
 const isAdmin = (user: UserResponse) => user.roles.includes("admin");
+export const isInstructor = (user: UserResponse) => user.roles.includes("instructor");
 
 /**
  * Where a user belongs after signing in. Admins get the admin section;
- * everyone else gets the ordinary dashboard. An admin can still visit
- * /dashboard directly — this only decides the default landing page.
+ * everyone else gets /dashboard. An admin can still visit /dashboard directly —
+ * this only decides the default landing page.
  *
- * When instructor gains a section this becomes an ordered list rather than a
- * second ternary, so the precedence is stated rather than implied.
+ * Instructors need no branch of their own: the faculty app lives under
+ * /dashboard, which renders it for an instructor and the student view for
+ * everyone else. If a role ever gains a different root, this becomes an
+ * ordered list rather than a second ternary, so the precedence is stated
+ * rather than implied.
  */
 export const landingPath = (user: UserResponse) =>
   isAdmin(user) ? "/admin" : "/dashboard";
@@ -59,5 +63,18 @@ export async function requireAdmin(): Promise<UserResponse> {
   // Not an error page: a signed-in non-admin simply has no business here, so
   // send them wherever they do belong.
   if (!isAdmin(user)) redirect(landingPath(user));
+  return user;
+}
+
+/**
+ * As requireUser, but also requires the instructor role.
+ *
+ * Like requireAdmin, call it from every faculty page. /dashboard itself is the
+ * exception: it serves students too, so it branches on `isInstructor` instead
+ * of redirecting — a student sent to landingPath from there would loop.
+ */
+export async function requireFaculty(): Promise<UserResponse> {
+  const user = await requireUser();
+  if (!isInstructor(user)) redirect(landingPath(user));
   return user;
 }

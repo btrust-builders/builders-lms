@@ -1,4 +1,4 @@
-import { utc } from "@/lib/date";
+import { isoToday, utc } from "@/lib/date";
 
 /**
  * A cohort's display range. Its STATUS used to be derived here too; the
@@ -26,4 +26,19 @@ export function dateRangeLabel(startDate: string, endDate: string) {
   return startYear === endYear
     ? `${start} - ${end}, ${endYear}`
     : `${start}, ${startYear} - ${end}, ${endYear}`;
+}
+
+/**
+ * Which week of its run a cohort is in on `today`, 1-based — the faculty
+ * card's "Current week: 5". Only meaningful for a live cohort; callers ask
+ * `status` for that rather than re-deriving it here, because status is the
+ * backend's call (see `Cohort.status`).
+ *
+ * Derived rather than stored for the same reason status is: a stored week is
+ * wrong by Monday. Counted between UTC midnights, so it cannot slip a day in a
+ * negative-offset zone.
+ */
+export function currentWeek(startDate: string, today: string = isoToday()) {
+  const days = (utc(today).getTime() - utc(startDate).getTime()) / 86_400_000;
+  return Math.floor(days / 7) + 1;
 }

@@ -19,7 +19,7 @@ export function IntegrationSettings({ name }: { name: string }) {
       <div className="flex items-center justify-between gap-2">
         <h4 className="text-xs font-semibold text-gray-400">SETTINGS</h4>
         <div className="flex items-center gap-1">
-          <Button variant="ghost" size="sm" disabled className="px-0 text-secondary-500">
+          <Button variant="link" size="sm" disabled className="px-0">
             View
           </Button>
           <Button variant="ghost" size="icon-sm" disabled aria-label={`Edit ${name} settings`}>

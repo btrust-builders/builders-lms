@@ -17,7 +17,7 @@ export function IntegrationActivity({ entries }: { entries: ActivityEntry[] }) {
     <div className="flex min-w-0 flex-1 flex-col gap-2 border-l border-gray-200 pl-6">
       <div className="flex items-center justify-between gap-2">
         <h4 className="text-xs font-semibold text-gray-400">ACTIVITY</h4>
-        <Button variant="ghost" size="sm" disabled className="px-0 text-secondary-500">
+        <Button variant="link" size="sm" disabled className="px-0">
           View
         </Button>
       </div>

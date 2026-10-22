@@ -51,7 +51,7 @@ export type UploadPlaceholderProps = Pick<UploadDropzoneFaceProps, "icon" | "cta
  * An upload dropzone, drawn as designed and inert.
  *
  * The content editor's media blocks have no upload endpoint — only pathway
- * covers do — so this follows the rule set out in admin-topbar.tsx: a control
+ * covers do — so this follows the rule set out in app-topbar.tsx: a control
  * the design draws but nothing implements is rendered as drawn and made inert,
  * never left as a focusable dead end. Deliberately not an `<input type="file">`
  * at all, so there is nothing to accept a file that would then be dropped.

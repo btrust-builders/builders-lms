@@ -33,7 +33,7 @@ export interface SearchFilterRowProps {
  * directory, the Pathways index and the pathway Learners tab all draw it
  * identically (Figma 12489:72128, 12489:72302, 12489:90228).
  *
- * Disabled by default — most lists have no search endpoint behind them. That follows the rule set in admin-topbar.tsx: a control the design
+ * Disabled by default — most lists have no search endpoint behind them. That follows the rule set in app-topbar.tsx: a control the design
  * draws but nothing implements is rendered as drawn and marked `disabled`, so
  * it never becomes a focusable dead end.
  */

@@ -715,3 +715,76 @@ export function VideoRecorder24(props: IconProps) {
     </Icon>
   );
 }
+
+/*
+ * The faculty set — "Faculty Dashboard" (13728:147418). Each glyph keeps the
+ * grid and stroke its own export carries (lesson 37): the sidebar's two are
+ * 20-grid at 2px like the admin nav, the metric and quick-link chips are
+ * 20-grid at 1.667, and the guideline tick is the 24-grid master.
+ */
+
+/** Untitled UI `file-attachment-02` (11711:86570) — the Submissions nav item. */
+export function FileAttachment02(props: IconProps) {
+  return (
+    <Icon20 {...props}>
+      <path d="M10.42 1.67H12.67C14.07 1.67 14.77 1.67 15.3 1.94C15.77 2.18 16.15 2.56 16.39 3.03C16.67 3.57 16.67 4.27 16.67 5.67V14.33C16.67 15.73 16.67 16.43 16.39 16.97C16.15 17.44 15.77 17.82 15.3 18.06C14.77 18.33 14.07 18.33 12.67 18.33H7.33C5.93 18.33 5.23 18.33 4.7 18.06C4.23 17.82 3.85 17.44 3.61 16.97C3.33 16.43 3.33 15.73 3.33 14.33V13.75M13.33 10.83H9.58M13.33 7.5H10.42M13.33 14.17H6.67M5 8.33V3.75C5 3.06 5.56 2.5 6.25 2.5C6.94 2.5 7.5 3.06 7.5 3.75V8.33C7.5 9.71 6.38 10.83 5 10.83C3.62 10.83 2.5 9.71 2.5 8.33V5" />
+    </Icon20>
+  );
+}
+
+/** Untitled UI `message-text-square-02` (11711:85429) — the Messages nav item. */
+export function MessageTextSquare02(props: IconProps) {
+  return (
+    <Icon20 {...props}>
+      <path d="M5.83 7.08H10M5.83 10H12.5M5.83 15V16.95C5.83 17.39 5.83 17.61 5.92 17.73C6 17.83 6.12 17.88 6.25 17.88C6.4 17.88 6.57 17.74 6.92 17.47L8.9 15.88C9.31 15.55 9.51 15.39 9.74 15.27C9.94 15.17 10.15 15.1 10.37 15.05C10.62 15 10.88 15 11.4 15H13.5C14.9 15 15.6 15 16.14 14.73C16.61 14.49 16.99 14.11 17.23 13.63C17.5 13.1 17.5 12.4 17.5 11V6.5C17.5 5.1 17.5 4.4 17.23 3.87C16.99 3.39 16.61 3.01 16.14 2.77C15.6 2.5 14.9 2.5 13.5 2.5H6.5C5.1 2.5 4.4 2.5 3.87 2.77C3.39 3.01 3.01 3.39 2.77 3.87C2.5 4.4 2.5 5.1 2.5 6.5V11.67C2.5 12.44 2.5 12.83 2.59 13.15C2.82 14.01 3.49 14.68 4.35 14.91C4.67 15 5.06 15 5.83 15Z" />
+    </Icon20>
+  );
+}
+
+/** Untitled UI `file-question-02` (11711:86551) — "Submissions Pending Review". */
+export function FileQuestion02(props: IconProps) {
+  return (
+    <Icon20 strokeWidth={1.66667} {...props}>
+      <path d="M16.67 7.92V5.67C16.67 4.27 16.67 3.57 16.39 3.03C16.15 2.56 15.77 2.18 15.3 1.94C14.77 1.67 14.07 1.67 12.67 1.67H7.33C5.93 1.67 5.23 1.67 4.7 1.94C4.23 2.18 3.85 2.56 3.61 3.03C3.33 3.57 3.33 4.27 3.33 5.67V14.33C3.33 15.73 3.33 16.43 3.61 16.97C3.85 17.44 4.23 17.82 4.7 18.06C5.23 18.33 5.93 18.33 7.33 18.33H11.67M11.67 9.17H6.67M8.33 12.5H6.67M13.33 5.83H6.67M13.75 12.5C13.9 12.08 14.19 11.73 14.57 11.51C14.95 11.28 15.4 11.2 15.83 11.28C16.27 11.35 16.67 11.58 16.95 11.92C17.24 12.26 17.39 12.68 17.39 13.13C17.39 14.38 15.52 15 15.52 15M15.54 17.5H15.55" />
+    </Icon20>
+  );
+}
+
+/** Untitled UI `loading-02` (11711:87836) — "Average Progress". */
+export function Loading02(props: IconProps) {
+  return (
+    <Icon20 strokeWidth={1.66667} {...props}>
+      <path d="M10 1.67V5M10 15V18.33M5 10H1.67M18.33 10H15M15.9 15.9L13.54 13.54M15.9 4.17L13.54 6.52M4.1 15.9L6.46 13.54M4.1 4.17L6.46 6.52" />
+    </Icon20>
+  );
+}
+
+/**
+ * Untitled UI `trophy-01` (11711:84381) — the leaderboard's rank glyph. The
+ * export is cropped to its 18.33 ink box; re-seated by the 0.83 it lost on
+ * each side.
+ */
+export function Trophy01(props: IconProps) {
+  return (
+    <Icon20 strokeWidth={1.66667} {...props}>
+      <g transform="translate(0.8333 0.8333)">
+        <path d="M9.17 11.67C6.41 11.67 4.17 9.43 4.17 6.67V2.04C4.17 1.69 4.17 1.52 4.22 1.38C4.3 1.15 4.48 0.97 4.72 0.88C4.85 0.83 5.03 0.83 5.37 0.83H12.96C13.31 0.83 13.48 0.83 13.62 0.88C13.85 0.97 14.03 1.15 14.12 1.38C14.17 1.52 14.17 1.69 14.17 2.04V6.67C14.17 9.43 11.93 11.67 9.17 11.67ZM9.17 11.67V14.17M14.17 2.5H16.25C16.64 2.5 16.83 2.5 16.99 2.56C17.19 2.65 17.35 2.81 17.44 3.01C17.5 3.17 17.5 3.36 17.5 3.75V4.17C17.5 4.94 17.5 5.33 17.41 5.65C17.18 6.51 16.51 7.18 15.65 7.42C15.33 7.5 14.94 7.5 14.17 7.5M4.17 2.5H2.08C1.7 2.5 1.5 2.5 1.35 2.56C1.14 2.65 0.98 2.81 0.9 3.01C0.83 3.17 0.83 3.36 0.83 3.75V4.17C0.83 4.94 0.83 5.33 0.92 5.65C1.15 6.51 1.82 7.18 2.69 7.42C3 7.5 3.39 7.5 4.17 7.5M5.37 17.5H12.96C13.17 17.5 13.33 17.33 13.33 17.13C13.33 15.49 12.01 14.17 10.37 14.17H7.96C6.33 14.17 5 15.49 5 17.13C5 17.33 5.17 17.5 5.37 17.5Z" />
+      </g>
+    </Icon20>
+  );
+}
+
+/**
+ * Untitled UI `check` (11711:87805) — the stroked tick on the review
+ * guidelines. Not `Check` above, which is the stepper's filled tick. The export
+ * is cropped to 18x13; re-seated onto the 24 grid it was drawn on.
+ */
+export function CheckLine(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <g transform="translate(3 5)">
+        <path d="M17 1L6 12L1 7" />
+      </g>
+    </Icon>
+  );
+}

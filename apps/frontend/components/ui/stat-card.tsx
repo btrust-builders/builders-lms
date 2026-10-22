@@ -19,7 +19,7 @@ import { cn } from "@/lib/utils";
  * reason it is a separate export rather than `icon?: never` on `StatCard` is the
  * paragraph above — an optional icon would put a layout branch in both.
  */
-export type StatTone = "blue" | "green" | "teal" | "red" | "yellow";
+export type StatTone = "blue" | "green" | "teal" | "red" | "yellow" | "primary";
 
 /** Icon chip fills. The design tints the chip, never the card. */
 export const TONES: Record<StatTone, string> = {
@@ -28,7 +28,46 @@ export const TONES: Record<StatTone, string> = {
   teal: "bg-accent-25 text-accent-500",
   red: "bg-red-50 text-red-500",
   yellow: "bg-yellow-50 text-yellow-500",
+  // Brand/Primary/500 on /25 — the faculty "View Cohort Analytics" link.
+  // Named for the ramp, as `BadgeTone` names the same tint.
+  primary: "bg-primary-25 text-primary-500",
 };
+
+/**
+ * The tinted circle every metric tile and quick link draws its glyph in: 40px
+ * by default, 28px on `AlertCard`.
+ */
+export function IconChip({
+  icon: Icon,
+  tone,
+  className,
+}: {
+  icon: React.ComponentType<IconProps>;
+  tone: StatTone;
+  className?: string;
+}) {
+  return (
+    <span
+      className={cn(
+        "flex size-10 shrink-0 items-center justify-center rounded-full",
+        TONES[tone],
+        className,
+      )}
+    >
+      <Icon />
+    </span>
+  );
+}
+
+/** The 30px figure's colour, shared by `StatCard` and `FigureCard`. */
+const VALUE_TONES = {
+  default: "text-gray-900",
+  /** The faculty "Submissions Pending Review" figure, Yellow/600. */
+  warning: "text-yellow-600",
+  /** Suspended Learners. */
+  danger: "text-red-500",
+};
+export type ValueTone = keyof typeof VALUE_TONES;
 
 export interface StatCardProps {
   label: string;
@@ -42,6 +81,7 @@ export interface StatCardProps {
   caption?: string;
   icon: React.ComponentType<IconProps>;
   tone?: StatTone;
+  valueTone?: ValueTone;
 }
 
 export function StatCard({
@@ -49,8 +89,9 @@ export function StatCard({
   value,
   change,
   caption,
-  icon: Icon,
+  icon,
   tone = "blue",
+  valueTone = "default",
 }: StatCardProps) {
   const down = change?.direction === "down";
   const Trend = down ? TrendDown01 : TrendUp01;
@@ -58,18 +99,11 @@ export function StatCard({
     <Card className="flex flex-col gap-4 border-gray-100 p-4">
       <div className="flex items-center gap-2">
         <p className="min-w-0 flex-1 text-sm text-gray-900">{label}</p>
-        <span
-          className={cn(
-            "flex size-10 shrink-0 items-center justify-center rounded-full",
-            TONES[tone],
-          )}
-        >
-          <Icon />
-        </span>
+        <IconChip icon={icon} tone={tone} />
       </div>
       <div className="flex flex-col gap-1">
         <div className="flex items-end gap-3">
-          <p className="font-display text-display-sm text-gray-900">{value}</p>
+          <p className={cn("font-display text-display-sm", VALUE_TONES[valueTone])}>{value}</p>
           {change ? (
             // pb-[3px] in the design — the delta sits on the figure's baseline,
             // not on the bottom of its line box.
@@ -97,18 +131,11 @@ export interface AlertCardProps {
   tone?: StatTone;
 }
 
-export function AlertCard({ label, value, caption, icon: Icon, tone = "red" }: AlertCardProps) {
+export function AlertCard({ label, value, caption, icon, tone = "red" }: AlertCardProps) {
   return (
     <Card className="flex flex-col gap-3 border-gray-100 p-4">
       <div className="flex items-center gap-2">
-        <span
-          className={cn(
-            "flex size-7 shrink-0 items-center justify-center rounded-full",
-            TONES[tone],
-          )}
-        >
-          <Icon />
-        </span>
+        <IconChip icon={icon} tone={tone} className="size-7" />
         <p className="text-sm whitespace-nowrap text-gray-900">{label}</p>
         {/* Figma strokes this one Brand/Primary/50 rather than a gray. */}
         <InfoCircle className="shrink-0 text-primary-50" />
@@ -129,7 +156,7 @@ export interface FigureCardProps {
   /** The cohort's "learners at risk" caption is red. */
   captionTone?: "muted" | "danger";
   /** Suspended Learners draws the figure itself red. */
-  valueTone?: "default" | "danger";
+  valueTone?: ValueTone;
 }
 
 /**
@@ -147,14 +174,7 @@ export function FigureCard({
   return (
     <Card className="flex flex-col gap-1 border-gray-100 p-4">
       <p className="text-sm text-gray-900">{label}</p>
-      <p
-        className={cn(
-          "font-display text-display-sm",
-          valueTone === "danger" ? "text-red-500" : "text-gray-900",
-        )}
-      >
-        {value}
-      </p>
+      <p className={cn("font-display text-display-sm", VALUE_TONES[valueTone])}>{value}</p>
       {caption ? (
         <p className={cn("text-xs", captionTone === "danger" ? "text-red-500" : "text-gray-400")}>
           {caption}

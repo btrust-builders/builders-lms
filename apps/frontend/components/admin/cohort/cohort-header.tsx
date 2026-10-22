@@ -9,7 +9,7 @@ import { COHORT_STATUS_LABELS, COHORT_STATUS_TONES } from "@/lib/validation/coho
 /**
  * The block above the KPI row on the cohort detail page — Figma 12489:90473.
  *
- * Supplies the page's `<h1>`, because `AdminTopbar` renders none in `back` mode.
+ * Supplies the page's `<h1>`, because `AppTopbar` renders none in `back` mode.
  *
  * Unlike the pathway header there is no publish caret beside the switch: the
  * comp does not draw one, which also sidesteps the switch-plus-menu duplication

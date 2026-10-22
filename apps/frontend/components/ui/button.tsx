@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { cn } from "@/lib/utils";
 
-export type ButtonVariant = "primary" | "secondary" | "brand" | "danger" | "ghost";
+export type ButtonVariant = "primary" | "secondary" | "brand" | "danger" | "ghost" | "link";
 
 const VARIANTS: Record<ButtonVariant, string> = {
   primary:
@@ -21,6 +21,11 @@ const VARIANTS: Record<ButtonVariant, string> = {
   // through Button rather than a bare <button> so they keep the focus ring and
   // the disabled dimming every other control has.
   ghost: "border-transparent bg-transparent text-gray-400 hover:bg-gray-50 hover:text-gray-600",
+  // A text action in the brand secondary — "View all", "Manage", "Auto-assign",
+  // drawn as links but with no destination yet, so they are disabled buttons.
+  // Underlines on hover like `TextLink`, rather than inheriting ghost's gray
+  // fill the moment one is enabled.
+  link: "border-transparent bg-transparent text-secondary-500 hover:underline",
 };
 
 /**
@@ -34,7 +39,7 @@ const VARIANTS: Record<ButtonVariant, string> = {
  * As with the border note below, each height is explicit rather than derived
  * from padding.
  */
-export type ButtonSize = "sm" | "md" | "lg" | "icon" | "icon-sm";
+export type ButtonSize = "sm" | "md" | "lg" | "icon" | "icon-sm" | "inline";
 
 const SIZES: Record<ButtonSize, string> = {
   sm: "h-10 px-4 text-sm leading-5",
@@ -42,6 +47,9 @@ const SIZES: Record<ButtonSize, string> = {
   lg: "h-12 px-5 text-base leading-6",
   icon: "size-10 text-sm leading-5",
   "icon-sm": "size-8 text-sm leading-5",
+  // Text height, no padding: a `link` sitting on a 28px card-title row, where
+  // the 40px `sm` box would make the row taller than drawn.
+  inline: "h-auto px-0 text-sm leading-5",
 };
 
 export function buttonClasses({

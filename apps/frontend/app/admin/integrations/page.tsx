@@ -18,7 +18,7 @@ export const metadata = { title: "Integrations" };
  * says. No tabs, no pagination, no query params.
  *
  * The comp draws the page subtitle in Gray/900, where every other supporting
- * line in the admin is Gray/500. Taken as a slip and left to `AdminTopbar`'s
+ * line in the admin is Gray/500. Taken as a slip and left to `AppTopbar`'s
  * own treatment.
  *
  * WHAT "CONNECTED" MEANS HERE: a recorded connection, from

@@ -1,8 +1,8 @@
-import { PostNoticeButton } from "@/components/admin/post-notice-dialog";
 import { Bell01, SearchLg } from "@/components/icons";
 import { BackLink } from "@/components/ui/back-link";
 import { buttonClasses } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { todayLabel } from "@/lib/admin-display";
 
 /**
  * The left-hand side is one or the other, never both, so the two are written as
@@ -15,44 +15,54 @@ import { Input } from "@/components/ui/input";
  * "N items need your attention" pill beside it; nothing feeds a pending queue
  * yet, so it is not drawn until one exists.
  */
-export type AdminHeading =
-  | { title: string; description?: string; back?: never }
-  | { back: { href: string; label: string }; title?: never; description?: never };
+export type AppHeading =
+  | {
+      title: string;
+      description?: string;
+      /**
+       * Drawn after the line under the title — the faculty dashboard's cohort
+       * badges. Part of the title branch, so a back-link heading cannot be
+       * handed one to drop.
+       */
+      meta?: React.ReactNode;
+      back?: never;
+    }
+  | { back: { href: string; label: string }; title?: never; description?: never; meta?: never };
 
-export type AdminTopbarProps = AdminHeading & {
-  /** Rendered under the title, e.g. "Monday, 22 June." */
-  date: string;
+export type AppTopbarProps = AppHeading & {
   /**
-   * The primary button at the end of the row. Defaults to Post Notice, which is
-   * what every frame draws except Analytics, whose frames draw Export Reports
-   * in the same slot. A slot rather than a `hidePostNotice` flag: a boolean
-   * that suppresses one button and offers no way to draw the other is the dead
+   * The primary button at the end of the row. Required rather than defaulted:
+   * which button belongs there is the section's call (AdminShell supplies Post
+   * Notice), and a slot rather than a `hidePostNotice` flag, because a boolean
+   * that suppresses one button and offers no way to draw another is the dead
    * prop lesson 47 is about.
    */
-  action?: React.ReactNode;
+  action: React.ReactNode;
 };
 
 /**
- * The 64px header both admin screens share — Figma 12489:71753 (dashboard) and
- * 12489:72273 (users), identical frames with a different title.
+ * The 64px header every signed-in screen shares — Figma 12489:71753 (admin
+ * dashboard), 12489:72273 (users) and 13728:147423 (faculty dashboard): the
+ * same frame with a different title.
  *
  * The search field and the bell are presentational for now: there is no global
  * search endpoint and no notifications table, so wiring either would be
  * inventing behaviour the design does not specify.
  *
- * They set the rule the rest of the admin section follows: a control the design
- * draws but nothing implements is rendered as drawn and marked `disabled`, so
- * it never becomes a focusable dead end. The unbuilt sidebar destinations are
- * the one exception — they are not controls, so they are inert spans instead
- * (see admin-sidebar.tsx).
+ * They set the rule the rest of the app follows: a control the design draws but
+ * nothing implements is rendered as drawn and marked `disabled`, so it never
+ * becomes a focusable dead end. The unbuilt sidebar destinations are the one
+ * exception — they are not controls, so they are inert spans instead (see
+ * app-sidebar.tsx).
  */
-export function AdminTopbar({
-  title,
-  date,
-  description,
-  back,
-  action = <PostNoticeButton size="sm" />,
-}: AdminTopbarProps) {
+export function AppTopbar({ title, meta, description, back, action }: AppTopbarProps) {
+  // The date is section-wide and rendered on the server, like `relativeAge`:
+  // a client clock would disagree across midnight and fail hydration.
+  const subline = description ? (
+    <p className="text-sm text-gray-500">{description}</p>
+  ) : (
+    <p className="text-sm text-gray-900">{todayLabel()}</p>
+  );
   return (
     <header className="flex items-center justify-between">
       {back ? (
@@ -60,10 +70,14 @@ export function AdminTopbar({
       ) : (
         <div className="flex flex-col gap-1">
           <h1 className="font-display text-display-sm text-gray-900">{title}</h1>
-          {description ? (
-            <p className="text-sm text-gray-500">{description}</p>
+          {/* No wrapper without `meta`, so a plain heading's DOM is unchanged. */}
+          {meta ? (
+            <div className="flex flex-wrap items-center gap-2">
+              {subline}
+              {meta}
+            </div>
           ) : (
-            <p className="text-sm text-gray-900">{date}</p>
+            subline
           )}
         </div>
       )}

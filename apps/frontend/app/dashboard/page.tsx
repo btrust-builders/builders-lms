@@ -1,8 +1,18 @@
 import { logout } from "@/app/actions/auth";
-import { requireUser } from "@/lib/session";
+import { FacultyDashboard } from "@/components/faculty/dashboard/faculty-dashboard";
+import { isInstructor, requireUser } from "@/lib/session";
 
+export const metadata = { title: "Dashboard" };
+
+/**
+ * `/dashboard` serves two roles. An instructor gets the faculty dashboard; any
+ * other signed-in user gets the placeholder below until the student app lands.
+ * A branch rather than a redirect: both live at the same URL by design, and a
+ * redirect from here to `landingPath` would loop.
+ */
 export default async function DashboardPage() {
   const user = await requireUser();
+  if (isInstructor(user)) return <FacultyDashboard user={user} />;
 
   return (
     <main style={{ maxWidth: 600, margin: "80px auto", padding: "0 16px" }}>

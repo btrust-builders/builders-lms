@@ -1,0 +1,67 @@
+import { Suspense } from "react";
+import {
+  Announcement02,
+  Award01,
+  BarChartSquare02,
+  BookClosed,
+  BookOpen01,
+  CoinsHand,
+  FileAttachment02,
+  Folder,
+  MessageTextSquare02,
+  PieChart02,
+  Users01,
+  VideoRecorder,
+} from "@/components/icons";
+import { NavCount, UPCOMING, type NavGroup } from "@/components/layout/app-sidebar";
+import { getFacultyNotices } from "@/lib/mock/faculty";
+
+/**
+ * The faculty item list for `AppSidebar` — Figma "LMS Navigation" as instanced
+ * on the faculty frames (13728:147420, variant Faculty).
+ *
+ * Only Dashboard is a real route so far; the other sixteen faculty sections are
+ * drawn but inert until their pages exist (see AppSidebar).
+ */
+
+/**
+ * Admin's NoticeBadge with the faculty reader: streamed, omitted rather than 0,
+ * and reading only the notice list — this sidebar is on every faculty page.
+ */
+async function NoticeBadge() {
+  const list = await getFacultyNotices().catch(() => null);
+  return list ? <NavCount>{list.recent}</NavCount> : null;
+}
+
+export const FACULTY_NAV: NavGroup[] = [
+  {
+    heading: "CORE",
+    items: [
+      { label: "Dashboard", icon: BarChartSquare02, href: "/dashboard", match: "exact" },
+      { label: "Cohorts", icon: Award01 },
+      { label: "My Students", icon: Users01 },
+      { label: "Submissions", icon: FileAttachment02 },
+      { label: "Live Sessions", icon: VideoRecorder },
+      { label: "Pathways", icon: BookOpen01 },
+      { label: "Groups", icon: Folder },
+      { label: "Messages", icon: MessageTextSquare02 },
+    ],
+  },
+  {
+    heading: "ENGAGEMENT",
+    items: [
+      {
+        label: "Notices & Events",
+        icon: Announcement02,
+        badge: (
+          <Suspense fallback={null}>
+            <NoticeBadge />
+          </Suspense>
+        ),
+      },
+      { label: "Analytics", icon: PieChart02 },
+      { label: "Community", icon: CoinsHand, badge: UPCOMING },
+      { label: "Resources", icon: BookClosed, badge: UPCOMING },
+    ],
+  },
+];

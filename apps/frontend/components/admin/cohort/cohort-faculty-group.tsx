@@ -8,7 +8,7 @@ import type { FacultyPerson } from "@/lib/types/faculty";
  * disc, and the count.
  *
  * The dashed `+` is an add affordance, not decoration, so it is a disabled
- * `Button` rather than a styled span — the rule stated in admin-topbar.tsx.
+ * `Button` rather than a styled span — the rule stated in app-topbar.tsx.
  * Adding faculty to an existing cohort needs a people picker that this slice
  * does not build.
  */
