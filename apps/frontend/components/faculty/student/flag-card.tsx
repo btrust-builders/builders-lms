@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useState } from "react";
 import { flagStudent } from "@/app/actions/faculty";
 import { Button } from "@/components/ui/button";
 import { Card, CardHeader } from "@/components/ui/card";
@@ -16,9 +16,14 @@ import type { EnrolmentFlag } from "@/lib/types/learners";
  *
  * The action is called inline with the enrolment id, as every form here calls
  * its action. `blockedReason` is set when the API says the learner cannot be
- * flagged; the form is drawn disabled with the reason rather than left to fail. The comp says the
- * flag notifies administrators; no notification exists, so the copy says what
- * actually happens: the status changes where admins see it.
+ * flagged; the form is drawn disabled with the reason rather than left to fail.
+ * The comp says the flag notifies administrators; no notification exists, so
+ * the copy says what actually happens: the status changes where admins see it.
+ *
+ * The note is controlled: React resets a `<form action>`'s uncontrolled fields
+ * once the action settles, even with errors, which would erase a too-long note
+ * or one whose request failed. It is cleared only on success — the rule
+ * post-notice-dialog.tsx documents.
  *
  * `history` carries pre-formatted ages from the server, so this client island
  * reads no clock and cannot disagree with the server render.
@@ -32,8 +37,13 @@ export function FlagCard({
   blockedReason: string | null;
   history: (EnrolmentFlag & { age: string })[];
 }) {
+  const [note, setNote] = useState("");
   const [state, formAction, pending] = useActionState<ActionState, FormData>(
-    (prev, formData) => flagStudent(enrolmentId, prev, formData),
+    async (prev, formData) => {
+      const next = await flagStudent(enrolmentId, prev, formData);
+      if (!next) setNote("");
+      return next;
+    },
     null,
   );
   const disabled = pending || blockedReason !== null;
@@ -51,6 +61,8 @@ export function FlagCard({
           aria-label="Notes for admin"
           placeholder="Add optional notes for admin"
           rows={3}
+          value={note}
+          onChange={(event) => setNote(event.target.value)}
           disabled={disabled}
           error={state?.fieldErrors?.note?.[0]}
         />

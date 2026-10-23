@@ -254,13 +254,18 @@ async fn profile_group(
     };
     // In sequence, not joined: this already runs beside three other reads in
     // `get_my_student`, and a nested join would hold a fifth connection.
-    let group = sqlx::query!(
+    // Optional: a group deleted since `my_enrolment` read its id (the FK sets
+    // `group_id` NULL) is the unassigned state, not a 500.
+    let Some(group) = sqlx::query!(
         "SELECT name, capacity FROM cohort_groups WHERE id = $1",
         group_id
     )
-    .fetch_one(&state.db)
+    .fetch_optional(&state.db)
     .await
-    .map_err(db_err)?;
+    .map_err(db_err)?
+    else {
+        return Ok(None);
+    };
     let members = roster_rows(state, Roster::Group(group_id), None, None, 0).await?;
     Ok(Some(ProfileGroupResponse {
         name: group.name,
