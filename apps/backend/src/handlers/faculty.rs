@@ -1,17 +1,21 @@
-//! A faculty member's view of the cohorts they teach and the learners in them,
-//! and of the notices and events posted to everyone. Read-only, with one write:
-//! flagging one of their own learners at-risk.
+//! A faculty member's view of the cohorts they teach, the learners in them and
+//! the pathways those cohorts run, and of the notices and events posted to
+//! everyone. Read-only, with one write: flagging one of their own learners
+//! at-risk.
 //!
 //! Every cohort route here is narrowed to `my_cohort_ids` — the one place the
 //! access rule is written — and then runs the same query the admin route runs,
 //! with that scope passed in. A cohort that exists but is not the caller's
 //! answers 404, exactly as a missing one does, so the routes cannot be used to
 //! probe which slugs exist. A learner's enrolment goes through `my_enrolment`,
-//! built on the same rule.
+//! and a pathway through `my_pathway` — the pathways of the caller's cohorts —
+//! both built on the same rule.
 //!
 //! Notices and events are NOT narrowed: faculty read every one, as admin does
 //! (a product decision — staff need to know what learners were told). Their
 //! routes call the admin handlers' shared reads unchanged.
+
+use std::collections::HashMap;
 
 use axum::{
     extract::{Path, Query, State},
@@ -22,49 +26,92 @@ use serde::Deserialize;
 use uuid::Uuid;
 
 use crate::handlers::cohorts::{cohort_detail, cohort_faculty_by_cohort, cohort_list, cohort_rows};
-use crate::handlers::curriculum::db_err;
+use crate::handlers::curriculum::{curriculum_weeks, db_err};
 use crate::handlers::events::{calendar, event_by_id, CalendarQuery};
 use crate::handlers::groups::group_rows;
 use crate::handlers::learners::{roster_page, roster_rows, LearnerQuery, Roster};
 use crate::handlers::notices::notice_list;
+use crate::handlers::overview::{pathway_overview, OverviewQuery};
+use crate::handlers::pathways::pathway_detail;
 use crate::middleware::auth::FacultyUser;
-use crate::models::cohort::{CohortDetailResponse, CohortListResponse, COHORT_FACULTY_ACTIVE};
+use crate::models::cohort::{
+    CohortDetailResponse, CohortFacultyResponse, CohortListResponse, COHORT_FACULTY_ACTIVE,
+};
+use crate::models::curriculum::CurriculumWeekResponse;
 use crate::models::enrolment::{
-    flag_note, EnrolmentFlagResponse, FlagEnrolmentRequest, LearnerPageResponse,
+    flag_note, percent, EnrolmentFlagResponse, FlagEnrolmentRequest, LearnerPageResponse,
     ProfileCohortResponse, ProfileGroupResponse, StudentProfileResponse, UNFLAGGABLE_STATUSES,
 };
 use crate::models::event::{EventCalendarResponse, EventResponse};
 use crate::models::group::CohortGroupResponse;
 use crate::models::notice::NoticeListResponse;
+use crate::models::overview::OverviewResponse;
+use crate::models::pathway::{
+    MyPathwayDetailResponse, MyPathwayListResponse, MyPathwayResponse, PathwayResponse,
+};
 use crate::AppState;
 
+/// One cohort the caller may read, with what the pathway pages name it by.
+struct MyCohort {
+    id: Uuid,
+    pathway_slug: String,
+    slug: String,
+    title: String,
+}
+
+impl From<MyCohort> for ProfileCohortResponse {
+    fn from(cohort: MyCohort) -> Self {
+        Self {
+            slug: cohort.slug,
+            title: cohort.title,
+        }
+    }
+}
+
 /// The cohorts this faculty member may read — their `Active` assignments —
-/// or just the one with `slug`. An `Inactive` row keeps them on the cohort's
-/// card but out of its data. THE access rule: every route goes through here.
-async fn my_cohort_ids(
+/// narrowed to the one with `slug` and/or to those on `pathway`. An `Inactive`
+/// row keeps them on the cohort's card but out of its data. THE access rule:
+/// every route goes through here. Oldest cohort first.
+async fn my_cohorts(
     state: &AppState,
     me: Uuid,
     slug: Option<&str>,
-) -> Result<Vec<Uuid>, StatusCode> {
-    sqlx::query_scalar!(
-        "SELECT f.cohort_id
+    pathway: Option<&str>,
+) -> Result<Vec<MyCohort>, StatusCode> {
+    sqlx::query_as!(
+        MyCohort,
+        "SELECT c.id, c.pathway_slug, c.slug, c.title
            FROM cohort_faculty f
            JOIN cohorts c ON c.id = f.cohort_id
           WHERE f.user_id = $1 AND f.status = $2
-            AND ($3::text IS NULL OR c.slug = $3)",
+            AND ($3::text IS NULL OR c.slug = $3)
+            AND ($4::text IS NULL OR c.pathway_slug = $4)
+       ORDER BY c.start_date, c.slug",
         me,
         COHORT_FACULTY_ACTIVE,
         slug,
+        pathway,
     )
     .fetch_all(&state.db)
     .await
     .map_err(db_err)
 }
 
+/// `my_cohorts`, ids only — what the cohort-scoped admin queries take.
+async fn my_cohort_ids(
+    state: &AppState,
+    me: Uuid,
+    slug: Option<&str>,
+    pathway: Option<&str>,
+) -> Result<Vec<Uuid>, StatusCode> {
+    let cohorts = my_cohorts(state, me, slug, pathway).await?;
+    Ok(cohorts.into_iter().map(|cohort| cohort.id).collect())
+}
+
 /// One of the caller's cohorts by slug, or 404 — also when it exists but is
 /// someone else's. One query: the slug and the ownership are checked together.
 async fn my_cohort(state: &AppState, me: Uuid, slug: &str) -> Result<Uuid, StatusCode> {
-    my_cohort_ids(state, me, Some(slug))
+    my_cohort_ids(state, me, Some(slug), None)
         .await?
         .into_iter()
         .next()
@@ -87,7 +134,7 @@ struct MyEnrolment {
 /// but is someone else's learner. The access rule for the Student profile and
 /// its flag, written on top of `my_cohort_ids` so it cannot drift from it.
 async fn my_enrolment(state: &AppState, me: Uuid, id: Uuid) -> Result<MyEnrolment, StatusCode> {
-    let mine = my_cohort_ids(state, me, None).await?;
+    let mine = my_cohort_ids(state, me, None, None).await?;
     sqlx::query_as!(
         MyEnrolment,
         r#"SELECT e.cohort_id AS "cohort_id!", e.group_id, u.timezone,
@@ -112,7 +159,7 @@ pub async fn list_my_cohorts(
     State(state): State<AppState>,
     me: FacultyUser,
 ) -> Result<Json<CohortListResponse>, StatusCode> {
-    let mine = my_cohort_ids(&state, me.id, None).await?;
+    let mine = my_cohort_ids(&state, me.id, None, None).await?;
     let cohorts = cohort_rows(&state, None, Some(&mine)).await?;
     Ok(Json(cohort_list(cohorts)))
 }
@@ -123,7 +170,7 @@ pub async fn get_my_cohort(
     me: FacultyUser,
     Path(slug): Path<String>,
 ) -> Result<Json<CohortDetailResponse>, StatusCode> {
-    let mine = my_cohort_ids(&state, me.id, None).await?;
+    let mine = my_cohort_ids(&state, me.id, None, None).await?;
     cohort_detail(&state, &slug, Some(&mine)).await.map(Json)
 }
 
@@ -150,29 +197,189 @@ pub async fn list_my_cohort_groups(
     group_rows(&state, None, Some(&[id])).await.map(Json)
 }
 
-/// `?cohort=<slug>&page=` on My Students.
+/// `?cohort=<slug>&pathway=<slug>&page=` on My Students and a pathway's Roster.
 #[derive(Debug, Deserialize)]
 pub struct StudentsQuery {
     #[serde(default)]
     pub cohort: Option<String>,
     #[serde(default)]
+    pub pathway: Option<String>,
+    #[serde(default)]
     pub page: Option<i64>,
 }
 
-/// My Students: every learner across the caller's cohorts, or one cohort's
-/// when `?cohort=` names one of them.
+/// My Students: every learner across the caller's cohorts, narrowed to one of
+/// them by `?cohort=` and/or to those on one pathway by `?pathway=` (the
+/// pathway's Roster tab). A filter that leaves none of the caller's cohorts —
+/// someone else's, unknown, or a cohort on another pathway — is the 404.
 pub async fn list_my_students(
     State(state): State<AppState>,
     me: FacultyUser,
     Query(query): Query<StudentsQuery>,
 ) -> Result<Json<LearnerPageResponse>, StatusCode> {
-    let cohorts = match query.cohort.as_deref() {
-        Some(slug) => vec![my_cohort(&state, me.id, slug).await?],
-        None => my_cohort_ids(&state, me.id, None).await?,
-    };
+    let (cohort, pathway) = (query.cohort.as_deref(), query.pathway.as_deref());
+    let cohorts = my_cohort_ids(&state, me.id, cohort, pathway).await?;
+    if cohorts.is_empty() && (cohort.is_some() || pathway.is_some()) {
+        return Err(StatusCode::NOT_FOUND);
+    }
     roster_page(&state, Roster::Cohorts(&cohorts), query.page)
         .await
         .map(Json)
+}
+
+/// The caller's cohorts on one pathway, or 404 — also when the pathway exists
+/// but none of their cohorts runs it. The access rule for every pathway route.
+async fn my_pathway(state: &AppState, me: Uuid, slug: &str) -> Result<Vec<MyCohort>, StatusCode> {
+    let mine = my_cohorts(state, me, None, Some(slug)).await?;
+    if mine.is_empty() {
+        return Err(StatusCode::NOT_FOUND);
+    }
+    Ok(mine)
+}
+
+/// The pathways of the caller's cohorts — the faculty Pathways index. Every
+/// status is listed: a cohort can run on a Draft pathway, and the card's badge
+/// says so. The figures are pathway-wide counts (see `MyPathwayResponse`), one
+/// grouped pass per table.
+pub async fn list_my_pathways(
+    State(state): State<AppState>,
+    me: FacultyUser,
+) -> Result<Json<MyPathwayListResponse>, StatusCode> {
+    let mine = my_cohorts(&state, me.id, None, None).await?;
+    let slugs: Vec<&str> = mine.iter().map(|c| c.pathway_slug.as_str()).collect();
+    let rows = sqlx::query!(
+        r#"SELECT p.slug, p.title, p.description, p.level, p.status,
+                  p.duration_weeks AS weeks, p.modes, p.cover_url,
+                  e.learners AS "learners!", e.completed AS "completed!",
+                  w.total AS "weeks_total!", w.published AS "weeks_published!",
+                  l.lectures AS "lectures!"
+             FROM pathways p
+            CROSS JOIN LATERAL (
+                  SELECT count(*) AS learners,
+                         count(*) FILTER (WHERE status = 'completed') AS completed
+                    FROM enrolments WHERE pathway_slug = p.slug) e
+            CROSS JOIN LATERAL (
+                  SELECT count(*) AS total, count(*) FILTER (WHERE published) AS published
+                    FROM pathway_weeks WHERE pathway_slug = p.slug) w
+            CROSS JOIN LATERAL (
+                  SELECT count(*) AS lectures
+                    FROM pathway_lectures pl
+                    JOIN pathway_weeks pw ON pw.id = pl.week_id
+                   WHERE pw.pathway_slug = p.slug) l
+            WHERE p.slug = ANY($1)
+         ORDER BY p.title, p.slug"#,
+        &slugs as &[&str],
+    )
+    .fetch_all(&state.db)
+    .await
+    .map_err(db_err)?;
+
+    let mut cohorts: HashMap<String, Vec<ProfileCohortResponse>> = HashMap::new();
+    for cohort in mine {
+        cohorts
+            .entry(cohort.pathway_slug.clone())
+            .or_default()
+            .push(cohort.into());
+    }
+    let pathways = rows
+        .into_iter()
+        .map(|row| MyPathwayResponse {
+            cohorts: cohorts.remove(&row.slug).unwrap_or_default(),
+            learners: row.learners as i32,
+            completed: row.completed as i32,
+            completion_rate: percent(row.completed, row.learners),
+            weeks_total: row.weeks_total as i32,
+            weeks_published: row.weeks_published as i32,
+            lectures: row.lectures as i32,
+            pathway: PathwayResponse {
+                slug: row.slug,
+                title: row.title,
+                description: row.description,
+                level: row.level,
+                status: row.status,
+                weeks: row.weeks,
+                modes: row.modes,
+                cover_url: row.cover_url,
+            },
+        })
+        .collect();
+    Ok(Json(MyPathwayListResponse { pathways }))
+}
+
+/// One of the caller's pathways: the admin detail (pathway-wide figures), the
+/// caller's cohorts on it, and those cohorts' teaching team.
+pub async fn get_my_pathway(
+    State(state): State<AppState>,
+    me: FacultyUser,
+    Path(slug): Path<String>,
+) -> Result<Json<MyPathwayDetailResponse>, StatusCode> {
+    let mine = my_pathway(&state, me.id, &slug).await?;
+    let ids: Vec<Uuid> = mine.iter().map(|c| c.id).collect();
+    let (detail, by_cohort) = tokio::try_join!(
+        pathway_detail(&state, &slug),
+        cohort_faculty_by_cohort(&state, &ids),
+    )?;
+    Ok(Json(MyPathwayDetailResponse {
+        detail,
+        cohorts: mine.into_iter().map(Into::into).collect(),
+        faculty: teaching_team(&ids, by_cohort),
+    }))
+}
+
+/// Everyone assigned to `cohorts`, once each — a person teaching two of them is
+/// one card, placed where they first appear (`cohorts` is oldest first). The
+/// card shows their Active assignment if they have one: Inactive on an old
+/// cohort but teaching a newer one is Active on this pathway. Someone Inactive
+/// everywhere stays listed, badged Inactive, as on the cohort page.
+fn teaching_team(
+    cohorts: &[Uuid],
+    mut by_cohort: HashMap<Uuid, Vec<CohortFacultyResponse>>,
+) -> Vec<CohortFacultyResponse> {
+    let mut team: Vec<CohortFacultyResponse> = Vec::new();
+    let mut at: HashMap<Uuid, usize> = HashMap::new();
+    for person in cohorts
+        .iter()
+        .flat_map(|id| by_cohort.remove(id).unwrap_or_default())
+    {
+        match at.get(&person.user_id) {
+            None => {
+                at.insert(person.user_id, team.len());
+                team.push(person);
+            }
+            Some(&i)
+                if team[i].status != COHORT_FACULTY_ACTIVE
+                    && person.status == COHORT_FACULTY_ACTIVE =>
+            {
+                team[i] = person;
+            }
+            Some(_) => {}
+        }
+    }
+    team
+}
+
+/// One of the caller's pathways' Overview, in `?mode=` — the pathway-level
+/// part only (see `pathway_overview`).
+pub async fn get_my_pathway_overview(
+    State(state): State<AppState>,
+    me: FacultyUser,
+    Path(slug): Path<String>,
+    Query(query): Query<OverviewQuery>,
+) -> Result<Json<OverviewResponse>, StatusCode> {
+    let requested = query.mode()?;
+    my_pathway(&state, me.id, &slug).await?;
+    pathway_overview(&state, &slug, requested).await.map(Json)
+}
+
+/// One of the caller's pathways' curriculum — weeks and lectures, published or
+/// not: faculty are staff, and a Locked week is shown as Locked.
+pub async fn get_my_pathway_curriculum(
+    State(state): State<AppState>,
+    me: FacultyUser,
+    Path(slug): Path<String>,
+) -> Result<Json<Vec<CurriculumWeekResponse>>, StatusCode> {
+    my_pathway(&state, me.id, &slug).await?;
+    curriculum_weeks(&state, &slug).await.map(Json)
 }
 
 /// The newest notices and their counts — the Notices & Events page, the
@@ -361,4 +568,67 @@ pub async fn flag_my_student(
 
     tracing::info!(enrolment = %id, flag = %flag.id, "learner flagged at-risk");
     Ok(Json(flag))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn person(user_id: Uuid, role: &str) -> CohortFacultyResponse {
+        CohortFacultyResponse {
+            id: Uuid::new_v4(),
+            user_id,
+            name: role.to_string(),
+            handle: role.to_string(),
+            role: role.to_string(),
+            status: COHORT_FACULTY_ACTIVE.to_string(),
+            added_on: chrono::NaiveDate::default(),
+        }
+    }
+
+    fn inactive(user_id: Uuid, role: &str) -> CohortFacultyResponse {
+        CohortFacultyResponse {
+            status: "Inactive".to_string(),
+            ..person(user_id, role)
+        }
+    }
+
+    #[test]
+    fn teaching_team_lists_each_person_once_in_cohort_order() {
+        let (first, second, absent) = (Uuid::new_v4(), Uuid::new_v4(), Uuid::new_v4());
+        let (ana, ben, cal) = (Uuid::new_v4(), Uuid::new_v4(), Uuid::new_v4());
+        let by_cohort = HashMap::from([
+            (second, vec![person(ben, "second"), person(cal, "second")]),
+            (first, vec![person(ana, "first"), person(ben, "first")]),
+        ]);
+
+        let team = teaching_team(&[first, second, absent], by_cohort);
+
+        let seen: Vec<_> = team.iter().map(|p| (p.user_id, p.role.as_str())).collect();
+        // Ben teaches both: once, with his first (oldest) cohort's assignment.
+        assert_eq!(seen, [(ana, "first"), (ben, "first"), (cal, "second")]);
+    }
+
+    #[test]
+    fn teaching_team_prefers_an_active_assignment() {
+        let (first, second) = (Uuid::new_v4(), Uuid::new_v4());
+        let (dee, eve) = (Uuid::new_v4(), Uuid::new_v4());
+        let by_cohort = HashMap::from([
+            (first, vec![inactive(dee, "first"), inactive(eve, "first")]),
+            (second, vec![person(dee, "second"), inactive(eve, "second")]),
+        ]);
+
+        let team = teaching_team(&[first, second], by_cohort);
+
+        let seen: Vec<_> = team
+            .iter()
+            .map(|p| (p.user_id, p.role.as_str(), p.status.as_str()))
+            .collect();
+        // Dee: Inactive on the old cohort, Active on the newer — Active, in
+        // her first place. Eve: Inactive on both — listed once, as Inactive.
+        assert_eq!(
+            seen,
+            [(dee, "second", "Active"), (eve, "first", "Inactive")]
+        );
+    }
 }

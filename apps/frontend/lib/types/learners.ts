@@ -1,3 +1,5 @@
+import type { CohortRef } from "@/lib/types/cohorts";
+
 /**
  * One learner row, as the pathway Learners tab and the cohort detail both
  * render it.
@@ -64,7 +66,7 @@ export interface StudentProfile {
   /** Display string, as the comp prints it. */
   joinedOn: string;
   pathwayTitle: string;
-  cohort: { slug: string; title: string };
+  cohort: CohortRef;
   faculty: FacultyPerson[];
   /** The API's verdict on Flag at-risk; see `FLAG_BLOCKED_REASONS` for why not. */
   canFlag: boolean;

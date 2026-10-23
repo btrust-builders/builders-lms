@@ -95,6 +95,12 @@ pub struct PathwayResponse {
 #[ts(export)]
 pub struct ModeStatsResponse {
     pub mode: String,
+    /// Everyone enrolled in this mode, and those of them who completed — all
+    /// time. The faculty Overview's "Total Learners" and "Graduated" tiles.
+    pub learners: i32,
+    pub completed: i32,
+    /// `percent(completed, learners)`: the pathway's `completion_rate`, per mode.
+    pub completion_rate: i32,
     pub dropout_risk: i32,
     pub avg_completion_days: Option<i32>,
     pub graduated: i32,
@@ -129,6 +135,50 @@ pub struct PathwayDetailResponse {
     /// things by one phrase. 0 over an empty roster.
     pub completion_rate: i32,
     pub stats_by_mode: Vec<ModeStatsResponse>,
+}
+
+/// One of a faculty member's pathways, as the faculty Pathways index lists it:
+/// the grid card's pathway, its figures, and the caller's cohorts on it.
+///
+/// `learners`, `completed` and `completion_rate` are pathway-WIDE counts — the
+/// card's "Average completion rate" — not the caller's cohorts'; counts carry
+/// no names. `weeks_published` / `weeks_total` / `lectures` are the curriculum
+/// the index's tiles sum.
+#[derive(Debug, Serialize, ts_rs::TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct MyPathwayResponse {
+    #[serde(flatten)]
+    pub pathway: PathwayResponse,
+    pub learners: i32,
+    pub completed: i32,
+    pub completion_rate: i32,
+    pub weeks_total: i32,
+    pub weeks_published: i32,
+    pub lectures: i32,
+    /// The caller's cohorts on this pathway, oldest first.
+    pub cohorts: Vec<crate::models::enrolment::ProfileCohortResponse>,
+}
+
+/// The faculty Pathways index: the pathways of the caller's cohorts.
+#[derive(Debug, Serialize, ts_rs::TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct MyPathwayListResponse {
+    pub pathways: Vec<MyPathwayResponse>,
+}
+
+/// One of a faculty member's pathways, for its detail page: the admin detail
+/// (pathway-wide figures) plus the caller's cohorts on it and their teaching
+/// team — each person once, however many of those cohorts they teach.
+#[derive(Debug, Serialize, ts_rs::TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct MyPathwayDetailResponse {
+    #[serde(flatten)]
+    pub detail: PathwayDetailResponse,
+    pub cohorts: Vec<crate::models::enrolment::ProfileCohortResponse>,
+    pub faculty: Vec<crate::models::cohort::CohortFacultyResponse>,
 }
 
 /// What the Create Pathway wizard sends.

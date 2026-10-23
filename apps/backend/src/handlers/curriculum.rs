@@ -61,7 +61,16 @@ pub async fn get_curriculum(
     Path(slug): Path<String>,
 ) -> Result<Json<Vec<CurriculumWeekResponse>>, StatusCode> {
     require_pathway(&state, &slug).await?;
+    curriculum_weeks(&state, &slug).await.map(Json)
+}
 
+/// The tree itself, for a pathway the caller has already resolved — the admin
+/// route above and the faculty one, which checks its own access first. An
+/// unknown slug is simply no weeks.
+pub(crate) async fn curriculum_weeks(
+    state: &AppState,
+    slug: &str,
+) -> Result<Vec<CurriculumWeekResponse>, StatusCode> {
     let weeks = sqlx::query!(
         r#"SELECT id, title, description, published, published_at, scheduled,
                   publish_by, publish_date, publish_time, timezone,
@@ -69,7 +78,7 @@ pub async fn get_curriculum(
              FROM pathway_weeks
             WHERE pathway_slug = $1
          ORDER BY position, created_at, id"#,
-        &slug
+        slug
     )
     .fetch_all(&state.db)
     .await
@@ -119,7 +128,7 @@ pub async fn get_curriculum(
         })
         .collect();
 
-    Ok(Json(tree))
+    Ok(tree)
 }
 
 pub async fn create_week(

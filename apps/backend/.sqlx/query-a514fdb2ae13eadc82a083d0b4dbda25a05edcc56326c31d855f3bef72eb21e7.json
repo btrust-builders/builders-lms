@@ -1,0 +1,43 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT c.id, c.pathway_slug, c.slug, c.title\n           FROM cohort_faculty f\n           JOIN cohorts c ON c.id = f.cohort_id\n          WHERE f.user_id = $1 AND f.status = $2\n            AND ($3::text IS NULL OR c.slug = $3)\n            AND ($4::text IS NULL OR c.pathway_slug = $4)\n       ORDER BY c.start_date, c.slug",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "pathway_slug",
+        "type_info": "Varchar"
+      },
+      {
+        "ordinal": 2,
+        "name": "slug",
+        "type_info": "Varchar"
+      },
+      {
+        "ordinal": 3,
+        "name": "title",
+        "type_info": "Varchar"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "a514fdb2ae13eadc82a083d0b4dbda25a05edcc56326c31d855f3bef72eb21e7"
+}

@@ -4,16 +4,21 @@ import { nullOn404, serverFetch } from "@/lib/api-client";
 import { toCohort, toCohortList, toCohortStats, type CohortList } from "@/lib/api/cohorts";
 import { toLearnerPage, toLearnerRow } from "@/lib/api/learners";
 import { toFacultyPerson } from "@/lib/api/overview";
+import { toPathway, toPathwayWithCounts, type PathwayWithCounts } from "@/lib/api/pathways";
 import { shortDateLabel } from "@/lib/pathway-display";
 import { getAuthCookie } from "@/lib/auth";
-import type { CohortDetail } from "@/lib/types/cohorts";
+import type { CohortDetail, CohortRef } from "@/lib/types/cohorts";
+import type { FacultyPerson } from "@/lib/types/faculty";
 import type { GroupRow } from "@/lib/types/groups";
 import type { LearnerPage, StudentProfile } from "@/lib/types/learners";
+import type { MyPathway } from "@/lib/types/pathways";
 import type {
   CohortDetailResponse,
   CohortGroupResponse,
   CohortListResponse,
   LearnerPageResponse,
+  MyPathwayDetailResponse,
+  MyPathwayListResponse,
   StudentProfileResponse,
 } from "@builders-lms/api-types";
 
@@ -69,15 +74,18 @@ export const listMyCohortGroups = cache(async function listMyCohortGroups(
 });
 
 /**
- * My Students: every learner across the caller's cohorts, or one cohort's.
- * `null` when `cohort` names a cohort that is not theirs.
+ * My Students: every learner across the caller's cohorts, or one cohort's,
+ * and/or those on one pathway (its Roster tab). `null` when the filter leaves
+ * none of the caller's cohorts — someone else's, or not on that pathway.
  */
 export const listMyStudents = cache(async function listMyStudents(
   cohort: string | undefined,
   page: number,
+  pathway?: string,
 ): Promise<LearnerPage | null> {
   const query = new URLSearchParams({ page: String(page) });
   if (cohort) query.set("cohort", cohort);
+  if (pathway) query.set("pathway", pathway);
   const dto = await nullOn404(
     serverFetch<LearnerPageResponse>(`/faculty/students?${query}`, {
       token: await getAuthCookie(),
@@ -85,6 +93,23 @@ export const listMyStudents = cache(async function listMyStudents(
   );
   return dto ? toLearnerPage(dto) : null;
 });
+
+/**
+ * `listMyStudents` with the rule My Students and a pathway's Roster share: a
+ * `cohort` that is not one of the caller's (the API's 404) falls back to all
+ * of them rather than a 404 page — only that fallback costs a second request.
+ * `cohort` is what was applied; `roster` is `undefined` when the read failed.
+ */
+export async function listMyStudentsOrAll(
+  cohort: string | undefined,
+  page: number,
+  pathway?: string,
+): Promise<{ cohort?: string; roster?: LearnerPage }> {
+  const narrowed = await listMyStudents(cohort, page, pathway).catch(() => undefined);
+  if (narrowed !== null || !cohort) return { cohort, roster: narrowed ?? undefined };
+  const all = await listMyStudents(undefined, page, pathway).catch(() => undefined);
+  return { roster: all ?? undefined };
+}
 
 /**
  * One of the caller's learners' enrolments, for the Student profile; `null`
@@ -112,5 +137,58 @@ export const getMyStudent = cache(async function getMyStudent(
     canFlag: dto.canFlag,
     group: dto.group && { ...dto.group, members: dto.group.members.map(toLearnerRow) },
     flags: dto.flags,
+  };
+});
+
+/** The pathways the caller's cohorts run, with their pathway-wide figures. */
+export const listMyPathways = cache(async function listMyPathways(): Promise<MyPathway[]> {
+  const dto = await serverFetch<MyPathwayListResponse>("/faculty/pathways", {
+    token: await getAuthCookie(),
+  });
+  // The pathway's own fields are narrowed through `toPathway`; only the
+  // figures sit beside it, so no un-narrowed `status` or `modes` leaks out.
+  return dto.pathways.map(
+    ({
+      learners,
+      completed,
+      completionRate,
+      weeksTotal,
+      weeksPublished,
+      lectures,
+      cohorts,
+      ...p
+    }) => ({
+      pathway: toPathway(p),
+      learners,
+      completed,
+      completionRate,
+      weeksTotal,
+      weeksPublished,
+      lectures,
+      cohorts,
+    }),
+  );
+});
+
+/** One of the caller's pathways, as the admin detail plus their cohorts and teaching team. */
+export interface MyPathwayDetail extends PathwayWithCounts {
+  cohorts: CohortRef[];
+  faculty: FacultyPerson[];
+}
+
+/** `null` when the pathway is not one of the caller's cohorts' (or does not exist). */
+export const getMyPathway = cache(async function getMyPathway(
+  slug: string,
+): Promise<MyPathwayDetail | null> {
+  const dto = await nullOn404(
+    serverFetch<MyPathwayDetailResponse>(`/faculty/pathways/${encodeURIComponent(slug)}`, {
+      token: await getAuthCookie(),
+    }),
+  );
+  if (!dto) return null;
+  return {
+    ...toPathwayWithCounts(dto),
+    cohorts: dto.cohorts,
+    faculty: dto.faculty.map((f) => toFacultyPerson(f, "cohort-faculty")),
   };
 });

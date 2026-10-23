@@ -1,7 +1,7 @@
 import "server-only";
 import { cache } from "react";
 import { narrowed } from "@/lib/api/narrowed";
-import { serverFetch } from "@/lib/api-client";
+import { scopedPath, serverFetch, type ReadScope } from "@/lib/api-client";
 import { getAuthCookie } from "@/lib/auth";
 import {
   externalLinkActionLabel,
@@ -30,14 +30,22 @@ import type { FacultyPerson } from "@/lib/types/faculty";
  * faculty member's "24-6-2026". The wire carries the structured values those
  * are composed from. Which card draws what is the tab component's call, not
  * this mapper's: it passes every collection through.
+ *
+ * `scope: "faculty"` reads the pathway-level part from one of the caller's own
+ * pathways: `breakoutGroups` and `faculty` come back empty (only the admin
+ * Overview draws them; the faculty teaching team is on `getMyPathway`).
  */
 export const getOverview = cache(async function getOverview(
   slug: string,
   mode: EngagementMode,
+  scope: ReadScope = "admin",
 ): Promise<PathwayOverview> {
   const token = await getAuthCookie();
   const dto = await serverFetch<OverviewResponse>(
-    `/pathways/${encodeURIComponent(slug)}/overview?mode=${encodeURIComponent(mode)}`,
+    scopedPath(
+      scope,
+      `/pathways/${encodeURIComponent(slug)}/overview?mode=${encodeURIComponent(mode)}`,
+    ),
     { token },
   );
   return toOverview(dto);

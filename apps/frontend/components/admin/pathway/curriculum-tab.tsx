@@ -11,6 +11,18 @@ import { Card, CardHeader } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import type { CurriculumWeek } from "@/lib/types/pathways";
 
+/** A week's state: Published, or Locked until it is — here and on the faculty Curriculum Status. */
+export function WeekStatusBadge({ published }: { published: boolean }) {
+  return published ? (
+    <Badge tone="green">Published</Badge>
+  ) : (
+    <Badge tone="gray">
+      <Lock01 className="size-3" />
+      Locked
+    </Badge>
+  );
+}
+
 /**
  * The Curriculum tab — Figma 12489:87994, with 12489:86503 as its empty state.
  *
@@ -22,13 +34,19 @@ import type { CurriculumWeek } from "@/lib/types/pathways";
  * and no dependency — but this screen reads an existing pathway, and there is
  * no endpoint to persist a new order to. It renders as drawn and does nothing
  * until there is.
+ *
+ * `readOnly` is the faculty pathway's Curriculum tab: the same outline with no
+ * week or item menus and no "Add content" — editing a curriculum is an admin
+ * act.
  */
 export function CurriculumTab({
   weeks,
   pathwayId,
+  readOnly = false,
 }: {
   weeks: CurriculumWeek[];
   pathwayId: string;
+  readOnly?: boolean;
 }) {
   return (
     <Card className="flex flex-col gap-4 p-6">
@@ -70,24 +88,19 @@ export function CurriculumTab({
                       </span>
                       <span className="flex items-center gap-2 text-xs text-gray-400">
                         {week.items.length} items
-                        {week.published ? (
-                          <Badge tone="green">Published</Badge>
-                        ) : (
-                          <Badge tone="gray">
-                            <Lock01 className="size-3" />
-                            Locked
-                          </Badge>
-                        )}
+                        <WeekStatusBadge published={week.published} />
                         {week.timing}
                       </span>
                     </span>
                   </>
                 }
                 actions={
-                  <>
-                    <AddItemsMenu pathwayId={pathwayId} weekId={week.id} label={week.label} />
-                    <WeekActionsMenu pathwayId={pathwayId} weekId={week.id} label={week.label} />
-                  </>
+                  readOnly ? undefined : (
+                    <>
+                      <AddItemsMenu pathwayId={pathwayId} weekId={week.id} label={week.label} />
+                      <WeekActionsMenu pathwayId={pathwayId} weekId={week.id} label={week.label} />
+                    </>
+                  )
                 }
               >
                 <ul className="flex flex-col">
@@ -102,18 +115,22 @@ export function CurriculumTab({
                         <p className="truncate text-sm font-medium text-gray-900">{item.title}</p>
                         <p className="truncate text-xs text-gray-400">{item.description}</p>
                       </div>
-                      <ButtonLink
-                        variant="secondary"
-                        size="sm"
-                        href={`/admin/pathways/${pathwayId}/content/${item.id}`}
-                      >
-                        Add content
-                      </ButtonLink>
-                      <ItemActionsMenu
-                        pathwayId={pathwayId}
-                        itemId={item.id}
-                        title={item.title}
-                      />
+                      {readOnly ? null : (
+                        <>
+                          <ButtonLink
+                            variant="secondary"
+                            size="sm"
+                            href={`/admin/pathways/${pathwayId}/content/${item.id}`}
+                          >
+                            Add content
+                          </ButtonLink>
+                          <ItemActionsMenu
+                            pathwayId={pathwayId}
+                            itemId={item.id}
+                            title={item.title}
+                          />
+                        </>
+                      )}
                     </li>
                   ))}
                 </ul>

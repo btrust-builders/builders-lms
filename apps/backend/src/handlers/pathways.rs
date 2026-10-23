@@ -55,12 +55,22 @@ pub async fn get_pathway(
     _admin: AdminUser,
     Path(slug): Path<String>,
 ) -> Result<Json<PathwayDetailResponse>, StatusCode> {
+    pathway_detail(&state, &slug).await.map(Json)
+}
+
+/// The detail header's pathway and figures — the admin route above and the
+/// faculty one, which narrows to its own pathways before calling. 404 for an
+/// unknown slug.
+pub(crate) async fn pathway_detail(
+    state: &AppState,
+    slug: &str,
+) -> Result<PathwayDetailResponse, StatusCode> {
     let pathway = sqlx::query_as!(
         PathwayResponse,
         r#"SELECT slug, title, description, level, status,
                   duration_weeks AS weeks, modes, cover_url
              FROM pathways WHERE slug = $1"#,
-        &slug
+        slug
     )
     .fetch_optional(&state.db)
     .await
@@ -85,7 +95,7 @@ pub async fn get_pathway(
              FROM enrolments
             WHERE pathway_slug = $1
          GROUP BY mode"#,
-        &slug,
+        slug,
         &DROPOUT_RISK_STATUSES as &[&str],
     )
     .fetch_all(&state.db)
@@ -111,8 +121,13 @@ pub async fn get_pathway(
         .iter()
         .map(|mode| {
             let row = rows.iter().find(|row| &row.mode == mode);
+            let learners = row.map_or(0, |row| row.total);
+            let completed = row.map_or(0, |row| row.completed);
             ModeStatsResponse {
                 mode: mode.clone(),
+                learners: learners as i32,
+                completed: completed as i32,
+                completion_rate: percent(completed, learners),
                 dropout_risk: row.map_or(0, |row| row.dropout_risk as i32),
                 avg_completion_days: row
                     .and_then(|row| row.median_seconds)
@@ -122,7 +137,7 @@ pub async fn get_pathway(
         })
         .collect();
 
-    Ok(Json(PathwayDetailResponse {
+    Ok(PathwayDetailResponse {
         total_learners: total as i32,
         live_cohort_learners: total_in(MODE_LIVE_COHORT),
         self_paced_learners: total_in(MODE_SELF_PACED),
@@ -131,7 +146,7 @@ pub async fn get_pathway(
         completion_rate: percent(completed, total),
         stats_by_mode,
         pathway,
-    }))
+    })
 }
 
 /// Create a pathway from the wizard.

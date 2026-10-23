@@ -1,10 +1,10 @@
+import { CohortFilterForm } from "@/components/faculty/cohort/cohort-filter-form";
 import { FacultyLearnersCard } from "@/components/faculty/cohort/faculty-learners-card";
 import { FacultyShell } from "@/components/faculty/faculty-shell";
 import { AlertTriangle } from "@/components/icons";
 import { Card } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
-import { FilterSelect } from "@/components/ui/filter-select";
-import { listMyCohorts, listMyStudents } from "@/lib/api/faculty";
+import { listMyCohorts, listMyStudentsOrAll } from "@/lib/api/faculty";
 import { asPageNumber, one, type SearchParams } from "@/lib/search-params";
 import { requireFaculty } from "@/lib/session";
 
@@ -16,8 +16,8 @@ export const metadata = { title: "My Students" };
  *
  * `?cohort=` is sent as given, beside the cohort list rather than after it:
  * the API narrows it to the caller's OWN cohorts (lesson 43) and answers 404
- * for an unknown or foreign slug, which falls back to All here rather than a
- * 404 page. Only that fallback costs a second request.
+ * for an unknown or foreign slug, which falls back to All rather than a 404
+ * page (`listMyStudentsOrAll`, shared with a pathway's Roster).
  */
 export default async function MyStudentsPage({ searchParams }: { searchParams: SearchParams }) {
   const query = await searchParams;
@@ -25,15 +25,11 @@ export default async function MyStudentsPage({ searchParams }: { searchParams: S
 
   const requested = one(query, "cohort") || undefined;
 
-  // `null` is the 404 (not one of theirs); `undefined` is a failed request.
-  const [, list, narrowed] = await Promise.all([
+  const [, list, { cohort, roster: students }] = await Promise.all([
     requireFaculty(),
     listMyCohorts().catch(() => null),
-    listMyStudents(requested, page).catch(() => undefined),
+    listMyStudentsOrAll(requested, page),
   ]);
-  const cohort = narrowed === null ? undefined : requested;
-  const students =
-    narrowed === null ? await listMyStudents(undefined, page).catch(() => undefined) : narrowed;
 
   const hrefFor = (next: number) => {
     const params = new URLSearchParams();
@@ -67,20 +63,11 @@ export default async function MyStudentsPage({ searchParams }: { searchParams: S
             cohort ? "No learners in this cohort yet" : "No learners in your cohorts yet"
           }
           filter={
-            <form method="get" action="/dashboard/students">
-              <FilterSelect
-                name="cohort"
-                label="Filter by cohort"
-                options={[
-                  { value: "", label: "All cohorts" },
-                  ...(list?.cohorts ?? []).map((c) => ({
-                    value: c.slug,
-                    label: c.title,
-                  })),
-                ]}
-                value={cohort ?? ""}
-              />
-            </form>
+            <CohortFilterForm
+              action="/dashboard/students"
+              cohorts={list?.cohorts ?? []}
+              value={cohort}
+            />
           }
         />
       )}

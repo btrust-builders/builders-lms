@@ -24,7 +24,7 @@ import type { EngagementMode } from "@/lib/validation/pathway-options";
  * inert: the editors behind them are the Create wizard and Content Editor
  * slices, which do not exist yet.
  */
-function CardAction({
+export function CardAction({
   icon: Icon,
   label,
 }: {
@@ -80,7 +80,10 @@ function LiveCohortOverview({ overview, pathwayId, mode }: ModeProps) {
       </div>
 
       <div className="grid grid-cols-2 items-start gap-4">
-        <ExternalLinksCard links={overview.externalLinks} pathwayId={pathwayId} mode={mode} />
+        <ExternalLinksCard
+          links={overview.externalLinks}
+          action={<ExternalLinkMenu pathwayId={pathwayId} mode={mode} />}
+        />
         <FacultyCard faculty={overview.faculty} />
       </div>
 
@@ -98,7 +101,10 @@ function SelfPacedOverview({ overview, pathwayId, mode }: ModeProps) {
       </div>
 
       {/* Full width, with no Faculty card beside it. */}
-      <ExternalLinksCard links={overview.externalLinks} pathwayId={pathwayId} mode={mode} />
+      <ExternalLinksCard
+        links={overview.externalLinks}
+        action={<ExternalLinkMenu pathwayId={pathwayId} mode={mode} />}
+      />
 
       <PacingCard entries={overview.sessions} />
     </div>
@@ -106,8 +112,9 @@ function SelfPacedOverview({ overview, pathwayId, mode }: ModeProps) {
 }
 
 /* --------------------------------- shared -------------------------------- */
+/* Exported for the faculty pathway Overview, which arranges the same cards. */
 
-function ObjectivesCard({ objectives }: { objectives: readonly string[] }) {
+export function ObjectivesCard({ objectives }: { objectives: readonly string[] }) {
   return (
     <Card className="flex flex-col gap-4 p-6">
       <CardHeader title="Learning Objectives" actions={<CardAction icon={Edit02} label="Edit" />} />
@@ -123,21 +130,22 @@ function ObjectivesCard({ objectives }: { objectives: readonly string[] }) {
   );
 }
 
-function ExternalLinksCard({
+/**
+ * `action` is the header control: admin's live Add menu, or the faculty view's
+ * disabled Add. `title` is the faculty comp's "Linked Channels".
+ */
+export function ExternalLinksCard({
   links,
-  pathwayId,
-  mode,
+  action,
+  title = "External Links",
 }: {
   links: PathwayOverview["externalLinks"];
-  pathwayId: string;
-  mode: EngagementMode;
+  action: React.ReactNode;
+  title?: string;
 }) {
   return (
     <Card className="flex flex-col gap-4 p-6">
-      <CardHeader
-        title="External Links"
-        actions={<ExternalLinkMenu pathwayId={pathwayId} mode={mode} />}
-      />
+      <CardHeader title={title} actions={action} />
       {links.length === 0 ? (
         <EmptyState
           icon={Link01}
@@ -332,7 +340,7 @@ function LiveSessionsCard({ sessions }: { sessions: PathwayOverview["sessions"] 
 
 /* ------------------------------- self-paced ------------------------------- */
 
-function EligibilityCard({ requirements }: { requirements: readonly string[] }) {
+export function EligibilityCard({ requirements }: { requirements: readonly string[] }) {
   return (
     <Card className="flex flex-col gap-4 border-green-500/40 bg-green-50/40 p-6">
       <CardHeader
@@ -351,7 +359,7 @@ function EligibilityCard({ requirements }: { requirements: readonly string[] }) 
   );
 }
 
-function PacingCard({ entries }: { entries: PathwayOverview["sessions"] }) {
+export function PacingCard({ entries }: { entries: PathwayOverview["sessions"] }) {
   return (
     <Card className="flex flex-col gap-4 p-6">
       <CardHeader title="Pacing guide" actions={<CardAction icon={Edit02} label="Edit" />} />
