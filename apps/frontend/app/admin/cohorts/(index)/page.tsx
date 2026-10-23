@@ -87,7 +87,9 @@ export default async function AdminCohortsPage() {
           ) : list.cohorts.length === 0 ? (
             <EmptyState icon={UsersCheck} message="No cohorts yet." className="col-span-2" />
           ) : (
-            list.cohorts.map((cohort) => <CohortCard key={cohort.id} cohort={cohort} />)
+            list.cohorts.map((cohort) => (
+              <CohortCard key={cohort.id} cohort={cohort} href={`/admin/cohorts/${cohort.slug}`} />
+            ))
           )}
         </div>
       </Card>

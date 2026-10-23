@@ -196,7 +196,11 @@ async fn seed(pool: &PgPool, cfg: &Config) -> Result<(), sqlx::Error> {
 
     // Guard 2 covers accounts only — see the module docs.
     match cfg.seed_password.as_deref() {
-        Some(password) => seed_users(&mut tx, password).await?,
+        Some(password) => {
+            seed_users(&mut tx, password).await?;
+            // After the account it assigns, and after the cohorts.
+            seed_test_faculty_cohorts(&mut tx).await?;
+        }
         None => tracing::info!(
             env = %cfg.app_env,
             "SEED_PASSWORD is not set, so no test users were seeded"
@@ -205,6 +209,31 @@ async fn seed(pool: &PgPool, cfg: &Config) -> Result<(), sqlx::Error> {
 
     tx.commit().await?;
 
+    Ok(())
+}
+
+/// The cohorts the `faculty@example.com` test login teaches: MB (a full
+/// roster with homegroups) and RB (an empty one), so both faculty states can be
+/// signed into.
+const TEST_FACULTY_COHORTS: &[&str] = &["MB - Cohort 1", "RB - Cohort 1"];
+
+/// Assign the faculty test login to `TEST_FACULTY_COHORTS`.
+///
+/// Its own idempotent step rather than an entry in `SEED_COHORTS`' faculty
+/// lists: those are written only when a cohort is first created, so a database
+/// seeded before this existed would never pick it up. Matched by title, not
+/// slug, because a slug may have been suffixed on collision.
+async fn seed_test_faculty_cohorts(tx: &mut sqlx::PgTransaction<'_>) -> Result<(), sqlx::Error> {
+    sqlx::query!(
+        "INSERT INTO cohort_faculty (cohort_id, user_id, role, added_on)
+              SELECT c.id, u.id, 'Bitcoin Educator', DATE '2026-06-24'
+                FROM cohorts c, users u
+               WHERE c.title = ANY($1) AND u.email = 'faculty@example.com'
+         ON CONFLICT (cohort_id, user_id) DO NOTHING",
+        TEST_FACULTY_COHORTS as &[&str],
+    )
+    .execute(&mut **tx)
+    .await?;
     Ok(())
 }
 

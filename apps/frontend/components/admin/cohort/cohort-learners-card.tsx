@@ -16,7 +16,8 @@ import type { LearnerRow } from "@/lib/types/learners";
  * Structurally the pathway Learners tab with a different title, badge, header
  * buttons, search id and empty copy. Deliberately NOT shared with it: five
  * parameters for two callers would leave one of them a shell, and two
- * instances is not a pattern. Revisit at the third list card.
+ * instances is not a pattern. The third is here now — `FacultyLearnersCard`,
+ * read-only — so the next roster card is the time to fold the three.
  *
  * `RowSelectionProvider` brackets the header and the table so the Bulk actions
  * button sees what the checkboxes tick.

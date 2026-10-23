@@ -1,8 +1,13 @@
+import { Folder } from "@/components/icons";
 import { Avatar } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardHeader } from "@/components/ui/card";
-import type { FacultyDashboard } from "@/lib/types/faculty-dashboard";
+import { EmptyState } from "@/components/ui/empty-state";
+import type { GroupRow } from "@/lib/types/groups";
+
+/** What the card draws of a group. */
+type HomegroupSummary = Pick<GroupRow, "slug" | "name" | "memberCount" | "members">;
 
 /**
  * "Homegroups" — Figma 13728:147707: this faculty member's groups, each with
@@ -15,7 +20,7 @@ import type { FacultyDashboard } from "@/lib/types/faculty-dashboard";
  * Initials rather than the comp's photographs, for the reason in avatar.tsx.
  * Manage is drawn and disabled until the faculty Groups page exists.
  */
-export function HomegroupsCard({ groups }: { groups: FacultyDashboard["homegroups"] }) {
+export function HomegroupsCard({ groups }: { groups: HomegroupSummary[] }) {
   return (
     <Card className="flex flex-col gap-4 p-6">
       <CardHeader
@@ -27,36 +32,40 @@ export function HomegroupsCard({ groups }: { groups: FacultyDashboard["homegroup
         }
         divider
       />
-      <ul className="flex flex-col gap-2">
-        {groups.map((group) => {
-          const hidden = group.memberCount - group.members.length;
-          return (
-            <li
-              key={group.slug}
-              className="flex flex-col gap-1 rounded-xl border border-gray-100 bg-gray-50 p-4"
-            >
-              <div className="flex items-center justify-between gap-3">
-                <p className="text-sm font-medium text-gray-900">{group.name}</p>
-                <Badge>{group.memberCount}</Badge>
-              </div>
-              <div className="flex items-center gap-1">
-                <ul aria-label={`${group.name} members`} className="flex -space-x-1">
-                  {group.members.map((member) => (
-                    <li key={member.id}>
-                      <Avatar
-                        name={member.name}
-                        className="size-6 text-[0.5rem] ring-[1.5px] ring-white"
-                      />
-                      <span className="sr-only">{member.name}</span>
-                    </li>
-                  ))}
-                </ul>
-                {hidden > 0 ? <span className="text-xs text-gray-400">+{hidden}</span> : null}
-              </div>
-            </li>
-          );
-        })}
-      </ul>
+      {groups.length === 0 ? (
+        <EmptyState icon={Folder} message="No homegroups yet" />
+      ) : (
+        <ul className="flex flex-col gap-2">
+          {groups.map((group) => {
+            const hidden = group.memberCount - group.members.length;
+            return (
+              <li
+                key={group.slug}
+                className="flex flex-col gap-1 rounded-xl border border-gray-100 bg-gray-50 p-4"
+              >
+                <div className="flex items-center justify-between gap-3">
+                  <p className="text-sm font-medium text-gray-900">{group.name}</p>
+                  <Badge>{group.memberCount}</Badge>
+                </div>
+                <div className="flex items-center gap-1">
+                  <ul aria-label={`${group.name} members`} className="flex -space-x-1">
+                    {group.members.map((member) => (
+                      <li key={member.id}>
+                        <Avatar
+                          name={member.name}
+                          className="size-6 text-[0.5rem] ring-[1.5px] ring-white"
+                        />
+                        <span className="sr-only">{member.name}</span>
+                      </li>
+                    ))}
+                  </ul>
+                  {hidden > 0 ? <span className="text-xs text-gray-400">+{hidden}</span> : null}
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+      )}
     </Card>
   );
 }

@@ -1,6 +1,6 @@
 "use client";
 
-import { useSelection } from "@/components/admin/row-selection-context";
+import { useSelection, type Selection } from "@/components/admin/row-selection-context";
 import { Avatar } from "@/components/ui/avatar";
 import { Badge, type BadgeTone } from "@/components/ui/badge";
 import { Flag } from "@/components/ui/flag";
@@ -19,9 +19,10 @@ const STATUS: Record<LearnerProgressStatus, { label: string; tone: BadgeTone }> 
 /**
  * The learners table — Figma 12489:90216 (pathway) and 12489:90473 (cohort).
  *
- * The two screens draw the same seven columns, the same widths and the same
- * status vocabulary. The only thing that differs is which server actions the
- * row kebab calls, so that is the only prop: `renderRowMenu`.
+ * Every roster draws the same seven columns, the same widths and the same
+ * status vocabulary. What differs is which actions the row kebab offers
+ * (`renderRowMenu`) and whether rows can be ticked: `LearnersTable` for the
+ * admin rosters, `ReadOnlyLearnersTable` for the faculty ones.
  *
  * `renderRowMenu` is a function crossing into a client component, which cannot
  * be done from a server parent — React rejects it. It works here because the
@@ -41,8 +42,37 @@ export function LearnersTable({
   learners: readonly LearnerRow[];
   renderRowMenu: (learner: LearnerRow) => React.ReactNode;
 }) {
-  const { selected, allSelected, toggleAll, toggleOne } = useSelection();
+  const selection = useSelection();
+  return (
+    <LearnersTableView learners={learners} selection={selection} renderRowMenu={renderRowMenu} />
+  );
+}
 
+/**
+ * The same table with no checkboxes — the faculty roster and My Students,
+ * which have no bulk action to feed. A separate export rather than a
+ * `selectable` flag: `useSelection` throws outside its provider on purpose,
+ * and a hook cannot be called conditionally.
+ */
+export function ReadOnlyLearnersTable({
+  learners,
+  renderRowMenu,
+}: {
+  learners: readonly LearnerRow[];
+  renderRowMenu: (learner: LearnerRow) => React.ReactNode;
+}) {
+  return <LearnersTableView learners={learners} selection={null} renderRowMenu={renderRowMenu} />;
+}
+
+function LearnersTableView({
+  learners,
+  selection,
+  renderRowMenu,
+}: {
+  learners: readonly LearnerRow[];
+  selection: Selection | null;
+  renderRowMenu: (learner: LearnerRow) => React.ReactNode;
+}) {
   return (
     <Table>
       <colgroup>
@@ -58,13 +88,15 @@ export function LearnersTable({
         <tr>
           <TableHeaderCell>
             <span className="flex items-center gap-2">
-              <input
-                type="checkbox"
-                checked={allSelected}
-                onChange={toggleAll}
-                aria-label="Select all learners"
-                className="size-5 rounded border-gray-300 accent-secondary-500"
-              />
+              {selection ? (
+                <input
+                  type="checkbox"
+                  checked={selection.allSelected}
+                  onChange={selection.toggleAll}
+                  aria-label="Select all learners"
+                  className="size-5 rounded border-gray-300 accent-secondary-500"
+                />
+              ) : null}
               User
             </span>
           </TableHeaderCell>
@@ -85,13 +117,15 @@ export function LearnersTable({
             <TableRow key={learner.id}>
               <TableCell>
                 <div className="flex items-center gap-2">
-                  <input
-                    type="checkbox"
-                    checked={selected.has(learner.id)}
-                    onChange={() => toggleOne(learner.id)}
-                    aria-label={`Select ${learner.name}`}
-                    className="size-5 shrink-0 rounded border-gray-300 accent-secondary-500"
-                  />
+                  {selection ? (
+                    <input
+                      type="checkbox"
+                      checked={selection.selected.has(learner.id)}
+                      onChange={() => selection.toggleOne(learner.id)}
+                      aria-label={`Select ${learner.name}`}
+                      className="size-5 shrink-0 rounded border-gray-300 accent-secondary-500"
+                    />
+                  ) : null}
                   <Avatar name={learner.name} />
                   <div className="ml-1 min-w-0">
                     <p className="truncate text-sm font-medium text-gray-900">{learner.name}</p>

@@ -1,7 +1,4 @@
-import { CheckCircle } from "@/components/icons";
-import { Card, CardHeader } from "@/components/ui/card";
-import { EmptyState } from "@/components/ui/empty-state";
-import { NOT_TRACKED } from "@/lib/validation/analytics-options";
+import { NotTrackedCard } from "@/components/ui/not-tracked-card";
 
 /**
  * "Pending Actions" — Figma 12489:71506.
@@ -13,10 +10,5 @@ import { NOT_TRACKED } from "@/lib/validation/analytics-options";
  * need your attention" pill go with them. Both return with a real queue.
  */
 export function PendingActionsCard() {
-  return (
-    <Card className="flex flex-col gap-4 p-6">
-      <CardHeader title="Pending Actions" divider />
-      <EmptyState icon={CheckCircle} message={NOT_TRACKED} />
-    </Card>
-  );
+  return <NotTrackedCard title="Pending Actions" />;
 }

@@ -3,7 +3,7 @@
 import { createContext, useContext } from "react";
 import { useRowSelection } from "@/components/admin/use-row-selection";
 
-type Selection = ReturnType<typeof useRowSelection>;
+export type Selection = ReturnType<typeof useRowSelection>;
 
 const RowSelectionContext = createContext<Selection | null>(null);
 

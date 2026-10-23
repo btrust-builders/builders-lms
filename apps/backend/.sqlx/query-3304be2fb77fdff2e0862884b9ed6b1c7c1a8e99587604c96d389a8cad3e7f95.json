@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT g.id, g.slug, g.name, g.cohort_id, c.slug AS cohort_slug,\n                  c.title AS cohort_title, c.pathway_slug, p.title AS pathway_title,\n                  g.capacity, g.discord_channel,\n                  (SELECT count(*) FROM enrolments e WHERE e.group_id = g.id)::int\n                      AS \"member_count!\",\n                  g.created_at\n             FROM cohort_groups g\n             JOIN cohorts c ON c.id = g.cohort_id\n             JOIN pathways p ON p.slug = c.pathway_slug\n            WHERE ($1::text IS NULL OR g.slug = $1)\n         ORDER BY g.created_at DESC, c.created_at DESC, g.name, g.id",
+  "query": "SELECT g.id, g.slug, g.name, g.cohort_id, c.slug AS cohort_slug,\n                  c.title AS cohort_title, c.pathway_slug, p.title AS pathway_title,\n                  g.capacity, g.discord_channel,\n                  (SELECT count(*) FROM enrolments e WHERE e.group_id = g.id)::int\n                      AS \"member_count!\",\n                  g.created_at\n             FROM cohort_groups g\n             JOIN cohorts c ON c.id = g.cohort_id\n             JOIN pathways p ON p.slug = c.pathway_slug\n            WHERE ($1::text IS NULL OR g.slug = $1)\n              AND ($2::uuid[] IS NULL OR g.cohort_id = ANY($2))\n         ORDER BY g.created_at DESC, c.created_at DESC, g.name, g.id",
   "describe": {
     "columns": [
       {
@@ -66,7 +66,8 @@
     ],
     "parameters": {
       "Left": [
-        "Text"
+        "Text",
+        "UuidArray"
       ]
     },
     "nullable": [
@@ -84,5 +85,5 @@
       false
     ]
   },
-  "hash": "ac1ddd6c7d89fcf4eb5b411b650d529aadd4d84b50997399aaeaf7cabede616d"
+  "hash": "3304be2fb77fdff2e0862884b9ed6b1c7c1a8e99587604c96d389a8cad3e7f95"
 }

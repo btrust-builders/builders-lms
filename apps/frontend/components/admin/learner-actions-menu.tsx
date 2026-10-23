@@ -20,6 +20,11 @@ import type { LearnerRow } from "@/lib/types/learners";
  * "View profile" is disabled on both screens for the same reason: there is no
  * `/admin/users/[id]` route.
  *
+ * The faculty roster (Figma 13728:182795) passes neither mutating callback —
+ * suspending and removing are admin acts — and asks for "View submissions",
+ * disabled until there is a submissions page. An item whose callback is absent
+ * is absent, not disabled: a faculty member cannot get the permission.
+ *
  * The callbacks return `ActionState` because they are network calls that can
  * fail; closing the menu and redrawing would otherwise leave the row
  * unchanged with nothing to explain why.
@@ -29,10 +34,13 @@ export function LearnerActionsMenu({
   onSuspend,
   onDelete,
   removeLabel = "Remove from pathway",
+  withSubmissions = false,
 }: {
   learner: LearnerRow;
-  onSuspend: () => Promise<ActionState>;
-  onDelete: () => Promise<ActionState>;
+  onSuspend?: () => Promise<ActionState>;
+  onDelete?: () => Promise<ActionState>;
+  /** The faculty menu's "View submissions" item. */
+  withSubmissions?: boolean;
   /**
    * What the destructive item removes the learner FROM, said plainly — the
    * pathway, the cohort, the group. Every caller removes a membership, never
@@ -43,8 +51,10 @@ export function LearnerActionsMenu({
   const { pending, error, run } = useMenuAction();
   const copy = (text: string) => () => void navigator.clipboard?.writeText(text);
 
-  const items: MenuItem[] = [
+  // An absent item is `false` here and filtered out, so the list reads in menu order.
+  const offered: (MenuItem | false | undefined)[] = [
     { key: "profile", label: "View profile", disabled: true },
+    withSubmissions && { key: "submissions", label: "View submissions", disabled: true },
     {
       key: "github",
       label: "Github Link",
@@ -57,13 +67,13 @@ export function LearnerActionsMenu({
       trailingIcon: Copy01,
       onSelect: copy(learner.discordHandle),
     },
-    {
+    onSuspend && {
       key: "suspend",
       label: "Suspend user",
       disabled: pending || learner.status === "suspended",
       onSelect: run(onSuspend),
     },
-    {
+    onDelete && {
       key: "delete",
       label: removeLabel,
       destructive: true,
@@ -71,6 +81,7 @@ export function LearnerActionsMenu({
       onSelect: run(onDelete),
     },
   ];
+  const items = offered.filter((item): item is MenuItem => Boolean(item));
 
   return (
     <>

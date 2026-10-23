@@ -4,7 +4,13 @@ import { cn } from "@/lib/utils";
 export interface TabItem {
   key: string;
   label: string;
-  href: string;
+  /**
+   * Absent = drawn but not a link: a tab whose screen does not exist yet (the
+   * faculty cohort's Scheduled Sessions and Submissions), the same convention
+   * as an `href`-less sidebar item. A span, not a disabled link — there is no
+   * such thing, and a focusable dead end is what the house rule forbids.
+   */
+  href?: string;
   /** Rendered after the label — the learner counts on the mode switcher. */
   badge?: React.ReactNode;
 }
@@ -69,6 +75,24 @@ export function Tabs({ items, active, variant = "underline", className, ...props
       <ul className={cn("flex", style.list)}>
         {items.map((item) => {
           const current = item.key === active;
+          if (!item.href) {
+            return (
+              <li key={item.key}>
+                <span
+                  aria-disabled="true"
+                  className={cn(
+                    "flex items-center gap-2 text-sm font-medium opacity-50",
+                    style.link,
+                    style.idle,
+                    "pointer-events-none",
+                  )}
+                >
+                  {item.label}
+                  {item.badge}
+                </span>
+              </li>
+            );
+          }
           return (
             <li key={item.key}>
               <Link

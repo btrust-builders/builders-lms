@@ -54,6 +54,11 @@ pub struct CohortResponse {
     pub faculty: Vec<CohortFacultyResponse>,
 }
 
+/// A `cohort_faculty` assignment that grants access. `Inactive` keeps the row
+/// (the card still lists who taught) but the faculty member can no longer read
+/// the cohort — `cohort_faculty_status_valid` is the other half of this pair.
+pub const COHORT_FACULTY_ACTIVE: &str = "Active";
+
 /// The grid, plus the figures every cohort-count reader shows: the cohorts
 /// badge, the dashboard's Active Cohorts tile, the users page's Live Cohorts
 /// card, Quick Links.
@@ -80,6 +85,9 @@ pub struct CohortDetailResponse {
     pub completion_rate: i32,
     pub dropout_risk: i32,
     pub suspended: i32,
+    /// Mean `enrolments.progress` across the roster, 0-100; 0 for an empty
+    /// roster. The faculty detail's Average Progress tile.
+    pub average_progress: i32,
 }
 
 /// What Create Cohort sends. `facultyIds` are `users` ids of faculty; the
