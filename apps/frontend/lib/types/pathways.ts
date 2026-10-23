@@ -4,6 +4,7 @@
  * deletable in one commit, and that is what happened.
  */
 
+import type { CohortRef } from "@/lib/types/cohorts";
 import type { FacultyPerson } from "@/lib/types/faculty";
 import type { LearnerProgressStatus, LearnerRow } from "@/lib/types/learners";
 import type { EngagementMode, PathwayLevel, PathwayStatus } from "@/lib/validation/pathway-options";
@@ -49,8 +50,28 @@ export interface PathwayStats {
   selfPacedLearners: number;
 }
 
+/**
+ * One of a faculty member's pathways, as the faculty Pathways index lists it.
+ * The figures are pathway-wide counts; `cohorts` are the caller's own on it.
+ */
+export interface MyPathway {
+  pathway: Pathway;
+  learners: number;
+  completed: number;
+  completionRate: number;
+  weeksTotal: number;
+  weeksPublished: number;
+  lectures: number;
+  cohorts: CohortRef[];
+}
+
 /** The three alert tiles, which change with the selected mode. */
 export interface ModeStats {
+  /** Everyone enrolled in this mode, and those who completed — all time. */
+  learners: number;
+  completed: number;
+  /** `completed / learners` as a whole percent; 0 over nobody. */
+  completionRate: number;
   dropoutRisk: number;
   /**
    * A MEDIAN, as the tile's own caption says. `null` when nobody on this

@@ -10,6 +10,7 @@
  * tasks/lessons.md lesson 40.
  */
 
+import type { BadgeTone } from "@/components/ui/badge";
 import { ENGAGEMENT_MODE_OPTIONS } from "@/lib/data/pathways";
 import { identityOptions, type SelectOption } from "@/lib/options";
 
@@ -39,6 +40,13 @@ export const PATHWAY_STATUSES = ["Published", "Draft", "Archived"] as const;
 
 export type PathwayStatus = (typeof PATHWAY_STATUSES)[number];
 
+/** A pathway's status badge, on the admin cards and the faculty pathway pages. */
+export const PATHWAY_STATUS_TONES: Record<PathwayStatus, BadgeTone> = {
+  Published: "green",
+  Draft: "yellow",
+  Archived: "gray",
+};
+
 /**
  * Derived from the one vocabulary in lib/data/pathways.ts so the admin screens
  * and the onboarding form cannot disagree on a label. Matches the
@@ -50,6 +58,12 @@ export type EngagementMode = (typeof ENGAGEMENT_MODE_OPTIONS)[number]["value"];
 export const ENGAGEMENT_MODE_LABELS = Object.fromEntries(
   ENGAGEMENT_MODE_OPTIONS.map((o) => [o.value, o.label]),
 ) as Record<EngagementMode, string>;
+
+/** The mode pills on the faculty Pathways cards — secondary for live, accent for self-paced. */
+export const MODE_TONES: Record<EngagementMode, BadgeTone> = {
+  "live-cohort": "blue",
+  "self-paced": "teal",
+};
 
 export const PATHWAY_TABS = ["overview", "curriculum", "learners"] as const;
 export type PathwayTab = (typeof PATHWAY_TABS)[number];
@@ -74,6 +88,22 @@ export const asEngagementMode = (value: string | undefined) =>
 
 export const asPathwayTab = (value: string | undefined) =>
   oneOf(value, PATHWAY_TABS, "overview");
+
+/**
+ * The faculty pathway page's tabs (Figma 13728:167575): the admin page's, with
+ * Learners as the comp's "Roster" — the caller's own cohorts' learners.
+ */
+export const FACULTY_PATHWAY_TABS = ["overview", "curriculum", "roster"] as const;
+export type FacultyPathwayTab = (typeof FACULTY_PATHWAY_TABS)[number];
+
+export const FACULTY_PATHWAY_TAB_LABELS: Record<FacultyPathwayTab, string> = {
+  overview: "Overview",
+  curriculum: "Curriculum",
+  roster: "Roster",
+};
+
+export const asFacultyPathwayTab = (value: string | undefined) =>
+  oneOf(value, FACULTY_PATHWAY_TABS, "overview");
 
 /* --------------------------- Create Pathway wizard -------------------------- */
 

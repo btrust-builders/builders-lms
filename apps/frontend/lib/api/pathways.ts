@@ -94,6 +94,9 @@ export interface PathwayWithCounts {
 export function modeStatsOf(detail: PathwayWithCounts, mode: EngagementMode): ModeStats {
   return (
     detail.statsByMode.find((stats) => stats.mode === mode) ?? {
+      learners: 0,
+      completed: 0,
+      completionRate: 0,
       dropoutRisk: 0,
       avgCompletionDays: null,
       graduated: 0,
@@ -110,7 +113,11 @@ export const getPathway = cache(async function getPathway(
       token: await getAuthCookie(),
     }),
   );
-  if (!dto) return null;
+  return dto && toPathwayWithCounts(dto);
+});
+
+/** The detail response, shared with the faculty detail, which extends it. */
+export function toPathwayWithCounts(dto: PathwayDetailResponse): PathwayWithCounts {
   return {
     pathway: toPathway(dto),
     totalLearners: dto.totalLearners,
@@ -119,4 +126,4 @@ export const getPathway = cache(async function getPathway(
     completionRate: dto.completionRate,
     statsByMode: dto.statsByMode,
   };
-});
+}

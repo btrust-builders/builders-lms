@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { Calendar, FileQuestion02, Loading02, Users01 } from "@/components/icons";
 import { Badge } from "@/components/ui/badge";
 import { ButtonLink } from "@/components/ui/button";
@@ -29,9 +30,8 @@ const STATUS_LABEL: Record<CohortStatus, string> = {
  * The cohort and its average progress are real (`/faculty/cohorts/{slug}`;
  * `null` when that read failed, drawn as "—"); `pendingReviews` is still a
  * fixture — there are no submissions. The comp's "+2" progress delta is left
- * out: no past value is recorded to compare with.
- * The pathway name is drawn underlined, as a link would be, but is plain text
- * until a faculty pathway page exists to link to.
+ * out: no past value is recorded to compare with. The pathway name links to
+ * the faculty pathway page.
  */
 export function CohortSummaryCard({
   cohort,
@@ -54,7 +54,13 @@ export function CohortSummaryCard({
           </div>
           <div className="flex items-center gap-4 text-sm">
             <p className="text-gray-600">
-              Pathway: <span className="underline">{cohort.pathwayTitle}</span>
+              Pathway:{" "}
+              <Link
+                href={`/dashboard/pathways/${encodeURIComponent(cohort.pathwaySlug)}`}
+                className="underline hover:text-gray-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-secondary-500"
+              >
+                {cohort.pathwayTitle}
+              </Link>
             </p>
             <p className="flex items-center gap-2 text-gray-500">
               <Calendar className="size-4 shrink-0 text-gray-400" />

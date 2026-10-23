@@ -26,7 +26,7 @@ pub struct OverviewQuery {
 impl OverviewQuery {
     /// The mode, if it is one of the vocabulary's. `None` for absent; a 400 for
     /// a value that is not a mode at all — that is a caller bug, not a choice.
-    fn mode(&self) -> Result<Option<&str>, StatusCode> {
+    pub(crate) fn mode(&self) -> Result<Option<&str>, StatusCode> {
         match self.mode.as_deref() {
             None => Ok(None),
             Some(mode) if ENGAGEMENT_MODES.contains(&mode) => Ok(Some(mode)),
@@ -53,11 +53,25 @@ pub async fn get_overview(
     Path(slug): Path<String>,
     Query(query): Query<OverviewQuery>,
 ) -> Result<Json<OverviewResponse>, StatusCode> {
-    let requested = query.mode()?;
+    let mut overview = pathway_overview(&state, &slug, query.mode()?).await?;
+    overview.groups = breakout_groups(&state, &slug, &overview.mode).await?;
+    overview.faculty = assigned_faculty(&state, &slug, &overview.mode).await?;
+    Ok(Json(overview))
+}
 
+/// The Overview's pathway-level part — objectives, eligibility, the mode's
+/// links and sessions — for the admin route above and the faculty one.
+/// `groups` and `faculty` are left empty: only the admin Overview draws them
+/// (the faculty page's teaching team is the caller's cohorts', from its detail
+/// response), so the admin route adds them and the faculty one skips both reads.
+pub(crate) async fn pathway_overview(
+    state: &AppState,
+    slug: &str,
+    requested: Option<&str>,
+) -> Result<OverviewResponse, StatusCode> {
     let lists = sqlx::query!(
         "SELECT objectives, eligibility, modes FROM pathways WHERE slug = $1",
-        &slug
+        slug
     )
     .fetch_optional(&state.db)
     .await
@@ -80,7 +94,7 @@ pub async fn get_overview(
              FROM pathway_external_links
             WHERE pathway_slug = $1 AND mode = $2
          ORDER BY position, created_at, id"#,
-        &slug,
+        slug,
         &mode
     )
     .fetch_all(&state.db)
@@ -94,18 +108,34 @@ pub async fn get_overview(
              FROM pathway_sessions
             WHERE pathway_slug = $1 AND mode = $2
          ORDER BY position, created_at, id"#,
-        &slug,
+        slug,
         &mode
     )
     .fetch_all(&state.db)
     .await
     .map_err(db_err)?;
 
-    // Breakout groups are the homegroups of this pathway's cohorts — groups
-    // belong to a cohort, cohorts are live-cohort intakes, so the self-paced
-    // tab has none. The member count is a LEFT JOIN on `enrolments.group_id`,
-    // left so a group nobody has joined still renders with 0.
-    let groups = sqlx::query_as!(
+    Ok(OverviewResponse {
+        mode,
+        objectives: lists.objectives,
+        eligibility: lists.eligibility,
+        external_links,
+        sessions,
+        groups: Vec::new(),
+        faculty: Vec::new(),
+    })
+}
+
+/// Breakout groups are the homegroups of this pathway's cohorts — groups
+/// belong to a cohort, cohorts are live-cohort intakes, so the self-paced
+/// tab has none. The member count is a LEFT JOIN on `enrolments.group_id`,
+/// left so a group nobody has joined still renders with 0.
+async fn breakout_groups(
+    state: &AppState,
+    slug: &str,
+    mode: &str,
+) -> Result<Vec<GroupResponse>, StatusCode> {
+    sqlx::query_as!(
         GroupResponse,
         r#"SELECT g.id, g.name, g.meets_on, g.starts_at, g.ends_at,
                   g.timezone_label,
@@ -117,17 +147,25 @@ pub async fn get_overview(
          GROUP BY g.id, g.name, g.meets_on, g.starts_at, g.ends_at,
                   g.timezone_label, g.created_at, c.start_date
          ORDER BY c.start_date, g.name, g.id"#,
-        &slug,
-        &mode
+        slug,
+        mode
     )
     .fetch_all(&state.db)
     .await
-    .map_err(db_err)?;
+    .map_err(db_err)
+}
 
-    // `handle` is derived here rather than stored: there is no handle column
-    // on `users`. Matches the frontend's `handleOf` — lowercase, ALL
-    // whitespace removed (`\s`, not just ' ', or a tab or NBSP survives).
-    let faculty = sqlx::query_as!(
+/// The pathway's assigned faculty in one mode (`pathway_faculty`).
+///
+/// `handle` is derived here rather than stored: there is no handle column
+/// on `users`. Matches the frontend's `handleOf` — lowercase, ALL
+/// whitespace removed (`\s`, not just ' ', or a tab or NBSP survives).
+async fn assigned_faculty(
+    state: &AppState,
+    slug: &str,
+    mode: &str,
+) -> Result<Vec<FacultyResponse>, StatusCode> {
+    sqlx::query_as!(
         FacultyResponse,
         r#"SELECT f.id,
                   u.name AS "name!",
@@ -137,22 +175,12 @@ pub async fn get_overview(
              JOIN users u ON u.id = f.user_id
             WHERE f.pathway_slug = $1 AND f.mode = $2
          ORDER BY f.added_on DESC, f.created_at, f.id"#,
-        &slug,
-        &mode
+        slug,
+        mode
     )
     .fetch_all(&state.db)
     .await
-    .map_err(db_err)?;
-
-    Ok(Json(OverviewResponse {
-        mode,
-        objectives: lists.objectives,
-        eligibility: lists.eligibility,
-        external_links,
-        sessions,
-        groups,
-        faculty,
-    }))
+    .map_err(db_err)
 }
 
 /// Add an external link from the card's "Add" menu.

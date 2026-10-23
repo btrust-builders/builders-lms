@@ -1,0 +1,94 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT p.slug, p.title, p.description, p.level, p.status,\n                  p.duration_weeks AS weeks, p.modes, p.cover_url,\n                  e.learners AS \"learners!\", e.completed AS \"completed!\",\n                  w.total AS \"weeks_total!\", w.published AS \"weeks_published!\",\n                  l.lectures AS \"lectures!\"\n             FROM pathways p\n            CROSS JOIN LATERAL (\n                  SELECT count(*) AS learners,\n                         count(*) FILTER (WHERE status = 'completed') AS completed\n                    FROM enrolments WHERE pathway_slug = p.slug) e\n            CROSS JOIN LATERAL (\n                  SELECT count(*) AS total, count(*) FILTER (WHERE published) AS published\n                    FROM pathway_weeks WHERE pathway_slug = p.slug) w\n            CROSS JOIN LATERAL (\n                  SELECT count(*) AS lectures\n                    FROM pathway_lectures pl\n                    JOIN pathway_weeks pw ON pw.id = pl.week_id\n                   WHERE pw.pathway_slug = p.slug) l\n            WHERE p.slug = ANY($1)\n         ORDER BY p.title, p.slug",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "slug",
+        "type_info": "Varchar"
+      },
+      {
+        "ordinal": 1,
+        "name": "title",
+        "type_info": "Varchar"
+      },
+      {
+        "ordinal": 2,
+        "name": "description",
+        "type_info": "Varchar"
+      },
+      {
+        "ordinal": 3,
+        "name": "level",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 4,
+        "name": "status",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 5,
+        "name": "weeks",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 6,
+        "name": "modes",
+        "type_info": "TextArray"
+      },
+      {
+        "ordinal": 7,
+        "name": "cover_url",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 8,
+        "name": "learners!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 9,
+        "name": "completed!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 10,
+        "name": "weeks_total!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 11,
+        "name": "weeks_published!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 12,
+        "name": "lectures!",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "TextArray"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      true,
+      null,
+      null,
+      null,
+      null,
+      null
+    ]
+  },
+  "hash": "ee0725984fb57fe8bd5e26e9276d59146daf049d403c199496eca4b0c6c6bafb"
+}

@@ -64,3 +64,9 @@ export interface CohortDetail {
   stats: CohortStats;
   roster: LearnerPage;
 }
+
+/** A cohort as another page names and links it — the profile's, a pathway's. */
+export interface CohortRef {
+  slug: string;
+  title: string;
+}

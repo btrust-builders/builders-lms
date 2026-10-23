@@ -3,15 +3,9 @@ import { Button } from "@/components/ui/button";
 import { Edit02, Trash01 } from "@/components/icons";
 import { PathwayCover } from "@/components/admin/pathway-cover";
 import { PathwayLevelTag } from "@/components/admin/pathway-level";
-import { Badge, type BadgeTone } from "@/components/ui/badge";
+import { Badge } from "@/components/ui/badge";
 import type { Pathway } from "@/lib/types/pathways";
-import type { PathwayStatus } from "@/lib/validation/pathway-options";
-
-const STATUS_TONE: Record<PathwayStatus, BadgeTone> = {
-  Published: "green",
-  Draft: "yellow",
-  Archived: "gray",
-};
+import { PATHWAY_STATUS_TONES } from "@/lib/validation/pathway-options";
 
 /**
  * One tile in the Academy Pathways grid — Figma "Pathway Card" (12489:72341),
@@ -35,7 +29,7 @@ export function PathwayCard({ pathway }: { pathway: Pathway }) {
         <div className="flex flex-col gap-2">
           <div className="flex items-center justify-between gap-2">
             <PathwayLevelTag level={level} />
-            <Badge tone={STATUS_TONE[status]}>{status}</Badge>
+            <Badge tone={PATHWAY_STATUS_TONES[status]}>{status}</Badge>
           </div>
           {/* Fixed 72px, as Figma draws it, so a two-line description does not
               make its card taller than the one beside it. */}

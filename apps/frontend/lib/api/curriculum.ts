@@ -1,7 +1,7 @@
 import "server-only";
 import { cache } from "react";
 import { narrowed } from "@/lib/api/narrowed";
-import { nullOn404, serverFetch } from "@/lib/api-client";
+import { nullOn404, scopedPath, serverFetch, type ReadScope } from "@/lib/api-client";
 import { getAuthCookie } from "@/lib/auth";
 import { weekTimingLabel } from "@/lib/pathway-display";
 import {
@@ -75,12 +75,14 @@ const toWeek = (dto: CurriculumWeekResponse, index: number): CurriculumWeek => (
   timing: weekTimingLabel(dto),
 });
 
+/** `scope: "faculty"` reads the same tree from one of the caller's own pathways. */
 export const getCurriculum = cache(async function getCurriculum(
   slug: string,
+  scope: ReadScope = "admin",
 ): Promise<CurriculumWeek[]> {
   const token = await getAuthCookie();
   const weeks = await serverFetch<CurriculumWeekResponse[]>(
-    path(slug, "curriculum"),
+    scopedPath(scope, path(slug, "curriculum")),
     { token },
   );
   return weeks.map(toWeek);

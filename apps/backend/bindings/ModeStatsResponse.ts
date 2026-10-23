@@ -12,4 +12,13 @@
  * finished a year late. Null when nobody has completed, rather than 0: zero
  * days to complete is a claim, and "no data" is not.
  */
-export type ModeStatsResponse = { mode: string, dropoutRisk: number, avgCompletionDays: number | null, graduated: number, };
+export type ModeStatsResponse = { mode: string, 
+/**
+ * Everyone enrolled in this mode, and those of them who completed — all
+ * time. The faculty Overview's "Total Learners" and "Graduated" tiles.
+ */
+learners: number, completed: number, 
+/**
+ * `percent(completed, learners)`: the pathway's `completion_rate`, per mode.
+ */
+completionRate: number, dropoutRisk: number, avgCompletionDays: number | null, graduated: number, };
