@@ -13,6 +13,7 @@ import { NotTrackedCard } from "@/components/ui/not-tracked-card";
 import { FigureCard } from "@/components/ui/stat-card";
 import { relativeAge } from "@/lib/admin-display";
 import { getMyStudent } from "@/lib/api/faculty";
+import { isUuid } from "@/lib/search-params";
 import { requireFaculty } from "@/lib/session";
 import { NOT_TRACKED } from "@/lib/validation/analytics-options";
 import { FLAG_BLOCKED_REASONS } from "@/lib/validation/learner-options";
@@ -38,6 +39,9 @@ const BACK = { href: "/dashboard/students", label: "Back to students" };
  */
 export default async function StudentProfilePage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
+  // A malformed id is a 404 like a missing one — not the API's 400 shown as
+  // "could not load", which a refresh can never fix.
+  if (!isUuid(id)) notFound();
   const [, profile] = await Promise.all([
     requireFaculty(),
     getMyStudent(id).catch(() => undefined),

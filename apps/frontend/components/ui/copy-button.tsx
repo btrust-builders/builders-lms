@@ -2,6 +2,7 @@
 
 import { Copy01 } from "@/components/icons";
 import { Button } from "@/components/ui/button";
+import { copyText } from "@/lib/clipboard";
 
 /**
  * A 16px copy glyph that puts `text` on the clipboard — the Student profile's
@@ -15,7 +16,7 @@ export function CopyButton({ text, label }: { text: string; label: string }) {
       variant="ghost"
       size="icon-sm"
       aria-label={label}
-      onClick={() => void navigator.clipboard?.writeText(text)}
+      onClick={() => copyText(text)}
       className="size-6"
     >
       <Copy01 className="size-4" />

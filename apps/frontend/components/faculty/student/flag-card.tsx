@@ -8,7 +8,6 @@ import { FormError } from "@/components/ui/form-actions";
 import { Textarea } from "@/components/ui/textarea";
 import type { ActionState } from "@/lib/types/action-state";
 import type { EnrolmentFlag } from "@/lib/types/learners";
-import { FLAG_NOTE_MAX_LENGTH } from "@/lib/validation/learner-options";
 
 /**
  * "Flag At-Risk Status" — Figma 13728:182668. Real: Flag Student sets this
@@ -51,7 +50,6 @@ export function FlagCard({
           name="note"
           aria-label="Notes for admin"
           placeholder="Add optional notes for admin"
-          maxLength={FLAG_NOTE_MAX_LENGTH}
           rows={3}
           disabled={disabled}
           error={state?.fieldErrors?.note?.[0]}

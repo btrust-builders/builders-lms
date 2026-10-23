@@ -252,18 +252,16 @@ async fn profile_group(
     let Some(group_id) = group_id else {
         return Ok(None);
     };
-    let (group, members) = tokio::try_join!(
-        async {
-            sqlx::query!(
-                "SELECT name, capacity FROM cohort_groups WHERE id = $1",
-                group_id
-            )
-            .fetch_one(&state.db)
-            .await
-            .map_err(db_err)
-        },
-        roster_rows(state, Roster::Group(group_id), None, None, 0),
-    )?;
+    // In sequence, not joined: this already runs beside three other reads in
+    // `get_my_student`, and a nested join would hold a fifth connection.
+    let group = sqlx::query!(
+        "SELECT name, capacity FROM cohort_groups WHERE id = $1",
+        group_id
+    )
+    .fetch_one(&state.db)
+    .await
+    .map_err(db_err)?;
+    let members = roster_rows(state, Roster::Group(group_id), None, None, 0).await?;
     Ok(Some(ProfileGroupResponse {
         name: group.name,
         capacity: group.capacity,
@@ -293,9 +291,17 @@ async fn enrolment_flags(
 /// Flag one of the caller's learners at-risk: the status and the note, in one
 /// transaction.
 ///
-/// 409 for a completed or suspended learner, decided by the UPDATE's WHERE
-/// alone — so an admin completing the learner a moment earlier cannot be
-/// overwritten (the completion CHECK would refuse it anyway).
+/// The access check runs INSIDE the transaction and locks what it relies on:
+/// the enrolment row `FOR UPDATE` (so removing the learner from the cohort,
+/// which clears `cohort_id`, waits) and the caller's assignment `FOR SHARE` (so
+/// unassigning them waits). Checked before the transaction, as `my_enrolment`
+/// does for reads, an admin change in between would let someone who had just
+/// lost access still flag the learner. If the admin's write wins, the locked
+/// SELECT re-reads the changed rows, finds no match, and the answer is 404.
+///
+/// 409 for a completed or suspended learner, read under the same lock. This
+/// restates `my_cohort_ids`' rule (an Active assignment) in SQL because the
+/// lock has to sit on those very rows.
 pub async fn flag_my_student(
     State(state): State<AppState>,
     me: FacultyUser,
@@ -303,21 +309,35 @@ pub async fn flag_my_student(
     Json(req): Json<FlagEnrolmentRequest>,
 ) -> Result<Json<EnrolmentFlagResponse>, StatusCode> {
     let note = flag_note(&req.note).ok_or(StatusCode::BAD_REQUEST)?;
-    my_enrolment(&state, me.id, id).await?;
 
     let mut tx = state.db.begin().await.map_err(db_err)?;
-    let updated = sqlx::query!(
-        "UPDATE enrolments SET status = 'at-risk', updated_at = NOW()
-          WHERE id = $1 AND status <> ALL($2)",
+    let status = sqlx::query_scalar!(
+        r#"SELECT e.status
+             FROM enrolments e
+             JOIN cohort_faculty f
+               ON f.cohort_id = e.cohort_id AND f.user_id = $2 AND f.status = $3
+            WHERE e.id = $1
+              FOR UPDATE OF e
+              FOR SHARE OF f"#,
         id,
-        &UNFLAGGABLE_STATUSES[..] as &[&str],
+        me.id,
+        COHORT_FACULTY_ACTIVE,
+    )
+    .fetch_optional(&mut *tx)
+    .await
+    .map_err(db_err)?
+    .ok_or(StatusCode::NOT_FOUND)?;
+    if UNFLAGGABLE_STATUSES.contains(&status.as_str()) {
+        return Err(StatusCode::CONFLICT);
+    }
+
+    sqlx::query!(
+        "UPDATE enrolments SET status = 'at-risk', updated_at = NOW() WHERE id = $1",
+        id,
     )
     .execute(&mut *tx)
     .await
     .map_err(db_err)?;
-    if updated.rows_affected() == 0 {
-        return Err(StatusCode::CONFLICT);
-    }
 
     let flag = sqlx::query_as!(
         EnrolmentFlagResponse,

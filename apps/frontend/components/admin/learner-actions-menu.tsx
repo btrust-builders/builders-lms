@@ -4,6 +4,7 @@ import { Copy01, DotsVertical } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { FormError } from "@/components/ui/form-actions";
 import { githubUrl } from "@/lib/admin-display";
+import { copyText } from "@/lib/clipboard";
 import { useMenuAction } from "@/lib/use-menu-action";
 import { DropdownMenu, type MenuItem, type MenuTriggerProps } from "@/components/ui/dropdown-menu";
 import type { ActionState } from "@/lib/types/action-state";
@@ -54,7 +55,7 @@ export function LearnerActionsMenu({
   removeLabel?: string;
 }) {
   const { pending, error, run } = useMenuAction();
-  const copy = (text: string) => () => void navigator.clipboard?.writeText(text);
+  const copy = (text: string) => () => copyText(text);
 
   // An absent item is `false` here and filtered out, so the list reads in menu order.
   const offered: (MenuItem | false | undefined)[] = [
