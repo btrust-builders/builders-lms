@@ -114,3 +114,26 @@ const SHORT_DATE = new Intl.DateTimeFormat("en-GB", {
   month: "short",
   timeZone: "UTC",
 });
+
+const SENT_DAY = new Intl.DateTimeFormat("en-GB", {
+  day: "numeric",
+  month: "long",
+  timeZone: "UTC",
+});
+
+const SENT_TIME = new Intl.DateTimeFormat("en-GB", {
+  hour: "2-digit",
+  minute: "2-digit",
+  hourCycle: "h23",
+  timeZone: "UTC",
+});
+
+/**
+ * "30 June, 17:00 UTC" — when a notice went out, for the faculty card's "Date
+ * sent". An instant, so it says its zone; the comp's "17:00-18:30 GMT" is an
+ * event's time range copied onto a notice, which has no end.
+ */
+export function sentLabel(iso: string) {
+  const at = new Date(iso);
+  return `${SENT_DAY.format(at)}, ${SENT_TIME.format(at)} UTC`;
+}

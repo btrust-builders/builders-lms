@@ -1,4 +1,4 @@
-import { utc } from "@/lib/date";
+import { shortMonth } from "@/lib/date";
 import {
   COMPLETION_SHORT_THRESHOLD,
   COMPLETION_THRESHOLD,
@@ -18,10 +18,8 @@ import {
  * `lib/date.ts`; twelve axis labels would otherwise build one apiece.
  */
 
-const MONTH_SHORT = new Intl.DateTimeFormat("en-US", { month: "short", timeZone: "UTC" });
-
 /** "2026-01" -> "Jan". */
-export const monthTick = (ym: string) => MONTH_SHORT.format(utc(`${ym}-01`));
+export const monthTick = (ym: string) => shortMonth(`${ym}-01`);
 
 /**
  * `1 learner` / `2 learners`, because the comp prints "1 Learners" twice and
@@ -55,7 +53,7 @@ const BASE = "/admin/analytics";
 
 /**
  * The one URL contract for this route — the `lib/event-display.ts` shape,
- * where `monthHref`/`eventHref`/`dayHref` sit together over one `BASE`.
+ * where `eventLinks` builds `monthHref`/`eventHref`/`dayHref` over one base.
  *
  * There were two builders before this, in two files, disagreeing about whether
  * the overview URL carries `?tab=overview`. Both defaults are dropped, so the

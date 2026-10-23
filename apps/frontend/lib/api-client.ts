@@ -74,6 +74,16 @@ function bodyForLog(body: unknown): unknown {
 }
 
 /**
+ * Which router a shared read goes through: the admin one, or its faculty
+ * mirror under `/faculty/…` — the same response behind a different gate (the
+ * admin router owns the bare paths, and axum will not mount one twice).
+ */
+export type ReadScope = "admin" | "faculty";
+
+export const scopedPath = (scope: ReadScope, path: string) =>
+  scope === "faculty" ? `/faculty${path}` : path;
+
+/**
  * A read whose 404 means "no such record": `null` for that, rethrown for
  * anything else. A 500 or a timeout means the API is unwell, not that the
  * record is missing, and letting those reach `notFound()` would render a

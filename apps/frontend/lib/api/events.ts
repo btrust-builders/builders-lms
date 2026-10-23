@@ -1,6 +1,6 @@
 import "server-only";
 import { cache } from "react";
-import { nullOn404, serverFetch } from "@/lib/api-client";
+import { nullOn404, scopedPath, serverFetch, type ReadScope } from "@/lib/api-client";
 import { narrowed, narrowedList } from "@/lib/api/narrowed";
 import { getAuthCookie } from "@/lib/auth";
 import type { Event } from "@/lib/types/events";
@@ -48,21 +48,27 @@ export type EventCalendar = Omit<EventCalendarResponse, "events" | "upcoming"> &
  * `month` is passed through only when well-formed — the server clamps it into
  * range and says which month it settled on, because the range comes from the
  * data and the page cannot know it before asking. Omitted, it is today's.
+ * `scope` picks the admin or the faculty route; the response is the same.
  */
 export const getEventCalendar = cache(async function getEventCalendar(
   month: string | undefined,
+  scope: ReadScope = "admin",
 ): Promise<EventCalendar> {
   const query = month ? `?month=${encodeURIComponent(month)}` : "";
-  const dto = await serverFetch<EventCalendarResponse>(`/events/calendar${query}`, {
-    token: await getAuthCookie(),
-  });
+  const dto = await serverFetch<EventCalendarResponse>(
+    scopedPath(scope, `/events/calendar${query}`),
+    { token: await getAuthCookie() },
+  );
   return { ...dto, events: dto.events.map(toEvent), upcoming: dto.upcoming.map(toEvent) };
 });
 
 /** One event for the view modal, or `null` when there is no such event. */
-export const getEvent = cache(async function getEvent(id: string): Promise<Event | null> {
+export const getEvent = cache(async function getEvent(
+  id: string,
+  scope: ReadScope = "admin",
+): Promise<Event | null> {
   const dto = await nullOn404(
-    serverFetch<EventResponse>(`/events/${encodeURIComponent(id)}`, {
+    serverFetch<EventResponse>(scopedPath(scope, `/events/${encodeURIComponent(id)}`), {
       token: await getAuthCookie(),
     }),
   );

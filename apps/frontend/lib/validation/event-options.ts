@@ -1,4 +1,5 @@
 import { identityOptions } from "@/lib/options";
+import { oneOf } from "@/lib/validation/pathway-options";
 
 /**
  * Event constants and vocabulary.
@@ -71,3 +72,9 @@ export const MAX_EVENT_CAPACITY = 10000;
 
 /** How many chips a day cell shows before it collapses to "N more…". */
 export const MAX_CHIPS_PER_DAY = 3;
+
+/** The faculty Notices & Events page's live tabs (Archive is drawn inert). */
+export const FACULTY_NOTICE_TABS = ["notices", "calendar"] as const;
+export type FacultyNoticeTab = (typeof FACULTY_NOTICE_TABS)[number];
+export const asFacultyNoticeTab = (value: string | undefined) =>
+  oneOf(value, FACULTY_NOTICE_TABS, "notices");

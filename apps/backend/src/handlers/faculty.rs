@@ -1,10 +1,15 @@
-//! A faculty member's read-only view of the cohorts they teach.
+//! A faculty member's read-only view of the cohorts they teach, and of the
+//! notices and events posted to everyone.
 //!
-//! Every route here is narrowed to `my_cohort_ids` — the one place the access
-//! rule is written — and then runs the same query the admin route runs, with
-//! that scope passed in. A cohort that exists but is not the caller's answers
-//! 404, exactly as a missing one does, so the routes cannot be used to probe
-//! which slugs exist.
+//! Every cohort route here is narrowed to `my_cohort_ids` — the one place the
+//! access rule is written — and then runs the same query the admin route runs,
+//! with that scope passed in. A cohort that exists but is not the caller's
+//! answers 404, exactly as a missing one does, so the routes cannot be used to
+//! probe which slugs exist.
+//!
+//! Notices and events are NOT narrowed: faculty read every one, as admin does
+//! (a product decision — staff need to know what learners were told). Their
+//! routes call the admin handlers' shared reads unchanged.
 
 use axum::{
     extract::{Path, Query, State},
@@ -16,12 +21,16 @@ use uuid::Uuid;
 
 use crate::handlers::cohorts::{cohort_detail, cohort_list, cohort_rows};
 use crate::handlers::curriculum::db_err;
+use crate::handlers::events::{calendar, event_by_id, CalendarQuery};
 use crate::handlers::groups::group_rows;
 use crate::handlers::learners::{roster_page, LearnerQuery, Roster};
+use crate::handlers::notices::notice_list;
 use crate::middleware::auth::FacultyUser;
 use crate::models::cohort::{CohortDetailResponse, CohortListResponse, COHORT_FACULTY_ACTIVE};
 use crate::models::enrolment::LearnerPageResponse;
+use crate::models::event::{EventCalendarResponse, EventResponse};
 use crate::models::group::CohortGroupResponse;
+use crate::models::notice::NoticeListResponse;
 use crate::AppState;
 
 /// The cohorts this faculty member may read — their `Active` assignments —
@@ -123,4 +132,31 @@ pub async fn list_my_students(
     roster_page(&state, Roster::Cohorts(&cohorts), query.page)
         .await
         .map(Json)
+}
+
+/// The newest notices and their counts — the Notices & Events page, the
+/// dashboard's Latest Notices and the sidebar badge.
+pub async fn list_notices(
+    State(state): State<AppState>,
+    _me: FacultyUser,
+) -> Result<Json<NoticeListResponse>, StatusCode> {
+    notice_list(&state).await.map(Json)
+}
+
+/// The event calendar, `?month=` clamped as on the admin page.
+pub async fn event_calendar(
+    State(state): State<AppState>,
+    _me: FacultyUser,
+    Query(query): Query<CalendarQuery>,
+) -> Result<Json<EventCalendarResponse>, StatusCode> {
+    calendar(&state, query.month.as_deref()).await.map(Json)
+}
+
+/// One event, for the view modal.
+pub async fn get_event(
+    State(state): State<AppState>,
+    _me: FacultyUser,
+    Path(id): Path<Uuid>,
+) -> Result<Json<EventResponse>, StatusCode> {
+    event_by_id(&state, id).await.map(Json)
 }

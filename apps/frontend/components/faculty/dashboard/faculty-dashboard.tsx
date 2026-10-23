@@ -12,16 +12,17 @@ import { Card } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { firstName } from "@/lib/admin-display";
 import { getMyCohort, listMyCohortGroups, listMyCohorts } from "@/lib/api/faculty";
-import { getFacultyFixtures, getFacultyNotices } from "@/lib/mock/faculty";
+import { listNotices } from "@/lib/api/notices";
+import { getFacultyFixtures } from "@/lib/mock/faculty";
 import type { UserResponse } from "@builders-lms/api-types";
 
 /**
  * Faculty dashboard — Figma "Faculty Dashboard > Dashboard" (13728:147419).
  *
  * The cohorts, the featured cohort's figures and its homegroups are real, from
- * `/faculty/cohorts`. The review queue, its count, the leaderboard and the
- * notices are FIXTURES (lib/mock/faculty.ts) — no submissions, scores or
- * faculty-readable notices exist yet. The layout is the admin dashboard's: a
+ * `/faculty/cohorts`, and the notices from `/faculty/notices`. The review
+ * queue, its count and the leaderboard are FIXTURES (lib/mock/faculty.ts) — no
+ * submissions or scores exist yet. The layout is the admin dashboard's: a
  * full-width cohort card, then a 735/360 split.
  *
  * The featured cohort is the first live one, else the first; its figures and
@@ -36,7 +37,7 @@ export async function FacultyDashboard({ user }: { user: UserResponse }) {
   const [list, fixtures, noticeList] = await Promise.all([
     listMyCohorts().catch(() => null),
     getFacultyFixtures(),
-    getFacultyNotices(),
+    listNotices("faculty").catch(() => null),
   ]);
   const cohorts = list?.cohorts ?? [];
   const featured = cohorts.find((c) => c.status === "live") ?? cohorts[0];
@@ -87,7 +88,7 @@ export async function FacultyDashboard({ user }: { user: UserResponse }) {
             </div>
           </div>
           <div className="flex min-w-0 flex-col gap-6">
-            <LatestNoticesCard notices={noticeList.notices} />
+            <LatestNoticesCard notices={noticeList?.notices ?? null} />
             <ReviewGuidelinesCard />
           </div>
         </div>

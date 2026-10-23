@@ -1,4 +1,4 @@
-import { clock12, utc } from "@/lib/date";
+import { clock12, shortMonth, utc } from "@/lib/date";
 import type { Event } from "@/lib/types/events";
 import type { EventPlatform } from "@/lib/validation/event-options";
 
@@ -33,6 +33,8 @@ const MONTH_YEAR = new Intl.DateTimeFormat("en-US", {
   timeZone: "UTC",
 });
 
+const WEEKDAY_SHORT = new Intl.DateTimeFormat("en-US", { weekday: "short", timeZone: "UTC" });
+
 /** "2026-07-09" -> "Friday Jul 9". */
 export const eventDayLabel = (date: string) => DAY_MONTH.format(utc(date)).replace(",", "");
 
@@ -41,6 +43,15 @@ export const eventFullDateLabel = (date: string) => FULL_DATE.format(utc(date));
 
 /** "2026-07" -> "July 2026". */
 export const monthLabel = (ym: string) => MONTH_YEAR.format(utc(`${ym}-01`));
+
+/** "Tue" — the faculty Upcoming row's weekday. */
+export const eventWeekdayLabel = (date: string) => WEEKDAY_SHORT.format(utc(date));
+
+/** The faculty Upcoming row's date tile: `{ month: "JUN", day: "24" }`. */
+export const eventDateTile = (date: string) => ({
+  month: shortMonth(date).toUpperCase(),
+  day: String(utc(date).getUTCDate()),
+});
 
 /** "09:00" -> "9:00AM". */
 export function eventTimeLabel(hhmm: string) {
@@ -154,13 +165,29 @@ export function daySplit(events: readonly Event[], max: number) {
 
 /* ---------------------------------- Hrefs --------------------------------- */
 
-const BASE = "/admin/notices";
+/** The admin Notices & Events page — the base every admin event link hangs off. */
+export const ADMIN_EVENTS_BASE = "/admin/notices";
 
-export const monthHref = (ym: string) => `${BASE}?month=${ym}`;
-/** `ym` is required: a `?event=` with no `?month=` would leave the modal and
- *  the calendar behind it disagreeing about which month is displayed. */
-export const eventHref = (id: string, ym: string) => `${BASE}?month=${ym}&event=${id}`;
-export const dayHref = (iso: string, ym: string) => `${BASE}?month=${ym}&day=${iso}`;
+/**
+ * The calendar's links, over the page that draws it: `ADMIN_EVENTS_BASE`, or
+ * a faculty tab such as `/dashboard/notices?tab=calendar`. The base is parsed
+ * rather than appended to, so a query it already carries is kept and every
+ * value is encoded.
+ */
+export function eventLinks(base: string) {
+  const href = (params: Record<string, string>) => {
+    const url = new URL(base, "http://base.invalid");
+    for (const [key, value] of Object.entries(params)) url.searchParams.set(key, value);
+    return `${url.pathname}${url.search}`;
+  };
+  return {
+    monthHref: (ym: string) => href({ month: ym }),
+    /** `ym` is required: a `?event=` with no `?month=` would leave the modal and
+     *  the calendar behind it disagreeing about which month is displayed. */
+    eventHref: (id: string, ym: string) => href({ month: ym, event: id }),
+    dayHref: (iso: string, ym: string) => href({ month: ym, day: iso }),
+  };
+}
 
 /* Opener ids, so a modal mounted BY a navigation can put focus back where it
  * came from. `<dialog>` restores to whatever held focus when `showModal()` ran,

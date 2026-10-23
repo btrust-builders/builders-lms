@@ -60,7 +60,7 @@ async fn event_rows(
 }
 
 /// One event by id, or 404.
-async fn event_by_id(state: &AppState, id: Uuid) -> Result<EventResponse, StatusCode> {
+pub(crate) async fn event_by_id(state: &AppState, id: Uuid) -> Result<EventResponse, StatusCode> {
     event_rows(state, None, None, Some(id), Some(1))
         .await?
         .into_iter()
@@ -79,13 +79,25 @@ pub async fn event_calendar(
     _admin: AdminUser,
     Query(query): Query<CalendarQuery>,
 ) -> Result<Json<EventCalendarResponse>, StatusCode> {
-    let requested = match query.month.as_deref() {
+    calendar(&state, query.month.as_deref()).await.map(Json)
+}
+
+/// The calendar read behind both gates; `month` is the raw `?month=`.
+pub(crate) async fn calendar(
+    state: &AppState,
+    month: Option<&str>,
+) -> Result<EventCalendarResponse, StatusCode> {
+    let requested = match month {
         None => None,
         Some(raw) => Some(parse_month(raw).ok_or(StatusCode::BAD_REQUEST)?),
     };
 
+    // The span query already reads every event, so the upcoming total rides on
+    // it: `upcoming` below is capped, and a tile counting it needs the real
+    // figure, not a guess at the cap.
     let span = sqlx::query!(
-        r#"SELECT current_date AS "today!", min(held_on) AS first, max(held_on) AS last
+        r#"SELECT current_date AS "today!", min(held_on) AS first, max(held_on) AS last,
+                  count(*) FILTER (WHERE held_on >= current_date) AS "upcoming_total!"
              FROM events"#
     )
     .fetch_one(&state.db)
@@ -97,18 +109,19 @@ pub async fn event_calendar(
 
     // Independent once the window is known.
     let (events, upcoming) = tokio::try_join!(
-        event_rows(&state, Some(window.month), Some(month_end), None, None),
-        event_rows(&state, Some(span.today), None, None, Some(UPCOMING_EVENTS)),
+        event_rows(state, Some(window.month), Some(month_end), None, None),
+        event_rows(state, Some(span.today), None, None, Some(UPCOMING_EVENTS)),
     )?;
 
-    Ok(Json(EventCalendarResponse {
+    Ok(EventCalendarResponse {
         today: span.today,
         month: month_label(window.month),
         prev_month: window.prev.map(month_label),
         next_month: window.next.map(month_label),
         events,
         upcoming,
-    }))
+        upcoming_total: span.upcoming_total as i32,
+    })
 }
 
 /// One event, for the view modal. Not limited to any month: the Upcoming

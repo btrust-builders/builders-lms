@@ -18,6 +18,13 @@
  * The panel-scroll pinning is `lg`-only: below it the document scrolls, since
  * an inner scroll is what mobile browsers handle worst against a collapsing URL
  * bar, so the rail holds still with `sticky` and a `dvh` height instead.
+ *
+ * The panel is `relative` because it is the scroll container. An absolutely
+ * positioned descendant with no positioned ancestor — every `sr-only` label —
+ * is laid out against the initial containing block, not the panel; `overflow`
+ * does not clip it, and its position deep in the panel's content extends the
+ * DOCUMENT, so the whole frame scrolled off into empty page (1909px on the
+ * faculty Notices page, 1733px on the faculty dashboard).
  */
 export function AppFrame({
   sidebar,
@@ -33,7 +40,7 @@ export function AppFrame({
       <div className="sticky top-0 flex h-dvh shrink-0 self-start lg:static lg:h-auto lg:self-auto">
         {sidebar}
       </div>
-      <div className="min-w-0 flex-1 lg:overflow-y-auto">
+      <div className="relative min-w-0 flex-1 lg:overflow-y-auto">
         <div className="flex flex-col gap-8 p-8">
           {topbar}
           {children}
