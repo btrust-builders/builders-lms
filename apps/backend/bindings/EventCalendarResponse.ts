@@ -20,6 +20,10 @@ export type EventCalendarResponse = { today: string, month: string, prevMonth: s
  */
 events: Array<EventResponse>, 
 /**
- * From today on, whatever the month.
+ * From today on, whatever the month — the first `UPCOMING_EVENTS`.
  */
-upcoming: Array<EventResponse>, };
+upcoming: Array<EventResponse>, 
+/**
+ * Every event from today on; `upcoming` stops at its cap, this does not.
+ */
+upcomingTotal: number, };

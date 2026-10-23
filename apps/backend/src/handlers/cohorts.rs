@@ -43,14 +43,17 @@ struct CohortRow {
 }
 
 /// Every cohort, or the one with `slug`, newest first, with faculty attached.
+/// `within` narrows to those ids — the faculty routes pass the caller's
+/// cohorts, so the access rule stays in one query (`faculty::my_cohort_ids`).
 ///
 /// `status` is written down HERE and nowhere else: upcoming before the start
 /// date, completed after the end date, live in between — both ends inclusive.
 /// `current_date` is the database's, so every reader agrees on what "today"
 /// is.
-async fn cohort_rows(
+pub(crate) async fn cohort_rows(
     state: &AppState,
     slug: Option<&str>,
+    within: Option<&[Uuid]>,
 ) -> Result<Vec<CohortResponse>, StatusCode> {
     let rows = sqlx::query_as!(
         CohortRow,
@@ -68,8 +71,10 @@ async fn cohort_rows(
              FROM cohorts c
              JOIN pathways p ON p.slug = c.pathway_slug
             WHERE ($1::text IS NULL OR c.slug = $1)
+              AND ($2::uuid[] IS NULL OR c.id = ANY($2))
          ORDER BY c.created_at DESC, c.id"#,
         slug,
+        within,
     )
     .fetch_all(&state.db)
     .await
@@ -131,18 +136,22 @@ pub async fn list_cohorts(
     State(state): State<AppState>,
     _admin: AdminUser,
 ) -> Result<Json<CohortListResponse>, StatusCode> {
-    let cohorts = cohort_rows(&state, None).await?;
+    let cohorts = cohort_rows(&state, None, None).await?;
+    Ok(Json(cohort_list(cohorts)))
+}
 
+/// The grid's counts, derived from whichever cohorts the caller may see.
+pub(crate) fn cohort_list(cohorts: Vec<CohortResponse>) -> CohortListResponse {
     let mut pathways: Vec<&str> = cohorts.iter().map(|c| c.pathway_slug.as_str()).collect();
     pathways.sort_unstable();
     pathways.dedup();
     let live = cohorts.iter().filter(|c| c.status == "live").count();
 
-    Ok(Json(CohortListResponse {
+    CohortListResponse {
         pathways: pathways.len() as i32,
         live: live as i32,
         cohorts,
-    }))
+    }
 }
 
 /// One cohort, with the detail page's stat tiles — each counted from its
@@ -153,7 +162,16 @@ pub async fn get_cohort(
     _admin: AdminUser,
     Path(slug): Path<String>,
 ) -> Result<Json<CohortDetailResponse>, StatusCode> {
-    let cohort = cohort_rows(&state, Some(&slug))
+    cohort_detail(&state, &slug, None).await.map(Json)
+}
+
+/// One cohort and its tiles, 404 when it is missing or outside `within`.
+pub(crate) async fn cohort_detail(
+    state: &AppState,
+    slug: &str,
+    within: Option<&[Uuid]>,
+) -> Result<CohortDetailResponse, StatusCode> {
+    let cohort = cohort_rows(state, Some(slug), within)
         .await?
         .into_iter()
         .next()
@@ -163,7 +181,8 @@ pub async fn get_cohort(
         r#"SELECT count(*) AS "total!",
                   count(*) FILTER (WHERE status = 'completed') AS "completed!",
                   count(*) FILTER (WHERE status = ANY($2)) AS "dropout_risk!",
-                  count(*) FILTER (WHERE status = 'suspended') AS "suspended!"
+                  count(*) FILTER (WHERE status = 'suspended') AS "suspended!",
+                  COALESCE(round(avg(progress)), 0)::int AS "average_progress!"
              FROM enrolments WHERE cohort_id = $1"#,
         cohort.id,
         &DROPOUT_RISK_STATUSES as &[&str],
@@ -172,12 +191,13 @@ pub async fn get_cohort(
     .await
     .map_err(db_err)?;
 
-    Ok(Json(CohortDetailResponse {
+    Ok(CohortDetailResponse {
         completion_rate: percent(stats.completed, stats.total),
         dropout_risk: stats.dropout_risk as i32,
         suspended: stats.suspended as i32,
+        average_progress: stats.average_progress,
         cohort,
-    }))
+    })
 }
 
 /// Create a cohort from the dialog.
@@ -265,7 +285,7 @@ pub async fn create_cohort(
     tx.commit().await.map_err(db_err)?;
     tracing::info!(slug = %slug, faculty = faculty_ids.len(), "cohort created");
 
-    cohort_rows(&state, Some(&slug))
+    cohort_rows(&state, Some(&slug), None)
         .await?
         .into_iter()
         .next()
@@ -307,7 +327,7 @@ pub async fn list_cohort_learners(
     Query(query): Query<LearnerQuery>,
 ) -> Result<Json<LearnerPageResponse>, StatusCode> {
     let cohort_id = cohort_id(&state, &slug).await?;
-    roster_page(&state, Roster::Cohort(cohort_id), query.page)
+    roster_page(&state, Roster::Cohorts(&[cohort_id]), query.page)
         .await
         .map(Json)
 }
@@ -321,7 +341,7 @@ pub async fn export_cohort_learners(
 ) -> Result<Json<Vec<LearnerResponse>>, StatusCode> {
     let ids = parse_id_list(query.ids.as_deref())?;
     let cohort_id = cohort_id(&state, &slug).await?;
-    roster_export(&state, Roster::Cohort(cohort_id), &ids)
+    roster_export(&state, Roster::Cohorts(&[cohort_id]), &ids)
         .await
         .map(Json)
 }

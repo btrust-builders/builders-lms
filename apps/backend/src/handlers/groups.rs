@@ -40,10 +40,12 @@ struct GroupRow {
 }
 
 /// Every group, or the one with `slug` — newest first, then in cohort order,
-/// with the first few members for the avatar row.
-async fn group_rows(
+/// with the first few members for the avatar row. `within_cohorts` narrows to
+/// the groups of those cohorts (the faculty routes' scope).
+pub(crate) async fn group_rows(
     state: &AppState,
     slug: Option<&str>,
+    within_cohorts: Option<&[Uuid]>,
 ) -> Result<Vec<CohortGroupResponse>, StatusCode> {
     let rows = sqlx::query_as!(
         GroupRow,
@@ -57,8 +59,10 @@ async fn group_rows(
              JOIN cohorts c ON c.id = g.cohort_id
              JOIN pathways p ON p.slug = c.pathway_slug
             WHERE ($1::text IS NULL OR g.slug = $1)
+              AND ($2::uuid[] IS NULL OR g.cohort_id = ANY($2))
          ORDER BY g.created_at DESC, c.created_at DESC, g.name, g.id"#,
         slug,
+        within_cohorts,
     )
     .fetch_all(&state.db)
     .await
@@ -118,7 +122,7 @@ pub async fn list_groups(
     State(state): State<AppState>,
     _admin: AdminUser,
 ) -> Result<Json<Vec<CohortGroupResponse>>, StatusCode> {
-    group_rows(&state, None).await.map(Json)
+    group_rows(&state, None, None).await.map(Json)
 }
 
 /// One group, for the detail header.
@@ -127,7 +131,7 @@ pub async fn get_group(
     _admin: AdminUser,
     Path(slug): Path<String>,
 ) -> Result<Json<CohortGroupResponse>, StatusCode> {
-    group_rows(&state, Some(&slug))
+    group_rows(&state, Some(&slug), None)
         .await?
         .into_iter()
         .next()
@@ -268,7 +272,7 @@ pub async fn create_group(
     tx.commit().await.map_err(db_err)?;
     tracing::info!(group = %name, members = members.len(), "group created");
 
-    group_rows(&state, Some(&slug))
+    group_rows(&state, Some(&slug), None)
         .await?
         .into_iter()
         .next()

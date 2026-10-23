@@ -1,19 +1,16 @@
 import Link from "next/link";
-import { ScheduleEventButton } from "@/components/admin/events/schedule-event-dialog";
 import { ChevronDown } from "@/components/icons";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { Card, CardHeader } from "@/components/ui/card";
 import { TAB_VARIANTS } from "@/components/ui/tabs";
 import {
-  dayHref,
   dayOpenerId,
   daySplit,
-  eventHref,
+  eventLinks,
   eventOpenerId,
   eventsByDate,
   eventTimeLabel,
   monthGrid,
-  monthHref,
   monthLabel,
 } from "@/lib/event-display";
 import type { Event } from "@/lib/types/events";
@@ -40,7 +37,7 @@ function MonthStep({
 }) {
   const icon = <ChevronDown className={cn("size-5", rotate)} />;
   return href ? (
-    <ButtonLink href={monthHref(href)} variant="secondary" size="icon" aria-label={label}>
+    <ButtonLink href={href} variant="secondary" size="icon" aria-label={label}>
       {icon}
     </ButtonLink>
   ) : (
@@ -66,14 +63,22 @@ function MonthStep({
  *
  * `today` is passed in from the page, computed once on the server. Nothing
  * here reads a clock, so there is no hydration boundary a date can cross.
+ *
+ * Shared by admin and faculty (13728:164606 draws it identically): `base` is
+ * the page its links point at (see `eventLinks`), `action` the header button —
+ * admin's Schedule event, faculty's drawn disabled.
  */
 export function EventCalendar({
+  base,
+  action,
   month,
   today,
   events,
   prevMonth,
   nextMonth,
 }: {
+  base: string;
+  action: React.ReactNode;
   month: string;
   today: string;
   events: Event[];
@@ -81,6 +86,7 @@ export function EventCalendar({
   prevMonth: string | null;
   nextMonth: string | null;
 }) {
+  const { monthHref, eventHref, dayHref } = eventLinks(base);
   const weeks = monthGrid(month);
   const byDate = eventsByDate(events);
   const label = monthLabel(month);
@@ -92,14 +98,22 @@ export function EventCalendar({
       <div className="px-6 pt-6">
         <CardHeader
           title="Event Calendar"
-          actions={<ScheduleEventButton />}
+          actions={action}
           divider
         />
       </div>
 
       <div className="flex items-center gap-3 px-6 py-4">
-        <MonthStep href={prevMonth} label="Previous month" rotate="rotate-90" />
-        <MonthStep href={nextMonth} label="Next month" rotate="-rotate-90" />
+        <MonthStep
+          href={prevMonth && monthHref(prevMonth)}
+          label="Previous month"
+          rotate="rotate-90"
+        />
+        <MonthStep
+          href={nextMonth && monthHref(nextMonth)}
+          label="Next month"
+          rotate="-rotate-90"
+        />
         <ButtonLink href={monthHref(today.slice(0, 7))} variant="secondary" size="sm">
           Today
         </ButtonLink>

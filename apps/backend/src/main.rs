@@ -129,6 +129,7 @@ async fn main() {
         .merge(api::routes::auth::auth_routes())
         .merge(api::routes::catalogue::catalogue_routes())
         .merge(api::routes::admin_routes(state.clone()))
+        .merge(api::routes::faculty_routes(state.clone()))
         .with_state(state.clone());
     // The health check is added AFTER the logging stack, so it sits outside
     // it: Railway polls it every few seconds, so it would flood the access log,

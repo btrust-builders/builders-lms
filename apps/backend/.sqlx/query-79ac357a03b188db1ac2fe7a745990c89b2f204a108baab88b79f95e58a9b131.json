@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT c.id, c.slug, c.title, c.pathway_slug, p.title AS pathway_title,\n                  c.start_date, c.end_date,\n                  CASE\n                      WHEN current_date < c.start_date THEN 'upcoming'\n                      WHEN current_date > c.end_date THEN 'completed'\n                      ELSE 'live'\n                  END AS \"status!\",\n                  c.capacity,\n                  (SELECT count(*) FROM enrolments e WHERE e.cohort_id = c.id)::int\n                      AS \"enrolled!\",\n                  c.published, c.created_at\n             FROM cohorts c\n             JOIN pathways p ON p.slug = c.pathway_slug\n            WHERE ($1::text IS NULL OR c.slug = $1)\n         ORDER BY c.created_at DESC, c.id",
+  "query": "SELECT c.id, c.slug, c.title, c.pathway_slug, p.title AS pathway_title,\n                  c.start_date, c.end_date,\n                  CASE\n                      WHEN current_date < c.start_date THEN 'upcoming'\n                      WHEN current_date > c.end_date THEN 'completed'\n                      ELSE 'live'\n                  END AS \"status!\",\n                  c.capacity,\n                  (SELECT count(*) FROM enrolments e WHERE e.cohort_id = c.id)::int\n                      AS \"enrolled!\",\n                  c.published, c.created_at\n             FROM cohorts c\n             JOIN pathways p ON p.slug = c.pathway_slug\n            WHERE ($1::text IS NULL OR c.slug = $1)\n              AND ($2::uuid[] IS NULL OR c.id = ANY($2))\n         ORDER BY c.created_at DESC, c.id",
   "describe": {
     "columns": [
       {
@@ -66,7 +66,8 @@
     ],
     "parameters": {
       "Left": [
-        "Text"
+        "Text",
+        "UuidArray"
       ]
     },
     "nullable": [
@@ -84,5 +85,5 @@
       false
     ]
   },
-  "hash": "de97864592a818101eb3bedb11b9d15387db31af5fef67d7774194c7665181cc"
+  "hash": "79ac357a03b188db1ac2fe7a745990c89b2f204a108baab88b79f95e58a9b131"
 }

@@ -2,6 +2,7 @@ import { AdminShell } from "@/components/admin/admin-shell";
 import { DayEventsModal } from "@/components/admin/events/day-events-modal";
 import { EventCalendar } from "@/components/admin/events/event-calendar";
 import { EventViewModal } from "@/components/admin/events/event-view-modal";
+import { ScheduleEventButton } from "@/components/admin/events/schedule-event-dialog";
 import { UpcomingEventsCard } from "@/components/admin/events/upcoming-events-card";
 import { NoticesCard } from "@/components/admin/notices/notices-card";
 import { AlertTriangle } from "@/components/icons";
@@ -10,7 +11,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { getEvent, getEventCalendar } from "@/lib/api/events";
 import { listNotices } from "@/lib/api/notices";
 import { isoToday } from "@/lib/date";
-import { monthHref } from "@/lib/event-display";
+import { ADMIN_EVENTS_BASE } from "@/lib/event-display";
 import { asMonth, one, type SearchParams } from "@/lib/search-params";
 import { requireAdmin } from "@/lib/session";
 
@@ -75,6 +76,8 @@ export default async function AdminNoticesPage({ searchParams }: { searchParams:
 
       {calendar ? (
         <EventCalendar
+          base={ADMIN_EVENTS_BASE}
+          action={<ScheduleEventButton />}
           month={month}
           today={calendar.today}
           events={calendar.events}
@@ -88,15 +91,10 @@ export default async function AdminNoticesPage({ searchParams }: { searchParams:
       )}
 
       {event ? (
-        <EventViewModal key={event.id} event={event} closeHref={monthHref(month)} />
+        <EventViewModal key={event.id} event={event} base={ADMIN_EVENTS_BASE} month={month} />
       ) : null}
       {day && dayEvents.length > 0 ? (
-        <DayEventsModal
-          date={day}
-          events={dayEvents}
-          month={month}
-          closeHref={monthHref(month)}
-        />
+        <DayEventsModal base={ADMIN_EVENTS_BASE} date={day} events={dayEvents} month={month} />
       ) : null}
     </AdminShell>
   );

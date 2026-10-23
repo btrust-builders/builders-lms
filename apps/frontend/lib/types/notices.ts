@@ -26,4 +26,6 @@ export interface Notice {
   body: string;
   /** Who it was broadcast to. Rendered as chips on the Notices page. */
   audience: AudienceLabel[];
+  /** Who posted it — the faculty Notices card names them. "" once the account is gone. */
+  author: string;
 }

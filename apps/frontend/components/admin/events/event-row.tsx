@@ -3,9 +3,18 @@ import { AudienceChips } from "@/components/admin/audience-chips";
 import { EventTypeBadge, Pill } from "@/components/admin/events/event-type-badge";
 import { Edit02, Trash01 } from "@/components/icons";
 import { Button } from "@/components/ui/button";
-import { eventHref, eventMetaLine, eventOpenerId, eventPlatform } from "@/lib/event-display";
+import {
+  ADMIN_EVENTS_BASE,
+  eventLinks,
+  eventMetaLine,
+  eventOpenerId,
+  eventPlatform,
+} from "@/lib/event-display";
 import type { Event } from "@/lib/types/events";
 import { PLATFORM_TONES } from "@/lib/validation/event-options";
+
+// Admin-only, so its links are always the admin page's.
+const { eventHref } = eventLinks(ADMIN_EVENTS_BASE);
 
 /**
  * One row of the Upcoming Events card — Figma 12489:72497.

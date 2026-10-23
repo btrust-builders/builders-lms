@@ -1,7 +1,7 @@
 import { notFound } from "next/navigation";
 import { AdminShell } from "@/components/admin/admin-shell";
 import { CohortFacultyCard } from "@/components/admin/cohort/cohort-faculty-card";
-import { CohortHeader } from "@/components/admin/cohort/cohort-header";
+import { AdminCohortActions, CohortHeader } from "@/components/admin/cohort/cohort-header";
 import { CohortLearnersCard } from "@/components/admin/cohort/cohort-learners-card";
 import { CohortStatsRow } from "@/components/admin/cohort/cohort-stats";
 import { AlertTriangle } from "@/components/icons";
@@ -64,7 +64,7 @@ export default async function CohortDetailPage({
       back={{ href: "/admin/cohorts", label: "Back to cohorts" }}
     >
       {/* AdminShell stacks its children with gap-8, so these need no wrapper. */}
-      <CohortHeader cohort={cohort} />
+      <CohortHeader cohort={cohort} actions={<AdminCohortActions cohort={cohort} />} />
       <CohortStatsRow cohort={cohort} stats={stats} />
       <CohortLearnersCard
         cohortSlug={cohort.slug}

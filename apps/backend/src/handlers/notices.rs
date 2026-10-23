@@ -15,30 +15,46 @@ pub async fn list_notices(
     State(state): State<AppState>,
     _admin: AdminUser,
 ) -> Result<Json<NoticeListResponse>, StatusCode> {
+    notice_list(&state).await.map(Json)
+}
+
+/// The one notice read, for both gates: the newest notices with their
+/// authors, and the counts the badge and the faculty tiles draw. The counts
+/// are over the whole table, not over the rows returned.
+pub(crate) async fn notice_list(state: &AppState) -> Result<NoticeListResponse, StatusCode> {
     // Independent, so concurrent.
-    let (notices, recent) = tokio::try_join!(
+    let (notices, counts) = tokio::try_join!(
         sqlx::query_as!(
             NoticeResponse,
-            "SELECT id, kind, title, body, audience, created_at
-               FROM notices
-           ORDER BY created_at DESC, id
-              LIMIT $1",
+            r#"SELECT n.id, n.kind, n.title, n.body, n.audience, n.created_at,
+                      COALESCE(u.name, '') AS "author!"
+                 FROM notices n
+                 LEFT JOIN users u ON u.id = n.author_id
+             ORDER BY n.created_at DESC, n.id
+                LIMIT $1"#,
             LATEST_NOTICES,
         )
         .fetch_all(&state.db),
-        sqlx::query_scalar!(
-            r#"SELECT count(*) AS "count!" FROM notices
-                WHERE created_at >= NOW() - make_interval(days => $1)"#,
+        sqlx::query!(
+            r#"SELECT count(*) AS "total!",
+                      count(*) FILTER (WHERE created_at >= NOW() - make_interval(days => $1))
+                          AS "recent!",
+                      count(*) FILTER (WHERE kind = 'Deadline'
+                                         AND created_at >= NOW() - make_interval(days => $1))
+                          AS "deadlines!"
+                 FROM notices"#,
             RECENT_NOTICE_DAYS,
         )
         .fetch_one(&state.db),
     )
     .map_err(db_err)?;
 
-    Ok(Json(NoticeListResponse {
+    Ok(NoticeListResponse {
         notices,
-        recent: recent as i32,
-    }))
+        total: counts.total as i32,
+        recent: counts.recent as i32,
+        deadlines: counts.deadlines as i32,
+    })
 }
 
 /// Post a notice. The posting admin is recorded as its author.
@@ -62,9 +78,12 @@ pub async fn create_notice(
 
     let notice = sqlx::query_as!(
         NoticeResponse,
-        "INSERT INTO notices (kind, title, body, audience, author_id)
-              VALUES ($1, $2, $3, $4, $5)
-           RETURNING id, kind, title, body, audience, created_at",
+        // The author by subquery, so the response names them the way the list
+        // does while `RETURNING` keeps the columns' own nullability.
+        r#"INSERT INTO notices (kind, title, body, audience, author_id)
+                VALUES ($1, $2, $3, $4, $5)
+             RETURNING id, kind, title, body, audience, created_at,
+                       COALESCE((SELECT name FROM users WHERE id = author_id), '') AS "author!""#,
         &req.kind,
         title,
         body,

@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT id, kind, title, body, audience, created_at\n               FROM notices\n           ORDER BY created_at DESC, id\n              LIMIT $1",
+  "query": "SELECT n.id, n.kind, n.title, n.body, n.audience, n.created_at,\n                      COALESCE(u.name, '') AS \"author!\"\n                 FROM notices n\n                 LEFT JOIN users u ON u.id = n.author_id\n             ORDER BY n.created_at DESC, n.id\n                LIMIT $1",
   "describe": {
     "columns": [
       {
@@ -32,6 +32,11 @@
         "ordinal": 5,
         "name": "created_at",
         "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 6,
+        "name": "author!",
+        "type_info": "Varchar"
       }
     ],
     "parameters": {
@@ -45,8 +50,9 @@
       false,
       false,
       false,
-      false
+      false,
+      null
     ]
   },
-  "hash": "afddcf2cc32f10299df7a0df014e6406d13abfc5bd9a53e5fe28124a665abe8d"
+  "hash": "dfaa171ca86e4bd4e12784e8dd2fe0388ec9debdacea281ffeeb8ef9c90ac780"
 }

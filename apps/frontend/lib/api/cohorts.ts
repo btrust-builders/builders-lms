@@ -5,7 +5,7 @@ import { narrowed } from "@/lib/api/narrowed";
 import { toLearnerPage } from "@/lib/api/learners";
 import { toFacultyPerson } from "@/lib/api/overview";
 import { getAuthCookie } from "@/lib/auth";
-import type { Cohort, CohortDetail } from "@/lib/types/cohorts";
+import type { Cohort, CohortDetail, CohortStats } from "@/lib/types/cohorts";
 import { COHORT_STATUSES } from "@/lib/validation/cohort-options";
 import type {
   CohortDetailResponse,
@@ -25,7 +25,7 @@ import type {
 
 const path = (slug: string, rest = "") => `/cohorts/${encodeURIComponent(slug)}${rest}`;
 
-function toCohort(dto: CohortResponse): Cohort {
+export function toCohort(dto: CohortResponse): Cohort {
   return {
     id: dto.id,
     slug: dto.slug,
@@ -49,6 +49,28 @@ export interface CohortList {
   counts: { cohorts: number; pathways: number; live: number };
 }
 
+/** Shared with the faculty reader, which receives the same response scoped to its cohorts. */
+export function toCohortList(dto: CohortListResponse): CohortList {
+  return {
+    cohorts: dto.cohorts.map(toCohort),
+    counts: { cohorts: dto.cohorts.length, pathways: dto.pathways, live: dto.live },
+  };
+}
+
+export function toCohortStats(dto: CohortDetailResponse): CohortStats {
+  return {
+    completionRate: dto.completionRate,
+    dropoutRisk: dto.dropoutRisk,
+    suspendedLearners: dto.suspended,
+    averageProgress: dto.averageProgress,
+  };
+}
+
+/** Shared with the faculty reader, as `toCohortList` is. */
+export function toCohortDetail(dto: CohortDetailResponse, roster: LearnerPageResponse): CohortDetail {
+  return { cohort: toCohort(dto), stats: toCohortStats(dto), roster: toLearnerPage(roster) };
+}
+
 /**
  * The grid, and the counts the cohorts badge, the dashboard, the users page
  * and Quick Links all show — one call, React-`cache`d, so a page rendering
@@ -56,10 +78,7 @@ export interface CohortList {
  */
 export const listCohorts = cache(async function listCohorts(): Promise<CohortList> {
   const dto = await serverFetch<CohortListResponse>("/cohorts", { token: await getAuthCookie() });
-  return {
-    cohorts: dto.cohorts.map(toCohort),
-    counts: { cohorts: dto.cohorts.length, pathways: dto.pathways, live: dto.live },
-  };
+  return toCohortList(dto);
 });
 
 /**
@@ -82,16 +101,7 @@ export const getCohortDetail = cache(async function getCohortDetail(
     ]),
   );
   if (!both) return null;
-  const [dto, roster] = both;
-  return {
-    cohort: toCohort(dto),
-    stats: {
-      completionRate: dto.completionRate,
-      dropoutRisk: dto.dropoutRisk,
-      suspendedLearners: dto.suspended,
-    },
-    roster: toLearnerPage(roster),
-  };
+  return toCohortDetail(...both);
 });
 
 /** Everyone in a cohort, for the Create Group learner picker. */

@@ -25,6 +25,11 @@ export const isoToday = () => new Date().toISOString().slice(0, 10);
 /** A `yyyy-mm-dd` as the UTC-midnight instant a UTC-pinned formatter wants. */
 export const utc = (iso: string) => new Date(`${iso}T00:00:00Z`);
 
+const MONTH_SHORT = new Intl.DateTimeFormat("en-US", { month: "short", timeZone: "UTC" });
+
+/** "2026-06-24" -> "Jun" — an analytics axis tick, an event's date tile. */
+export const shortMonth = (iso: string) => MONTH_SHORT.format(utc(iso));
+
 /**
  * "16:00" or "16:00:00" -> `{ time: "4:00", meridiem: "PM" }`. Pure string
  * work; no Date, so no timezone.

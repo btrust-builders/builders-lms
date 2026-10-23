@@ -14,14 +14,15 @@ import {
   VideoRecorder,
 } from "@/components/icons";
 import { NavCount, UPCOMING, type NavGroup } from "@/components/layout/app-sidebar";
-import { getFacultyNotices } from "@/lib/mock/faculty";
+import { listNotices } from "@/lib/api/notices";
 
 /**
  * The faculty item list for `AppSidebar` — Figma "LMS Navigation" as instanced
  * on the faculty frames (13728:147420, variant Faculty).
  *
- * Only Dashboard is a real route so far; the other sixteen faculty sections are
- * drawn but inert until their pages exist (see AppSidebar).
+ * Dashboard, Cohorts, My Students and Notices & Events are real routes; the
+ * other faculty sections are drawn but inert until their pages exist (see
+ * AppSidebar).
  */
 
 /**
@@ -29,7 +30,7 @@ import { getFacultyNotices } from "@/lib/mock/faculty";
  * and reading only the notice list — this sidebar is on every faculty page.
  */
 async function NoticeBadge() {
-  const list = await getFacultyNotices().catch(() => null);
+  const list = await listNotices("faculty").catch(() => null);
   return list ? <NavCount>{list.recent}</NavCount> : null;
 }
 
@@ -38,8 +39,8 @@ export const FACULTY_NAV: NavGroup[] = [
     heading: "CORE",
     items: [
       { label: "Dashboard", icon: BarChartSquare02, href: "/dashboard", match: "exact" },
-      { label: "Cohorts", icon: Award01 },
-      { label: "My Students", icon: Users01 },
+      { label: "Cohorts", icon: Award01, href: "/dashboard/cohorts" },
+      { label: "My Students", icon: Users01, href: "/dashboard/students" },
       { label: "Submissions", icon: FileAttachment02 },
       { label: "Live Sessions", icon: VideoRecorder },
       { label: "Pathways", icon: BookOpen01 },
@@ -53,6 +54,7 @@ export const FACULTY_NAV: NavGroup[] = [
       {
         label: "Notices & Events",
         icon: Announcement02,
+        href: "/dashboard/notices",
         badge: (
           <Suspense fallback={null}>
             <NoticeBadge />

@@ -15,9 +15,12 @@ import type { FacultyPerson } from "@/lib/types/faculty";
 export function CohortFacultyGroup({
   faculty,
   cohortTitle,
+  canAdd = true,
 }: {
   faculty: FacultyPerson[];
   cohortTitle: string;
+  /** False on the faculty index, which has no write affordances. */
+  canAdd?: boolean;
 }) {
   return (
     <div className="flex items-center gap-2">
@@ -32,15 +35,17 @@ export function CohortFacultyGroup({
           ))}
         </ul>
       ) : null}
-      <Button
-        variant="secondary"
-        size="icon-sm"
-        disabled
-        className="size-6 rounded-full border-dashed shadow-none"
-        aria-label={`Add faculty to ${cohortTitle}`}
-      >
-        <Plus className="size-3" />
-      </Button>
+      {canAdd ? (
+        <Button
+          variant="secondary"
+          size="icon-sm"
+          disabled
+          className="size-6 rounded-full border-dashed shadow-none"
+          aria-label={`Add faculty to ${cohortTitle}`}
+        >
+          <Plus className="size-3" />
+        </Button>
+      ) : null}
       <span className="text-xs text-gray-500">
         {faculty.length === 0 ? "No faculty yet" : `${faculty.length} Faculty`}
       </span>

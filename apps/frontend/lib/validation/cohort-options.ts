@@ -1,4 +1,5 @@
 import type { BadgeTone } from "@/components/ui/badge";
+import { oneOf } from "@/lib/validation/pathway-options";
 
 /**
  * Cohort constants: the status vocabulary and the Create Cohort bounds.
@@ -26,6 +27,25 @@ export const COHORT_STATUS_LABELS: Record<CohortStatus, string> = {
   live: "Live",
   completed: "Completed",
 };
+
+/**
+ * The faculty Cohorts index's "All cohorts" filter. `""` is no filter, so the
+ * select reads as unfiltered when nothing is chosen.
+ */
+export const COHORT_STATUS_FILTER_OPTIONS = [
+  { value: "", label: "All cohorts" },
+  ...COHORT_STATUSES.map((status) => ({ value: status, label: COHORT_STATUS_LABELS[status] })),
+];
+
+/** `?status=` narrowed: anything that is not a status is no filter, as `asUserRoleFilter`. */
+export const asCohortStatusFilter = (value: string | undefined): CohortStatus | "" =>
+  COHORT_STATUSES.includes(value as CohortStatus) ? (value as CohortStatus) : "";
+
+/** The faculty cohort detail's live tabs (Sessions and Submissions are drawn disabled). */
+export const FACULTY_COHORT_TABS = ["overview", "roster"] as const;
+export type FacultyCohortTab = (typeof FACULTY_COHORT_TABS)[number];
+export const asFacultyCohortTab = (value: string | undefined) =>
+  oneOf(value, FACULTY_COHORT_TABS, "overview");
 
 /** `blue` is the comp's secondary-tinted pill; `green` its Live pill. */
 export const COHORT_STATUS_TONES: Record<CohortStatus, BadgeTone> = {

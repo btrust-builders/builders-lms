@@ -11,7 +11,7 @@ import { Dialog } from "@/components/ui/dialog";
 import {
   dayOpenerId,
   eventFullDateLabel,
-  eventHref,
+  eventLinks,
   eventTimeRangeLabel,
 } from "@/lib/event-display";
 import type { Event } from "@/lib/types/events";
@@ -27,16 +27,19 @@ import type { Event } from "@/lib/types/events";
  * cells.
  */
 export function DayEventsModal({
+  base,
   date,
   events,
   month,
-  closeHref,
 }: {
+  /** The page the links point at — a string, as `EventViewModal`'s is. */
+  base: string;
   date: string;
   events: Event[];
   month: string;
-  closeHref: string;
 }) {
+  const { monthHref, eventHref } = eventLinks(base);
+  const closeHref = monthHref(month);
   const router = useRouter();
   const titleId = useId();
   const [open, setOpen] = useState(true);

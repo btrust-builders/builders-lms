@@ -69,8 +69,10 @@ pub struct EventCalendarResponse {
     pub next_month: Option<String>,
     /// The settled month's events.
     pub events: Vec<EventResponse>,
-    /// From today on, whatever the month.
+    /// From today on, whatever the month — the first `UPCOMING_EVENTS`.
     pub upcoming: Vec<EventResponse>,
+    /// Every event from today on; `upcoming` stops at its cap, this does not.
+    pub upcoming_total: i32,
 }
 
 /// What Schedule Event sends. There is no host — the scheduling admin hosts.

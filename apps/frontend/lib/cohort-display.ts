@@ -14,6 +14,8 @@ const MONTH_DAY = new Intl.DateTimeFormat("en-US", {
 
 const yearOf = (iso: string) => iso.slice(0, 4);
 
+const DAY_MS = 86_400_000;
+
 /**
  * "May 6 - Aug 6, 2026", as the card draws it: the year once, at the end.
  * A range that straddles new year prints both, because one year would be wrong.
@@ -39,6 +41,29 @@ export function dateRangeLabel(startDate: string, endDate: string) {
  * negative-offset zone.
  */
 export function currentWeek(startDate: string, today: string = isoToday()) {
-  const days = (utc(today).getTime() - utc(startDate).getTime()) / 86_400_000;
+  const days = (utc(today).getTime() - utc(startDate).getTime()) / DAY_MS;
   return Math.floor(days / 7) + 1;
 }
+
+/** How many weeks a cohort's run spans, a part week counting as one; at least 1. */
+export function weekCount(startDate: string, endDate: string) {
+  const days = (utc(endDate).getTime() - utc(startDate).getTime()) / DAY_MS + 1;
+  return Math.max(1, Math.ceil(days / 7));
+}
+
+/** How much of the run has elapsed on `today`, 0-100. */
+export function elapsedPercent(startDate: string, endDate: string, today: string = isoToday()) {
+  if (today <= startDate) return 0;
+  if (today >= endDate) return 100;
+  const span = utc(endDate).getTime() - utc(startDate).getTime();
+  return Math.round(((utc(today).getTime() - utc(startDate).getTime()) / span) * 100);
+}
+
+/** "Jul 1" — a cohort date on its own, as the faculty index's "Next opens". */
+export const monthDayLabel = (iso: string) => MONTH_DAY.format(utc(iso));
+
+/** Seats still open, never negative (an over-full cohort is "Full", not "-2"). */
+export const openSeats = (capacity: number, enrolled: number) => Math.max(0, capacity - enrolled);
+
+/** The Average Progress tile's caption, on the dashboard and the cohort page alike. */
+export const AVERAGE_PROGRESS_CAPTION = "Across the roster";

@@ -28,17 +28,24 @@ pub struct NoticeResponse {
     pub body: String,
     pub audience: Vec<String>,
     pub created_at: DateTime<Utc>,
+    /// Who posted it; empty when the account has since been deleted
+    /// (`author_id` is `ON DELETE SET NULL`).
+    pub author: String,
 }
 
-/// The newest notices, plus the badge's figure — counted over the whole
-/// table, not over the rows returned.
+/// The newest notices, plus the badge's and the faculty tiles' figures —
+/// counted over the whole table, not over the rows returned.
 #[derive(Debug, Serialize, ts_rs::TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
 pub struct NoticeListResponse {
     pub notices: Vec<NoticeResponse>,
+    /// Every notice ever posted.
+    pub total: i32,
     /// Notices posted in the last `RECENT_NOTICE_DAYS` days.
     pub recent: i32,
+    /// `Deadline` notices posted in the same window.
+    pub deadlines: i32,
 }
 
 /// What Post Notice sends.

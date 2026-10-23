@@ -1,0 +1,145 @@
+import { notFound } from "next/navigation";
+import { CohortHeader } from "@/components/admin/cohort/cohort-header";
+import { CohortFigures } from "@/components/faculty/cohort/cohort-figures";
+import { FacultyLearnersCard } from "@/components/faculty/cohort/faculty-learners-card";
+import { TeachingTeamCard } from "@/components/faculty/cohort/teaching-team-card";
+import { WeekTimeline } from "@/components/faculty/cohort/week-timeline";
+import { HomegroupsCard } from "@/components/faculty/dashboard/homegroups-card";
+import { FacultyShell } from "@/components/faculty/faculty-shell";
+import { AlertTriangle, ListBulleted, UsersCheck } from "@/components/icons";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { EmptyState } from "@/components/ui/empty-state";
+import { NotTrackedCard } from "@/components/ui/not-tracked-card";
+import { Tabs } from "@/components/ui/tabs";
+import { getMyCohort, listMyCohortGroups, listMyCohortLearners } from "@/lib/api/faculty";
+import { asPageNumber, one, type SearchParams } from "@/lib/search-params";
+import { requireFaculty } from "@/lib/session";
+import { asFacultyCohortTab, type FacultyCohortTab } from "@/lib/validation/cohort-options";
+
+export const metadata = { title: "Cohort" };
+
+/**
+ * A faculty member's cohort — Figma 13728:170109 (Overview) and 13728:170923
+ * (Roster), from `GET /faculty/cohorts/{slug}` plus whatever the open tab
+ * draws: the groups on Overview, one roster page on Roster. Neither tab pays
+ * for the other's request; the Roster badge reads `cohort.enrolled`, which is
+ * the roster's count.
+ *
+ * Scheduled Sessions and Submissions are drawn and disabled: neither has data
+ * behind it. On Overview, the week-by-week table and Cohort Health say "Not
+ * tracked yet" for the same reason; the comp's Linked Channels panel is left
+ * out until there is a pathway channel to list beside the groups' ones.
+ *
+ * Someone else's cohort is a 404 from the API and `notFound()` here — the same
+ * page a missing slug gets.
+ */
+export default async function FacultyCohortPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ slug: string }>;
+  searchParams: SearchParams;
+}) {
+  const { slug } = await params;
+  const query = await searchParams;
+  const tab = asFacultyCohortTab(one(query, "tab"));
+  const page = asPageNumber(one(query, "page"));
+
+  const [, detail, groups, roster] = await Promise.all([
+    requireFaculty(),
+    getMyCohort(slug).catch(() => undefined),
+    tab === "overview" ? listMyCohortGroups(slug).catch(() => null) : null,
+    tab === "roster" ? listMyCohortLearners(slug, page).catch(() => null) : null,
+  ]);
+
+  const back = { href: "/dashboard/cohorts", label: "Back to cohorts" };
+  if (detail === null) notFound();
+  if (detail === undefined) {
+    return (
+      <FacultyShell pathname="/dashboard/cohorts" back={back}>
+        <Card className="p-6">
+          <EmptyState
+            icon={AlertTriangle}
+            message="Could not load this cohort. Refresh to try again."
+          />
+        </Card>
+      </FacultyShell>
+    );
+  }
+
+  const { cohort, stats } = detail;
+  const href = (to: FacultyCohortTab, rosterPage = 1) => {
+    const base = `/dashboard/cohorts/${cohort.slug}`;
+    if (to === "overview") return base;
+    return rosterPage === 1 ? `${base}?tab=roster` : `${base}?tab=roster&page=${rosterPage}`;
+  };
+
+  return (
+    <FacultyShell pathname="/dashboard/cohorts" back={back}>
+      <CohortHeader
+        cohort={cohort}
+        actions={
+          <>
+            {/* No messaging surface, and managing a cohort is an admin act. */}
+            <Button variant="secondary" size="sm" disabled>
+              Message cohort
+            </Button>
+            <Button size="sm" disabled>
+              Manage cohort
+            </Button>
+          </>
+        }
+      />
+      <CohortFigures cohort={cohort} stats={stats} />
+      <Tabs
+        aria-label="Cohort sections"
+        active={tab}
+        items={[
+          { key: "overview", label: "Overview", href: href("overview") },
+          {
+            key: "roster",
+            label: "Roster",
+            href: href("roster"),
+            badge: <Badge>{cohort.enrolled}</Badge>,
+          },
+          { key: "sessions", label: "Scheduled Sessions" },
+          { key: "submissions", label: "Submissions" },
+        ]}
+      />
+
+      {tab === "roster" ? (
+        roster ? (
+          <FacultyLearnersCard
+            title="Cohort Learners"
+            assignLabel="Assign Learners"
+            searchId="faculty-cohort-learner-search"
+            roster={roster}
+            hrefFor={(next) => href("roster", next)}
+            emptyMessage="No learners in this cohort yet"
+          />
+        ) : (
+          <Card className="p-6">
+            <EmptyState
+              icon={AlertTriangle}
+              message="Could not load the roster. Refresh to try again."
+            />
+          </Card>
+        )
+      ) : (
+        <div className="grid grid-cols-[735fr_360fr] items-start gap-4">
+          <div className="flex min-w-0 flex-col gap-6">
+            <WeekTimeline cohort={cohort} />
+            <NotTrackedCard title="Week by week" icon={ListBulleted} />
+            <TeachingTeamCard faculty={cohort.faculty} />
+          </div>
+          <div className="flex min-w-0 flex-col gap-6">
+            <HomegroupsCard groups={groups} />
+            <NotTrackedCard title="Cohort Health" icon={UsersCheck} />
+          </div>
+        </div>
+      )}
+    </FacultyShell>
+  );
+}

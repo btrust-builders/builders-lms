@@ -54,6 +54,8 @@ export interface CohortStats {
   completionRate: number;
   dropoutRisk: number;
   suspendedLearners: number;
+  /** Mean roster progress, percent. The faculty detail's tile; admin draws none. */
+  averageProgress: number;
 }
 
 /** What the detail page renders: the cohort, its tiles, one page of its roster. */

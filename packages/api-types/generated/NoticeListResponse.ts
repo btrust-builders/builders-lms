@@ -2,11 +2,19 @@
 import type { NoticeResponse } from "./NoticeResponse";
 
 /**
- * The newest notices, plus the badge's figure — counted over the whole
- * table, not over the rows returned.
+ * The newest notices, plus the badge's and the faculty tiles' figures —
+ * counted over the whole table, not over the rows returned.
  */
 export type NoticeListResponse = { notices: Array<NoticeResponse>, 
 /**
+ * Every notice ever posted.
+ */
+total: number, 
+/**
  * Notices posted in the last `RECENT_NOTICE_DAYS` days.
  */
-recent: number, };
+recent: number, 
+/**
+ * `Deadline` notices posted in the same window.
+ */
+deadlines: number, };

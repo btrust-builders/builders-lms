@@ -788,3 +788,45 @@ export function CheckLine(props: IconProps) {
     </Icon>
   );
 }
+
+/**
+ * The 14px glyphs on the faculty Notices & Events meta lines (Figma
+ * 13728:163258, 13728:163828). Their own grid, like `Icon20` and `Icon16`, and
+ * their own 1.5 stroke, as exported.
+ */
+function Icon14({ className, ...props }: IconProps) {
+  return (
+    <Icon viewBox="0 0 14 14" strokeWidth={1.5} className={cn("size-3.5", className)} {...props} />
+  );
+}
+
+/** Untitled UI `user-01` (11711:86462) — a notice's author. */
+export function User01(props: IconProps) {
+  return (
+    <Icon14 {...props}>
+      <path d="M11.67 12.25C11.67 11.44 11.67 11.03 11.57 10.7C11.34 9.95 10.76 9.37 10.01 9.14C9.68 9.04 9.27 9.04 8.46 9.04H5.54C4.73 9.04 4.32 9.04 3.99 9.14C3.24 9.37 2.66 9.95 2.43 10.7C2.33 11.03 2.33 11.44 2.33 12.25M9.63 4.38C9.63 5.82 8.45 7 7 7C5.55 7 4.38 5.82 4.38 4.38C4.38 2.93 5.55 1.75 7 1.75C8.45 1.75 9.63 2.93 9.63 4.38Z" />
+    </Icon14>
+  );
+}
+
+/**
+ * Figma's 14px `calendar` on the same meta lines — a different drawing from
+ * Untitled's `calendar` above (square corners on a 14 grid), so not a resize
+ * of it.
+ */
+export function CalendarMini(props: IconProps) {
+  return (
+    <Icon14 {...props}>
+      <path d="M9.33 1.17V3.5M4.67 1.17V3.5M1.75 5.83H12.25M2.92 2.33H11.08C11.73 2.33 12.25 2.86 12.25 3.5V11.67C12.25 12.31 11.73 12.83 11.08 12.83H2.92C2.27 12.83 1.75 12.31 1.75 11.67V3.5C1.75 2.86 2.27 2.33 2.92 2.33Z" />
+    </Icon14>
+  );
+}
+
+/** Feather `edit-3` (16px) — the faculty notice's Edit, beside its label. */
+export function Edit03(props: IconProps) {
+  return (
+    <Icon16 strokeWidth={1.5} {...props}>
+      <path d="M8 13.33H14M11 2.33C11.27 2.07 11.62 1.92 12 1.92C12.19 1.92 12.37 1.96 12.54 2.03C12.71 2.1 12.87 2.2 13 2.33C13.13 2.46 13.24 2.62 13.31 2.79C13.38 2.96 13.41 3.15 13.41 3.33C13.41 3.52 13.38 3.7 13.31 3.87C13.24 4.05 13.13 4.2 13 4.33L4.67 12.67L2 13.33L2.67 10.67L11 2.33Z" />
+    </Icon16>
+  );
+}

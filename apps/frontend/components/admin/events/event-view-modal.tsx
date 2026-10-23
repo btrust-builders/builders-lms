@@ -11,6 +11,7 @@ import { Button } from "@/components/ui/button";
 import { TextLink } from "@/components/ui/text-link";
 import {
   eventFullDateLabel,
+  eventLinks,
   eventOpenerId,
   eventPlatform,
   eventTimeRangeLabel,
@@ -38,7 +39,20 @@ import type { Event } from "@/lib/types/events";
  * and no form, and a `ModalShell` with an optional `submitLabel` would be a
  * shell whose props are half-ignored at exactly one call site.
  */
-export function EventViewModal({ event, closeHref }: { event: Event; closeHref: string }) {
+export function EventViewModal({
+  event,
+  base,
+  month,
+}: {
+  event: Event;
+  /**
+   * The page it closes back to, as a string — this is a client component, so
+   * it builds its own link (`eventLinks`) rather than receiving a builder.
+   */
+  base: string;
+  month: string;
+}) {
+  const closeHref = eventLinks(base).monthHref(month);
   const router = useRouter();
   const titleId = useId();
   const [open, setOpen] = useState(true);

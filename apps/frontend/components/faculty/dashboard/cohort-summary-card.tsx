@@ -1,11 +1,11 @@
 import { Calendar, FileQuestion02, Loading02, Users01 } from "@/components/icons";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { ButtonLink } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { StatCard } from "@/components/ui/stat-card";
 import { plural, shareOf } from "@/lib/analytics-display";
-import { currentWeek, dateRangeLabel } from "@/lib/cohort-display";
-import type { FacultyCohortSummary } from "@/lib/types/faculty-dashboard";
+import { AVERAGE_PROGRESS_CAPTION, currentWeek, dateRangeLabel } from "@/lib/cohort-display";
+import type { Cohort } from "@/lib/types/cohorts";
 import {
   COHORT_STATUS_LABELS,
   COHORT_STATUS_TONES,
@@ -26,13 +26,23 @@ const STATUS_LABEL: Record<CohortStatus, string> = {
  * Btrust" component the admin tiles use. "80% of all students" in the comp does
  * not follow from 20 of 35, so the caption is computed (lesson 38).
  *
- * View students and View cohort are drawn and disabled: neither faculty page
- * exists yet. The pathway name is drawn underlined, as a link would be, but is
- * plain text until the faculty pathway page exists to link to.
+ * The cohort and its average progress are real (`/faculty/cohorts/{slug}`;
+ * `null` when that read failed, drawn as "—"); `pendingReviews` is still a
+ * fixture — there are no submissions. The comp's "+2" progress delta is left
+ * out: no past value is recorded to compare with.
+ * The pathway name is drawn underlined, as a link would be, but is plain text
+ * until a faculty pathway page exists to link to.
  */
-export function CohortSummaryCard({ cohort }: { cohort: FacultyCohortSummary }) {
+export function CohortSummaryCard({
+  cohort,
+  averageProgress,
+  pendingReviews,
+}: {
+  cohort: Cohort;
+  averageProgress: number | null;
+  pendingReviews: number;
+}) {
   const week = cohort.status === "live" ? currentWeek(cohort.startDate) : null;
-  const delta = cohort.progressChange;
 
   return (
     <Card className="flex flex-col gap-4 p-6">
@@ -54,12 +64,16 @@ export function CohortSummaryCard({ cohort }: { cohort: FacultyCohortSummary }) 
         </div>
         <div className="flex shrink-0 items-center gap-2">
           <Badge tone={COHORT_STATUS_TONES[cohort.status]}>{STATUS_LABEL[cohort.status]}</Badge>
-          <Button variant="secondary" size="sm" disabled>
+          <ButtonLink
+            href={`/dashboard/students?cohort=${encodeURIComponent(cohort.slug)}`}
+            variant="secondary"
+            size="sm"
+          >
             View students
-          </Button>
-          <Button size="sm" disabled>
+          </ButtonLink>
+          <ButtonLink href={`/dashboard/cohorts/${cohort.slug}`} size="sm">
             View cohort
-          </Button>
+          </ButtonLink>
         </div>
       </div>
 
@@ -75,21 +89,16 @@ export function CohortSummaryCard({ cohort }: { cohort: FacultyCohortSummary }) 
         />
         <StatCard
           label="Submissions Pending Review"
-          value={String(cohort.pendingReviews)}
+          value={String(pendingReviews)}
           valueTone="warning"
-          caption={`${shareOf(cohort.pendingReviews, cohort.enrolled)}% of all students`}
+          caption={`${shareOf(pendingReviews, cohort.enrolled)}% of all students`}
           icon={FileQuestion02}
           tone="yellow"
         />
         <StatCard
           label="Average Progress"
-          value={`${cohort.averageProgress}%`}
-          change={
-            delta
-              ? { value: `${delta > 0 ? "+" : ""}${delta}`, direction: delta > 0 ? "up" : "down" }
-              : undefined
-          }
-          caption="Overall completion"
+          value={averageProgress === null ? "—" : `${averageProgress}%`}
+          caption={AVERAGE_PROGRESS_CAPTION}
           icon={Loading02}
           tone="green"
         />

@@ -9,7 +9,7 @@ use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
 use crate::handlers::curriculum::db_err;
-use crate::models::user::ROLE_ADMIN;
+use crate::models::user::{ROLE_ADMIN, ROLE_FACULTY};
 use crate::AppState;
 
 #[derive(Debug, Serialize, Deserialize)]
@@ -110,7 +110,34 @@ pub async fn require_admin(
     mut request: Request,
     next: Next,
 ) -> Result<Response, StatusCode> {
-    let user_id = authenticated_id(request.headers(), &state)?;
+    let user_id = caller_with_role(&state, request.headers(), ROLE_ADMIN).await?;
+    request.extensions_mut().insert(AdminUser { id: user_id });
+    Ok(next.run(request).await)
+}
+
+/// The faculty gate — `require_admin`'s twin over `faculty_routes`, with the
+/// same rules (roles from the database; 401 vs 403). Holding `admin` does not
+/// pass it: admins have their own section, and a faculty route answers "your
+/// cohorts", which an admin without the role has none of.
+pub async fn require_faculty(
+    State(state): State<AppState>,
+    mut request: Request,
+    next: Next,
+) -> Result<Response, StatusCode> {
+    let user_id = caller_with_role(&state, request.headers(), ROLE_FACULTY).await?;
+    request.extensions_mut().insert(FacultyUser { id: user_id });
+    Ok(next.run(request).await)
+}
+
+/// The authenticated caller's id, provided their `users.roles` row holds
+/// `role`. Shared by both gates so they cannot drift on how a role is read or
+/// which status a refusal gets.
+async fn caller_with_role(
+    state: &AppState,
+    headers: &HeaderMap,
+    role: &str,
+) -> Result<Uuid, StatusCode> {
+    let user_id = authenticated_id(headers, state)?;
 
     let roles: Vec<String> = sqlx::query_scalar!("SELECT roles FROM users WHERE id = $1", user_id)
         .fetch_optional(&state.db)
@@ -118,13 +145,11 @@ pub async fn require_admin(
         .map_err(db_err)?
         .ok_or(StatusCode::UNAUTHORIZED)?;
 
-    if !roles.iter().any(|role| role == ROLE_ADMIN) {
-        tracing::warn!(user_id = %user_id, "admin route refused: caller is not an admin");
+    if !roles.iter().any(|r| r == role) {
+        tracing::warn!(user_id = %user_id, role, "role-gated route refused: caller lacks the role");
         return Err(StatusCode::FORBIDDEN);
     }
-
-    request.extensions_mut().insert(AdminUser { id: user_id });
-    Ok(next.run(request).await)
+    Ok(user_id)
 }
 
 /// The admin who passed `require_admin`, read back from the request — in
@@ -153,5 +178,33 @@ impl FromRequestParts<AppState> for AdminUser {
             tracing::error!("AdminUser extracted on a route without require_admin; refusing");
             StatusCode::INTERNAL_SERVER_ERROR
         })
+    }
+}
+
+/// The faculty member who passed `require_faculty` — `AdminUser`'s twin, and
+/// fails closed the same way. Unlike `AdminUser`, `id` is load-bearing: it is
+/// the scope every faculty query filters on.
+#[derive(Debug, Clone)]
+pub struct FacultyUser {
+    pub id: Uuid,
+}
+
+impl FromRequestParts<AppState> for FacultyUser {
+    type Rejection = StatusCode;
+
+    async fn from_request_parts(
+        parts: &mut Parts,
+        _state: &AppState,
+    ) -> Result<Self, Self::Rejection> {
+        parts
+            .extensions
+            .get::<FacultyUser>()
+            .cloned()
+            .ok_or_else(|| {
+                tracing::error!(
+                    "FacultyUser extracted on a route without require_faculty; refusing"
+                );
+                StatusCode::INTERNAL_SERVER_ERROR
+            })
     }
 }

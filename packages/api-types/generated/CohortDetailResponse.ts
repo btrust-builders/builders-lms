@@ -6,4 +6,9 @@ import type { CohortFacultyResponse } from "./CohortFacultyResponse";
  * enrolments. Same definitions as the pathway figures, so "completion rate"
  * means one thing on both screens.
  */
-export type CohortDetailResponse = { completionRate: number, dropoutRisk: number, suspended: number, id: string, slug: string, title: string, pathwaySlug: string, pathwayTitle: string, startDate: string, endDate: string, status: string, capacity: number, enrolled: number, published: boolean, createdAt: string, faculty: Array<CohortFacultyResponse>, };
+export type CohortDetailResponse = { completionRate: number, dropoutRisk: number, suspended: number, 
+/**
+ * Mean `enrolments.progress` across the roster, 0-100; 0 for an empty
+ * roster. The faculty detail's Average Progress tile.
+ */
+averageProgress: number, id: string, slug: string, title: string, pathwaySlug: string, pathwayTitle: string, startDate: string, endDate: string, status: string, capacity: number, enrolled: number, published: boolean, createdAt: string, faculty: Array<CohortFacultyResponse>, };

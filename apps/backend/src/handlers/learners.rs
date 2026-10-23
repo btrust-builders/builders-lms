@@ -45,19 +45,21 @@ pub struct ExportQuery {
 #[derive(Clone, Copy)]
 pub(crate) enum Roster<'a> {
     Pathway(&'a str),
-    Cohort(Uuid),
     Group(Uuid),
     /// Every enrolment in one mode, on any pathway — the Analytics tabs.
     Mode(&'a str),
+    /// Every enrolment in any of these cohorts — one cohort's roster, or a
+    /// faculty member's My Students across the cohorts they teach.
+    Cohorts(&'a [Uuid]),
 }
 
 /// A roster as the queries' optional filters: exactly one is set.
 #[derive(Default)]
 struct RosterFilters<'a> {
     pathway: Option<&'a str>,
-    cohort: Option<Uuid>,
     group: Option<Uuid>,
     mode: Option<&'a str>,
+    cohorts: Option<&'a [Uuid]>,
 }
 
 impl<'a> Roster<'a> {
@@ -67,16 +69,16 @@ impl<'a> Roster<'a> {
                 pathway: Some(slug),
                 ..Default::default()
             },
-            Roster::Cohort(id) => RosterFilters {
-                cohort: Some(id),
-                ..Default::default()
-            },
             Roster::Group(id) => RosterFilters {
                 group: Some(id),
                 ..Default::default()
             },
             Roster::Mode(mode) => RosterFilters {
                 mode: Some(mode),
+                ..Default::default()
+            },
+            Roster::Cohorts(ids) => RosterFilters {
+                cohorts: Some(ids),
                 ..Default::default()
             },
         }
@@ -98,11 +100,11 @@ pub(crate) async fn roster_page(
         r#"SELECT count(*) AS "count!"
              FROM enrolments
             WHERE ($1::text IS NULL OR pathway_slug = $1)
-              AND ($2::uuid IS NULL OR cohort_id = $2)
+              AND ($2::uuid[] IS NULL OR cohort_id = ANY($2))
               AND ($3::uuid IS NULL OR group_id = $3)
               AND ($4::text IS NULL OR mode = $4)"#,
         f.pathway,
-        f.cohort,
+        f.cohorts,
         f.group,
         f.mode,
     )
@@ -167,14 +169,14 @@ async fn roster_rows(
              JOIN users u ON u.id = e.user_id
              LEFT JOIN cohort_groups g ON g.id = e.group_id
             WHERE ($1::text IS NULL OR e.pathway_slug = $1)
-              AND ($2::uuid IS NULL OR e.cohort_id = $2)
+              AND ($2::uuid[] IS NULL OR e.cohort_id = ANY($2))
               AND ($3::uuid IS NULL OR e.group_id = $3)
               AND ($4::text IS NULL OR e.mode = $4)
               AND ($5::uuid[] IS NULL OR e.id = ANY($5))
          ORDER BY e.enrolled_on DESC, e.id
             LIMIT $6 OFFSET $7"#,
         f.pathway,
-        f.cohort,
+        f.cohorts,
         f.group,
         f.mode,
         ids,

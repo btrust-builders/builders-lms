@@ -1,6 +1,6 @@
 use axum::{middleware, Router};
 
-use crate::middleware::auth::require_admin;
+use crate::middleware::auth::{require_admin, require_faculty};
 use crate::AppState;
 
 pub mod analytics;
@@ -9,6 +9,7 @@ pub mod catalogue;
 pub mod cohorts;
 pub mod dashboard;
 pub mod events;
+pub mod faculty;
 pub mod groups;
 pub mod integrations;
 pub mod notices;
@@ -42,4 +43,10 @@ pub fn admin_routes(state: AppState) -> Router<AppState> {
         .merge(users::user_routes());
 
     admin.route_layer(middleware::from_fn_with_state(state, require_admin))
+}
+
+/// Every faculty route, behind one `require_faculty` — the same shape as
+/// `admin_routes`, for the same two reasons.
+pub fn faculty_routes(state: AppState) -> Router<AppState> {
+    faculty::faculty_routes().route_layer(middleware::from_fn_with_state(state, require_faculty))
 }
