@@ -7,8 +7,8 @@ import { requireAdmin } from "@/lib/session";
 import type { ActionState } from "@/lib/types/action-state";
 
 /**
- * The one shape for an admin write — shared by the pathway, cohort and group
- * actions, which each used to carry a copy.
+ * The one shape for a write — shared by the pathway, cohort and group actions,
+ * which each used to carry a copy, and the faculty flag.
  *
  * NOT a `"use server"` module: these are plain helpers the action modules
  * call, and a `"use server"` file may only export async actions — which would
@@ -34,14 +34,18 @@ export const seg = encodeURIComponent;
  * `revalidate` runs inside the try, where success is known: evicting the
  * router cache for a failed call costs a re-render and changes nothing. A caller that passes none — the lecture
  * autosave — does not revalidate, enforced by the call site.
+ *
+ * `guard` is the role the write needs — admin unless a faculty action says
+ * otherwise; it runs first either way.
  */
 export async function mutate(
   path: string,
   init: RequestInit,
   gone: string | { 404: string } & Partial<Record<number, string>>,
   revalidate?: () => void,
+  guard: () => Promise<unknown> = requireAdmin,
 ): Promise<ActionState> {
-  await requireAdmin();
+  await guard();
   const messages: Partial<Record<number, string>> = typeof gone === "string" ? { 404: gone } : gone;
   try {
     await serverFetch<unknown>(path, { ...init, token: await getAuthCookie() });
@@ -54,7 +58,7 @@ export async function mutate(
     }
     // An API failure was logged by serverFetch, with its request id. What is
     // left — a throw from `revalidate`, say — never reached the API.
-    if (!(error instanceof ApiFailure)) logger.error({ err: toError(error), path }, "admin write failed");
+    if (!(error instanceof ApiFailure)) logger.error({ err: toError(error), path }, "write failed");
     return { error: "Something went wrong. Try again." };
   }
 }

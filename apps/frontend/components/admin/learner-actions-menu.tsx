@@ -3,6 +3,8 @@
 import { Copy01, DotsVertical } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { FormError } from "@/components/ui/form-actions";
+import { githubUrl } from "@/lib/admin-display";
+import { copyText } from "@/lib/clipboard";
 import { useMenuAction } from "@/lib/use-menu-action";
 import { DropdownMenu, type MenuItem, type MenuTriggerProps } from "@/components/ui/dropdown-menu";
 import type { ActionState } from "@/lib/types/action-state";
@@ -17,8 +19,9 @@ import type { LearnerRow } from "@/lib/types/learners";
  * `useTransition` stays in here so `pending` disables both of them, which is
  * what the caller would otherwise have to remember.
  *
- * "View profile" is disabled on both screens for the same reason: there is no
- * `/admin/users/[id]` route.
+ * "View profile" is a link when the caller passes `profileHref` — the faculty
+ * rosters, to the Student profile — and disabled otherwise: admin has no
+ * `/admin/users/[id]` route yet.
  *
  * The faculty roster (Figma 13728:182795) passes neither mutating callback —
  * suspending and removing are admin acts — and asks for "View submissions",
@@ -31,12 +34,15 @@ import type { LearnerRow } from "@/lib/types/learners";
  */
 export function LearnerActionsMenu({
   learner,
+  profileHref,
   onSuspend,
   onDelete,
   removeLabel = "Remove from pathway",
   withSubmissions = false,
 }: {
   learner: LearnerRow;
+  /** Where "View profile" goes; disabled without one. */
+  profileHref?: string;
   onSuspend?: () => Promise<ActionState>;
   onDelete?: () => Promise<ActionState>;
   /** The faculty menu's "View submissions" item. */
@@ -49,17 +55,17 @@ export function LearnerActionsMenu({
   removeLabel?: string;
 }) {
   const { pending, error, run } = useMenuAction();
-  const copy = (text: string) => () => void navigator.clipboard?.writeText(text);
+  const copy = (text: string) => () => copyText(text);
 
   // An absent item is `false` here and filtered out, so the list reads in menu order.
   const offered: (MenuItem | false | undefined)[] = [
-    { key: "profile", label: "View profile", disabled: true },
+    { key: "profile", label: "View profile", href: profileHref, disabled: !profileHref },
     withSubmissions && { key: "submissions", label: "View submissions", disabled: true },
     {
       key: "github",
       label: "Github Link",
       trailingIcon: Copy01,
-      onSelect: copy(`https://github.com/${learner.githubHandle}`),
+      onSelect: copy(githubUrl(learner.githubHandle)),
     },
     {
       key: "discord",

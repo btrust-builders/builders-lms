@@ -81,6 +81,34 @@ pub(crate) async fn cohort_rows(
     .map_err(db_err)?;
 
     let ids: Vec<Uuid> = rows.iter().map(|row| row.id).collect();
+    let mut by_cohort = cohort_faculty_by_cohort(state, &ids).await?;
+
+    Ok(rows
+        .into_iter()
+        .map(|row| CohortResponse {
+            faculty: by_cohort.remove(&row.id).unwrap_or_default(),
+            id: row.id,
+            slug: row.slug,
+            title: row.title,
+            pathway_slug: row.pathway_slug,
+            pathway_title: row.pathway_title,
+            start_date: row.start_date,
+            end_date: row.end_date,
+            status: row.status,
+            capacity: row.capacity,
+            enrolled: row.enrolled,
+            published: row.published,
+            created_at: row.created_at,
+        })
+        .collect())
+}
+
+/// The faculty assigned to each of these cohorts, in the order the cards list
+/// them — the cohort cards' and the faculty Student profile's one query.
+pub(crate) async fn cohort_faculty_by_cohort(
+    state: &AppState,
+    ids: &[Uuid],
+) -> Result<HashMap<Uuid, Vec<CohortFacultyResponse>>, StatusCode> {
     let faculty = sqlx::query!(
         r#"SELECT f.id, f.cohort_id, f.user_id, u.name,
                   lower(regexp_replace(u.name, '\s', '', 'g')) AS "handle!",
@@ -89,7 +117,7 @@ pub(crate) async fn cohort_rows(
              JOIN users u ON u.id = f.user_id
             WHERE f.cohort_id = ANY($1)
          ORDER BY f.added_on, u.name, f.id"#,
-        &ids as &[Uuid],
+        ids,
     )
     .fetch_all(&state.db)
     .await
@@ -110,25 +138,7 @@ pub(crate) async fn cohort_rows(
                 added_on: f.added_on,
             });
     }
-
-    Ok(rows
-        .into_iter()
-        .map(|row| CohortResponse {
-            faculty: by_cohort.remove(&row.id).unwrap_or_default(),
-            id: row.id,
-            slug: row.slug,
-            title: row.title,
-            pathway_slug: row.pathway_slug,
-            pathway_title: row.pathway_title,
-            start_date: row.start_date,
-            end_date: row.end_date,
-            status: row.status,
-            capacity: row.capacity,
-            enrolled: row.enrolled,
-            published: row.published,
-            created_at: row.created_at,
-        })
-        .collect())
+    Ok(by_cohort)
 }
 
 /// The cohorts grid, plus the counts every cohort-count reader shows.

@@ -148,8 +148,9 @@ pub(crate) async fn roster_export(
 }
 
 /// The one roster SELECT. `LIMIT NULL` is no limit, which is what the export
-/// passes.
-async fn roster_rows(
+/// passes. Shared with the faculty Student profile, whose learner row and
+/// homegroup table are roster rows too.
+pub(crate) async fn roster_rows(
     state: &AppState,
     roster: Roster<'_>,
     ids: Option<&[Uuid]>,

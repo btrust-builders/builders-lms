@@ -2,27 +2,22 @@
 
 import { useSelection, type Selection } from "@/components/admin/row-selection-context";
 import { Avatar } from "@/components/ui/avatar";
-import { Badge, type BadgeTone } from "@/components/ui/badge";
+import { Badge } from "@/components/ui/badge";
 import { Flag } from "@/components/ui/flag";
 import { ProgressBar } from "@/components/ui/progress-bar";
 import { Table, TableCell, TableHead, TableHeaderCell, TableRow } from "@/components/ui/table";
-import type { LearnerProgressStatus, LearnerRow } from "@/lib/types/learners";
-
-const STATUS: Record<LearnerProgressStatus, { label: string; tone: BadgeTone }> = {
-  "on-track": { label: "On track", tone: "green" },
-  completed: { label: "Completed", tone: "green" },
-  behind: { label: "Behind", tone: "yellow" },
-  "at-risk": { label: "At risk", tone: "red" },
-  suspended: { label: "Suspended", tone: "gray" },
-};
+import type { LearnerRow } from "@/lib/types/learners";
+import { LEARNER_STATUS } from "@/lib/validation/learner-options";
 
 /**
  * The learners table — Figma 12489:90216 (pathway) and 12489:90473 (cohort).
  *
- * Every roster draws the same seven columns, the same widths and the same
- * status vocabulary. What differs is which actions the row kebab offers
- * (`renderRowMenu`) and whether rows can be ticked: `LearnersTable` for the
- * admin rosters, `ReadOnlyLearnersTable` for the faculty ones.
+ * Every roster draws the same columns, widths and status vocabulary. What
+ * differs is which actions the row kebab offers (`renderRowMenu`), whether
+ * rows can be ticked (`LearnersTable` for the admin rosters,
+ * `ReadOnlyLearnersTable` for the faculty ones), and — on the Student
+ * profile's homegroup only — `compact`, which drops Date enrolled and
+ * Homegroup.
  *
  * `renderRowMenu` is a function crossing into a client component, which cannot
  * be done from a server parent — React rejects it. It works here because the
@@ -57,30 +52,46 @@ export function LearnersTable({
 export function ReadOnlyLearnersTable({
   learners,
   renderRowMenu,
+  compact = false,
 }: {
   learners: readonly LearnerRow[];
   renderRowMenu: (learner: LearnerRow) => React.ReactNode;
+  /**
+   * The Student profile's homegroup table (Figma 13728:182103): user, country,
+   * progress and status only, to fit a 735px card. Same cells, fewer columns.
+   */
+  compact?: boolean;
 }) {
-  return <LearnersTableView learners={learners} selection={null} renderRowMenu={renderRowMenu} />;
+  return (
+    <LearnersTableView
+      learners={learners}
+      selection={null}
+      renderRowMenu={renderRowMenu}
+      compact={compact}
+    />
+  );
 }
 
 function LearnersTableView({
   learners,
   selection,
   renderRowMenu,
+  compact = false,
 }: {
   learners: readonly LearnerRow[];
   selection: Selection | null;
   renderRowMenu: (learner: LearnerRow) => React.ReactNode;
+  compact?: boolean;
 }) {
   return (
     <Table>
+      {/* Compact lets Progress take the width the two dropped columns had. */}
       <colgroup>
         <col className="w-[280px]" />
         <col className="w-[130px]" />
-        <col className="w-[140px]" />
-        <col className="w-[220px]" />
-        <col className="w-[160px]" />
+        {!compact && <col className="w-[140px]" />}
+        <col className={compact ? undefined : "w-[220px]"} />
+        {!compact && <col className="w-[160px]" />}
         <col className="w-[120px]" />
         <col className="w-[61px]" />
       </colgroup>
@@ -101,9 +112,9 @@ function LearnersTableView({
             </span>
           </TableHeaderCell>
           <TableHeaderCell>Country</TableHeaderCell>
-          <TableHeaderCell>Date enrolled</TableHeaderCell>
+          {!compact && <TableHeaderCell>Date enrolled</TableHeaderCell>}
           <TableHeaderCell>Progress</TableHeaderCell>
-          <TableHeaderCell>Homegroup</TableHeaderCell>
+          {!compact && <TableHeaderCell>Homegroup</TableHeaderCell>}
           <TableHeaderCell>Status</TableHeaderCell>
           <TableHeaderCell>
             <span className="sr-only">Actions</span>
@@ -112,7 +123,7 @@ function LearnersTableView({
       </TableHead>
       <tbody>
         {learners.map((learner) => {
-          const status = STATUS[learner.status];
+          const status = LEARNER_STATUS[learner.status];
           return (
             <TableRow key={learner.id}>
               <TableCell>
@@ -139,7 +150,9 @@ function LearnersTableView({
                   {learner.countryName}
                 </span>
               </TableCell>
-              <TableCell className="text-sm text-gray-600">{learner.enrolledOn}</TableCell>
+              {!compact && (
+                <TableCell className="text-sm text-gray-600">{learner.enrolledOn}</TableCell>
+              )}
               <TableCell>
                 <span className="flex items-center gap-3">
                   <ProgressBar
@@ -150,7 +163,9 @@ function LearnersTableView({
                   <span className="shrink-0 text-sm text-gray-600">{learner.progress}%</span>
                 </span>
               </TableCell>
-              <TableCell className="text-sm text-gray-600">{learner.homegroup}</TableCell>
+              {!compact && (
+                <TableCell className="text-sm text-gray-600">{learner.homegroup}</TableCell>
+              )}
               <TableCell>
                 <Badge tone={status.tone}>{status.label}</Badge>
               </TableCell>

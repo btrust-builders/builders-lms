@@ -2,16 +2,19 @@ import "server-only";
 import { cache } from "react";
 import { nullOn404, serverFetch } from "@/lib/api-client";
 import { toCohort, toCohortList, toCohortStats, type CohortList } from "@/lib/api/cohorts";
-import { toLearnerPage } from "@/lib/api/learners";
+import { toLearnerPage, toLearnerRow } from "@/lib/api/learners";
+import { toFacultyPerson } from "@/lib/api/overview";
+import { shortDateLabel } from "@/lib/pathway-display";
 import { getAuthCookie } from "@/lib/auth";
 import type { CohortDetail } from "@/lib/types/cohorts";
 import type { GroupRow } from "@/lib/types/groups";
-import type { LearnerPage } from "@/lib/types/learners";
+import type { LearnerPage, StudentProfile } from "@/lib/types/learners";
 import type {
   CohortDetailResponse,
   CohortGroupResponse,
   CohortListResponse,
   LearnerPageResponse,
+  StudentProfileResponse,
 } from "@builders-lms/api-types";
 
 /**
@@ -81,4 +84,33 @@ export const listMyStudents = cache(async function listMyStudents(
     }),
   );
   return dto ? toLearnerPage(dto) : null;
+});
+
+/**
+ * One of the caller's learners' enrolments, for the Student profile; `null`
+ * when it is not one of theirs (the API's 404, the same as a missing id). The
+ * learner row and the homegroup members map through the roster's own mapper,
+ * and the faculty through the cohort's, so nothing here re-derives a shape.
+ */
+export const getMyStudent = cache(async function getMyStudent(
+  enrolmentId: string,
+): Promise<StudentProfile | null> {
+  const dto = await nullOn404(
+    serverFetch<StudentProfileResponse>(`/faculty/students/${encodeURIComponent(enrolmentId)}`, {
+      token: await getAuthCookie(),
+    }),
+  );
+  if (!dto) return null;
+  return {
+    learner: toLearnerRow(dto.learner),
+    mode: dto.learner.mode,
+    timezone: dto.timezone,
+    joinedOn: shortDateLabel(dto.joinedOn),
+    pathwayTitle: dto.pathwayTitle,
+    cohort: dto.cohort,
+    faculty: dto.faculty.map((f) => toFacultyPerson(f, "cohort-faculty")),
+    canFlag: dto.canFlag,
+    group: dto.group && { ...dto.group, members: dto.group.members.map(toLearnerRow) },
+    flags: dto.flags,
+  };
 });

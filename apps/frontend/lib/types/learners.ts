@@ -10,6 +10,7 @@
 // Imported and re-exported, so every existing importer keeps working while
 // the array the type derives from lives in lib/validation/learner-options.ts
 // with the other closed vocabularies.
+import type { FacultyPerson } from "@/lib/types/faculty";
 import type { LearnerProgressStatus } from "@/lib/validation/learner-options";
 export type { LearnerProgressStatus };
 
@@ -37,4 +38,36 @@ export interface LearnerPage {
   /** The page the SERVER settled on after clamping — see `asPageNumber`. */
   page: number;
   totalPages: number;
+}
+
+/** One flag on an enrolment, newest first on the profile. */
+export interface EnrolmentFlag {
+  id: string;
+  note: string;
+  /** "" once the author's account is gone. */
+  author: string;
+  /** An ISO instant; the label is `relativeAge()`'s. */
+  createdAt: string;
+}
+
+/**
+ * One learner's enrolment as the faculty Student profile draws it (Figma
+ * 13728:181687): their roster row, what onboarding collected, their pathway,
+ * cohort, faculty and homegroup, and the flags on this enrolment.
+ */
+export interface StudentProfile {
+  learner: LearnerRow;
+  /** The engagement mode, for the Program details pill. */
+  mode: string;
+  /** IANA; `null` when never given. */
+  timezone: string | null;
+  /** Display string, as the comp prints it. */
+  joinedOn: string;
+  pathwayTitle: string;
+  cohort: { slug: string; title: string };
+  faculty: FacultyPerson[];
+  /** The API's verdict on Flag at-risk; see `FLAG_BLOCKED_REASONS` for why not. */
+  canFlag: boolean;
+  group: { name: string; capacity: number; members: LearnerRow[] } | null;
+  flags: EnrolmentFlag[];
 }

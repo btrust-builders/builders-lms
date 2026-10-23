@@ -15,6 +15,9 @@ export function firstName(name: string) {
   return name.trim().split(/\s+/)[0] || name;
 }
 
+/** A GitHub handle as the profile URL the row menu and the Student profile copy. */
+export const githubUrl = (handle: string) => `https://github.com/${handle}`;
+
 /**
  * Role label under the name in the sidebar.
  *

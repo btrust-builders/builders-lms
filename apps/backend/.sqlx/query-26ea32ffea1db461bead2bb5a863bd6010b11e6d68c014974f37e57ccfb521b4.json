@@ -1,0 +1,59 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT e.cohort_id AS \"cohort_id!\", e.group_id, u.timezone,\n                  u.created_at AS joined_on, p.title AS pathway_title,\n                  c.slug AS cohort_slug, c.title AS cohort_title\n             FROM enrolments e\n             JOIN users u ON u.id = e.user_id\n             JOIN pathways p ON p.slug = e.pathway_slug\n             JOIN cohorts c ON c.id = e.cohort_id\n            WHERE e.id = $1 AND e.cohort_id = ANY($2)",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "cohort_id!",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "group_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 2,
+        "name": "timezone",
+        "type_info": "Varchar"
+      },
+      {
+        "ordinal": 3,
+        "name": "joined_on",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 4,
+        "name": "pathway_title",
+        "type_info": "Varchar"
+      },
+      {
+        "ordinal": 5,
+        "name": "cohort_slug",
+        "type_info": "Varchar"
+      },
+      {
+        "ordinal": 6,
+        "name": "cohort_title",
+        "type_info": "Varchar"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "UuidArray"
+      ]
+    },
+    "nullable": [
+      true,
+      true,
+      true,
+      false,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "26ea32ffea1db461bead2bb5a863bd6010b11e6d68c014974f37e57ccfb521b4"
+}

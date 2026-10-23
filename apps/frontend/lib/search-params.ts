@@ -79,3 +79,11 @@ export const asPageNumber = (value: string | undefined) => {
   const page = Number(value);
   return Number.isInteger(page) && page >= 1 ? page : 1;
 };
+
+/**
+ * Whether a route segment is a UUID — the shape every id route on the API
+ * takes. Checked before fetching so a malformed id is the page's 404, like a
+ * missing one, rather than the API's 400 surfacing as "could not load".
+ */
+export const isUuid = (value: string) =>
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value);

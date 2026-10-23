@@ -1,0 +1,40 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT f.id, f.note, f.created_at, COALESCE(u.name, '') AS \"author!\"\n             FROM enrolment_flags f\n             LEFT JOIN users u ON u.id = f.author_id\n            WHERE f.enrolment_id = $1\n         ORDER BY f.created_at DESC, f.id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "note",
+        "type_info": "Varchar"
+      },
+      {
+        "ordinal": 2,
+        "name": "created_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 3,
+        "name": "author!",
+        "type_info": "Varchar"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      null
+    ]
+  },
+  "hash": "ba11abc23836e345b217a53d2150b4c5b6a4fc87f9e4d1da4d65543efb24942e"
+}
