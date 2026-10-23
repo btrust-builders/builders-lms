@@ -84,6 +84,9 @@
   --color-green-600: #16a34a;
   --color-green-700: #15803d;
   --color-green-950: #052e16;
+  /* Figma Red/25 — the faculty Student profile's Flag At-Risk card
+     (13728:182668). */
+  --color-red-25: #fff8f8;
   --color-red-50: #fef2f2;
   /* Already referenced by Button's `danger` variant (border-red-300) while
      undeclared, so it was resolving to v4's oklch. Declaring it is a fix. */

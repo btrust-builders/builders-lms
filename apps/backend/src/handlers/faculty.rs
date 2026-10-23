@@ -1,11 +1,13 @@
-//! A faculty member's read-only view of the cohorts they teach, and of the
-//! notices and events posted to everyone.
+//! A faculty member's view of the cohorts they teach and the learners in them,
+//! and of the notices and events posted to everyone. Read-only, with one write:
+//! flagging one of their own learners at-risk.
 //!
 //! Every cohort route here is narrowed to `my_cohort_ids` — the one place the
 //! access rule is written — and then runs the same query the admin route runs,
 //! with that scope passed in. A cohort that exists but is not the caller's
 //! answers 404, exactly as a missing one does, so the routes cannot be used to
-//! probe which slugs exist.
+//! probe which slugs exist. A learner's enrolment goes through `my_enrolment`,
+//! built on the same rule.
 //!
 //! Notices and events are NOT narrowed: faculty read every one, as admin does
 //! (a product decision — staff need to know what learners were told). Their
@@ -19,15 +21,18 @@ use axum::{
 use serde::Deserialize;
 use uuid::Uuid;
 
-use crate::handlers::cohorts::{cohort_detail, cohort_list, cohort_rows};
+use crate::handlers::cohorts::{cohort_detail, cohort_faculty_by_cohort, cohort_list, cohort_rows};
 use crate::handlers::curriculum::db_err;
 use crate::handlers::events::{calendar, event_by_id, CalendarQuery};
 use crate::handlers::groups::group_rows;
-use crate::handlers::learners::{roster_page, LearnerQuery, Roster};
+use crate::handlers::learners::{roster_page, roster_rows, LearnerQuery, Roster};
 use crate::handlers::notices::notice_list;
 use crate::middleware::auth::FacultyUser;
 use crate::models::cohort::{CohortDetailResponse, CohortListResponse, COHORT_FACULTY_ACTIVE};
-use crate::models::enrolment::LearnerPageResponse;
+use crate::models::enrolment::{
+    flag_note, EnrolmentFlagResponse, FlagEnrolmentRequest, LearnerPageResponse,
+    ProfileCohortResponse, ProfileGroupResponse, StudentProfileResponse, UNFLAGGABLE_STATUSES,
+};
 use crate::models::event::{EventCalendarResponse, EventResponse};
 use crate::models::group::CohortGroupResponse;
 use crate::models::notice::NoticeListResponse;
@@ -64,6 +69,42 @@ async fn my_cohort(state: &AppState, me: Uuid, slug: &str) -> Result<Uuid, Statu
         .into_iter()
         .next()
         .ok_or(StatusCode::NOT_FOUND)
+}
+
+/// One of the caller's learners' enrolments, with what the profile reads
+/// beside the roster row — one read of the row, its user, pathway and cohort.
+struct MyEnrolment {
+    cohort_id: Uuid,
+    group_id: Option<Uuid>,
+    timezone: Option<String>,
+    joined_on: chrono::DateTime<chrono::Utc>,
+    pathway_title: String,
+    cohort_slug: String,
+    cohort_title: String,
+}
+
+/// One enrolment in one of the caller's cohorts, or 404 — also when it exists
+/// but is someone else's learner. The access rule for the Student profile and
+/// its flag, written on top of `my_cohort_ids` so it cannot drift from it.
+async fn my_enrolment(state: &AppState, me: Uuid, id: Uuid) -> Result<MyEnrolment, StatusCode> {
+    let mine = my_cohort_ids(state, me, None).await?;
+    sqlx::query_as!(
+        MyEnrolment,
+        r#"SELECT e.cohort_id AS "cohort_id!", e.group_id, u.timezone,
+                  u.created_at AS joined_on, p.title AS pathway_title,
+                  c.slug AS cohort_slug, c.title AS cohort_title
+             FROM enrolments e
+             JOIN users u ON u.id = e.user_id
+             JOIN pathways p ON p.slug = e.pathway_slug
+             JOIN cohorts c ON c.id = e.cohort_id
+            WHERE e.id = $1 AND e.cohort_id = ANY($2)"#,
+        id,
+        &mine,
+    )
+    .fetch_optional(&state.db)
+    .await
+    .map_err(db_err)?
+    .ok_or(StatusCode::NOT_FOUND)
 }
 
 /// The caller's cohorts, with the same counts the admin grid carries.
@@ -159,4 +200,140 @@ pub async fn get_event(
     Path(id): Path<Uuid>,
 ) -> Result<Json<EventResponse>, StatusCode> {
     event_by_id(&state, id).await.map(Json)
+}
+
+/// The Student profile: the learner's roster row, what onboarding collected,
+/// their pathway and cohort, their homegroup and its members, the cohort's
+/// faculty and the flags on this enrolment. Four independent reads once the
+/// scope (and the context with it) is known.
+pub async fn get_my_student(
+    State(state): State<AppState>,
+    me: FacultyUser,
+    Path(id): Path<Uuid>,
+) -> Result<Json<StudentProfileResponse>, StatusCode> {
+    let enrolment = my_enrolment(&state, me.id, id).await?;
+    let cohort = [enrolment.cohort_id];
+
+    let (learner, group, flags, mut faculty) = tokio::try_join!(
+        async {
+            roster_rows(&state, Roster::Cohorts(&cohort), Some(&[id]), None, 0)
+                .await?
+                .into_iter()
+                .next()
+                .ok_or(StatusCode::NOT_FOUND)
+        },
+        profile_group(&state, enrolment.group_id),
+        enrolment_flags(&state, id),
+        cohort_faculty_by_cohort(&state, &cohort),
+    )?;
+
+    Ok(Json(StudentProfileResponse {
+        can_flag: !UNFLAGGABLE_STATUSES.contains(&learner.status.as_str()),
+        learner,
+        timezone: enrolment.timezone,
+        joined_on: enrolment.joined_on,
+        pathway_title: enrolment.pathway_title,
+        cohort: ProfileCohortResponse {
+            slug: enrolment.cohort_slug,
+            title: enrolment.cohort_title,
+        },
+        faculty: faculty.remove(&enrolment.cohort_id).unwrap_or_default(),
+        group,
+        flags,
+    }))
+}
+
+/// The learner's homegroup with its members as roster rows, or `None` when
+/// they have none.
+async fn profile_group(
+    state: &AppState,
+    group_id: Option<Uuid>,
+) -> Result<Option<ProfileGroupResponse>, StatusCode> {
+    let Some(group_id) = group_id else {
+        return Ok(None);
+    };
+    let (group, members) = tokio::try_join!(
+        async {
+            sqlx::query!(
+                "SELECT name, capacity FROM cohort_groups WHERE id = $1",
+                group_id
+            )
+            .fetch_one(&state.db)
+            .await
+            .map_err(db_err)
+        },
+        roster_rows(state, Roster::Group(group_id), None, None, 0),
+    )?;
+    Ok(Some(ProfileGroupResponse {
+        name: group.name,
+        capacity: group.capacity,
+        members,
+    }))
+}
+
+/// One enrolment's flags, newest first, each signed by its author.
+async fn enrolment_flags(
+    state: &AppState,
+    enrolment_id: Uuid,
+) -> Result<Vec<EnrolmentFlagResponse>, StatusCode> {
+    sqlx::query_as!(
+        EnrolmentFlagResponse,
+        r#"SELECT f.id, f.note, f.created_at, COALESCE(u.name, '') AS "author!"
+             FROM enrolment_flags f
+             LEFT JOIN users u ON u.id = f.author_id
+            WHERE f.enrolment_id = $1
+         ORDER BY f.created_at DESC, f.id"#,
+        enrolment_id,
+    )
+    .fetch_all(&state.db)
+    .await
+    .map_err(db_err)
+}
+
+/// Flag one of the caller's learners at-risk: the status and the note, in one
+/// transaction.
+///
+/// 409 for a completed or suspended learner, decided by the UPDATE's WHERE
+/// alone — so an admin completing the learner a moment earlier cannot be
+/// overwritten (the completion CHECK would refuse it anyway).
+pub async fn flag_my_student(
+    State(state): State<AppState>,
+    me: FacultyUser,
+    Path(id): Path<Uuid>,
+    Json(req): Json<FlagEnrolmentRequest>,
+) -> Result<Json<EnrolmentFlagResponse>, StatusCode> {
+    let note = flag_note(&req.note).ok_or(StatusCode::BAD_REQUEST)?;
+    my_enrolment(&state, me.id, id).await?;
+
+    let mut tx = state.db.begin().await.map_err(db_err)?;
+    let updated = sqlx::query!(
+        "UPDATE enrolments SET status = 'at-risk', updated_at = NOW()
+          WHERE id = $1 AND status <> ALL($2)",
+        id,
+        &UNFLAGGABLE_STATUSES[..] as &[&str],
+    )
+    .execute(&mut *tx)
+    .await
+    .map_err(db_err)?;
+    if updated.rows_affected() == 0 {
+        return Err(StatusCode::CONFLICT);
+    }
+
+    let flag = sqlx::query_as!(
+        EnrolmentFlagResponse,
+        r#"INSERT INTO enrolment_flags (enrolment_id, author_id, note)
+                VALUES ($1, $2, $3)
+             RETURNING id, note, created_at,
+                       COALESCE((SELECT name FROM users WHERE id = author_id), '') AS "author!""#,
+        id,
+        me.id,
+        note,
+    )
+    .fetch_one(&mut *tx)
+    .await
+    .map_err(db_err)?;
+    tx.commit().await.map_err(db_err)?;
+
+    tracing::info!(enrolment = %id, flag = %flag.id, "learner flagged at-risk");
+    Ok(Json(flag))
 }

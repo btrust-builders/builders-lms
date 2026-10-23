@@ -1,13 +1,18 @@
-use axum::{routing::get, Router};
+use axum::{
+    routing::{get, post},
+    Router,
+};
 
 use crate::handlers::faculty::{
-    event_calendar, get_event, get_my_cohort, list_my_cohort_groups, list_my_cohort_learners,
-    list_my_cohorts, list_my_students, list_notices,
+    event_calendar, flag_my_student, get_event, get_my_cohort, get_my_student,
+    list_my_cohort_groups, list_my_cohort_learners, list_my_cohorts, list_my_students,
+    list_notices,
 };
 use crate::AppState;
 
-/// The faculty member's own cohorts, and every notice and event — all
-/// read-only. Gated by `routes::faculty_routes`.
+/// The faculty member's own cohorts and learners, and every notice and event —
+/// read-only, except flagging one of their learners at-risk. Gated by
+/// `routes::faculty_routes`.
 ///
 /// Everything sits under `/faculty/…` because the admin router already owns
 /// `/cohorts/…`, `/notices`, `/events/…` and `GET /faculty` (the Create Cohort
@@ -24,6 +29,8 @@ pub fn faculty_routes() -> Router<AppState> {
         )
         .route("/faculty/cohorts/{slug}/groups", get(list_my_cohort_groups))
         .route("/faculty/students", get(list_my_students))
+        .route("/faculty/students/{id}", get(get_my_student))
+        .route("/faculty/students/{id}/flag", post(flag_my_student))
         .route("/faculty/notices", get(list_notices))
         .route("/faculty/events/calendar", get(event_calendar))
         .route("/faculty/events/{id}", get(get_event))
