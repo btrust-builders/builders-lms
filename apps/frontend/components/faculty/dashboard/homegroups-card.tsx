@@ -1,4 +1,4 @@
-import { Folder } from "@/components/icons";
+import { AlertTriangle, Folder } from "@/components/icons";
 import { Avatar } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -19,8 +19,12 @@ type HomegroupSummary = Pick<GroupRow, "slug" | "name" | "memberCount" | "member
  *
  * Initials rather than the comp's photographs, for the reason in avatar.tsx.
  * Manage is drawn and disabled until the faculty Groups page exists.
+ *
+ * `groups: null` is "could not load", kept apart from "none yet" — the
+ * notices cards' rule; a failed read drawn as an empty list would tell a
+ * teacher their cohort has no homegroups.
  */
-export function HomegroupsCard({ groups }: { groups: HomegroupSummary[] }) {
+export function HomegroupsCard({ groups }: { groups: HomegroupSummary[] | null }) {
   return (
     <Card className="flex flex-col gap-4 p-6">
       <CardHeader
@@ -32,7 +36,12 @@ export function HomegroupsCard({ groups }: { groups: HomegroupSummary[] }) {
         }
         divider
       />
-      {groups.length === 0 ? (
+      {groups === null ? (
+        <EmptyState
+          icon={AlertTriangle}
+          message="Could not load homegroups. Refresh to try again."
+        />
+      ) : groups.length === 0 ? (
         <EmptyState icon={Folder} message="No homegroups yet" />
       ) : (
         <ul className="flex flex-col gap-2">

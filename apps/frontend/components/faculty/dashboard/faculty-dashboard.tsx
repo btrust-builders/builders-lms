@@ -46,7 +46,9 @@ export async function FacultyDashboard({ user }: { user: UserResponse }) {
         getMyCohort(featured.slug).catch(() => null),
         listMyCohortGroups(featured.slug).catch(() => null),
       ])
-    : [null, null];
+    : // No featured cohort: a loaded list with none in it has no homegroups to
+      // show; a list that failed has unknown ones — `null`, the card's error.
+      [null, list ? [] : null];
 
   return (
     <FacultyShell
@@ -83,7 +85,7 @@ export async function FacultyDashboard({ user }: { user: UserResponse }) {
               pendingReviews={fixtures.pendingReviews}
             />
             <div className="grid grid-cols-2 items-start gap-4">
-              <HomegroupsCard groups={groups ?? []} />
+              <HomegroupsCard groups={groups} />
               <LeaderboardCard entries={fixtures.leaderboard} />
             </div>
           </div>
