@@ -4,23 +4,24 @@ use axum::{
 };
 
 use crate::handlers::faculty::{
-    event_calendar, flag_my_student, get_event, get_my_cohort, get_my_group, get_my_pathway,
-    get_my_pathway_curriculum, get_my_pathway_overview, get_my_student, list_my_cohort_groups,
-    list_my_cohort_learners, list_my_cohorts, list_my_group_members, list_my_groups,
-    list_my_pathways, list_my_students, list_notices,
+    event_calendar, flag_my_student, get_event, get_my_analytics, get_my_cohort, get_my_group,
+    get_my_pathway, get_my_pathway_curriculum, get_my_pathway_overview, get_my_student,
+    list_my_cohort_groups, list_my_cohort_learners, list_my_cohorts, list_my_group_members,
+    list_my_groups, list_my_pathways, list_my_students, list_notices,
 };
 use crate::AppState;
 
-/// The faculty member's own cohorts, learners, homegroups and pathways (those
-/// their cohorts run), and every notice and event — read-only, except flagging
-/// one of their learners at-risk. Gated by `routes::faculty_routes`.
+/// The faculty member's own cohorts, learners, homegroups, analytics and
+/// pathways (those their cohorts run), and every notice and event — read-only,
+/// except flagging one of their learners at-risk. Gated by
+/// `routes::faculty_routes`.
 ///
 /// Everything sits under `/faculty/…` because the admin router already owns
-/// `/cohorts/…`, `/groups/…`, `/pathways/…`, `/notices`, `/events/…` and
-/// `GET /faculty` (the Create Cohort picker): axum panics at boot on a
-/// duplicate method and path, so the two role sections cannot share a URL.
-/// `/faculty/events/calendar` beside `/faculty/events/{id}` is the admin
-/// router's literal-before-capture shape.
+/// `/cohorts/…`, `/groups/…`, `/pathways/…`, `/analytics/…`, `/notices`,
+/// `/events/…` and `GET /faculty` (the Create Cohort picker): axum panics at
+/// boot on a duplicate method and path, so the two role sections cannot share
+/// a URL. `/faculty/events/calendar` beside `/faculty/events/{id}` is the
+/// admin router's literal-before-capture shape.
 pub fn faculty_routes() -> Router<AppState> {
     Router::new()
         .route("/faculty/cohorts", get(list_my_cohorts))
@@ -46,6 +47,7 @@ pub fn faculty_routes() -> Router<AppState> {
         .route("/faculty/students", get(list_my_students))
         .route("/faculty/students/{id}", get(get_my_student))
         .route("/faculty/students/{id}/flag", post(flag_my_student))
+        .route("/faculty/analytics/overview", get(get_my_analytics))
         .route("/faculty/notices", get(list_notices))
         .route("/faculty/events/calendar", get(event_calendar))
         .route("/faculty/events/{id}", get(get_event))

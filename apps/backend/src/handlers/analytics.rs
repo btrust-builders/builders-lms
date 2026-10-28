@@ -4,6 +4,7 @@ use axum::{
     Json,
 };
 use serde::Deserialize;
+use uuid::Uuid;
 
 use crate::handlers::curriculum::db_err;
 use crate::handlers::learners::{roster_page, Roster};
@@ -29,14 +30,24 @@ pub struct ModeAnalyticsQuery {
 }
 
 /// The Overview tab, every figure counted from `enrolments`.
-///
-/// Four independent reads, run concurrently. What is NOT here is deliberate:
-/// nothing records learner activity, scores, attendance or check-ins, so the
-/// page says "Not tracked yet" for those rather than this inventing them.
 pub async fn analytics_overview(
     State(state): State<AppState>,
     _admin: AdminUser,
 ) -> Result<Json<AnalyticsOverviewResponse>, StatusCode> {
+    analytics_figures(&state, None, None).await.map(Json)
+}
+
+/// The overview's figures over every enrolment, or — the faculty Analytics
+/// scope — those in `within_cohorts`, and in `group` when one is given.
+///
+/// Four independent reads, run concurrently. What is NOT here is deliberate:
+/// nothing records learner activity, scores, attendance or check-ins, so the
+/// page says "Not tracked yet" for those rather than this inventing them.
+pub(crate) async fn analytics_figures(
+    state: &AppState,
+    within_cohorts: Option<&[Uuid]>,
+    group: Option<Uuid>,
+) -> Result<AnalyticsOverviewResponse, StatusCode> {
     let (totals, pathway_progress, months, at_risk) = tokio::try_join!(
         sqlx::query!(
             r#"SELECT count(*) AS "total!",
@@ -49,12 +60,16 @@ pub async fn analytics_overview(
                       count(*) FILTER (WHERE progress >= $4 AND progress < $3) AS "passing!",
                       count(*) FILTER (WHERE progress < $4) AS "support!",
                       count(*) FILTER (WHERE status = ANY($5)) AS "at_risk!"
-                 FROM enrolments"#,
+                 FROM enrolments
+                WHERE ($6::uuid[] IS NULL OR cohort_id = ANY($6))
+                  AND ($7::uuid IS NULL OR group_id = $7)"#,
             MODE_LIVE_COHORT,
             MODE_SELF_PACED,
             PROGRESS_OUTSTANDING,
             PROGRESS_PASSING,
             &DROPOUT_RISK_STATUSES as &[&str],
+            within_cohorts,
+            group,
         )
         .fetch_one(&state.db),
         sqlx::query_as!(
@@ -62,12 +77,17 @@ pub async fn analytics_overview(
             r#"SELECT p.slug, p.title, round(avg(e.progress))::int AS "percent!"
                  FROM enrolments e
                  JOIN pathways p ON p.slug = e.pathway_slug
+                WHERE ($1::uuid[] IS NULL OR e.cohort_id = ANY($1))
+                  AND ($2::uuid IS NULL OR e.group_id = $2)
              GROUP BY p.slug, p.title
              ORDER BY p.title, p.slug"#,
+            within_cohorts,
+            group,
         )
         .fetch_all(&state.db),
         // Every month of the window, oldest first, so an empty month is a
-        // zero rather than a missing bar.
+        // zero rather than a missing bar — the scope sits in the join for the
+        // same reason.
         sqlx::query_as!(
             EnrolmentMonthResponse,
             r#"SELECT to_char(m.month, 'YYYY-MM') AS "month!",
@@ -78,12 +98,17 @@ pub async fn analytics_overview(
                           date_trunc('month', current_date),
                           interval '1 month'
                       ) AS m(month)
-                 LEFT JOIN enrolments e ON date_trunc('month', e.enrolled_on) = m.month
+                 LEFT JOIN enrolments e
+                        ON date_trunc('month', e.enrolled_on) = m.month
+                       AND ($4::uuid[] IS NULL OR e.cohort_id = ANY($4))
+                       AND ($5::uuid IS NULL OR e.group_id = $5)
              GROUP BY m.month
              ORDER BY m.month"#,
             ENROLMENT_MONTHS,
             MODE_LIVE_COHORT,
             MODE_SELF_PACED,
+            within_cohorts,
+            group,
         )
         .fetch_all(&state.db),
         sqlx::query_as!(
@@ -93,16 +118,20 @@ pub async fn analytics_overview(
                JOIN users u ON u.id = e.user_id
                JOIN pathways p ON p.slug = e.pathway_slug
               WHERE e.status = ANY($1)
+                AND ($3::uuid[] IS NULL OR e.cohort_id = ANY($3))
+                AND ($4::uuid IS NULL OR e.group_id = $4)
            ORDER BY e.progress, e.id
               LIMIT $2",
             &DROPOUT_RISK_STATUSES as &[&str],
             AT_RISK_LIST,
+            within_cohorts,
+            group,
         )
         .fetch_all(&state.db),
     )
     .map_err(db_err)?;
 
-    Ok(Json(AnalyticsOverviewResponse {
+    Ok(AnalyticsOverviewResponse {
         total_enrolments: totals.total as i32,
         live_learners: totals.live as i32,
         self_paced_learners: totals.self_paced as i32,
@@ -118,7 +147,7 @@ pub async fn analytics_overview(
         at_risk,
         pathway_progress,
         enrolments_by_month: months,
-    }))
+    })
 }
 
 /// One engagement mode's tab: its figures, and a page of its learners from

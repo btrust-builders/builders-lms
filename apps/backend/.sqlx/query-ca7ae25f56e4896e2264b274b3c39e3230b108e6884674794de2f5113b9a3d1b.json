@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT count(*) AS \"total!\",\n                      count(*) FILTER (WHERE mode = $1) AS \"live!\",\n                      count(*) FILTER (WHERE mode = $2) AS \"self_paced!\",\n                      count(*) FILTER (WHERE status <> 'suspended') AS \"active!\",\n                      count(*) FILTER (WHERE status = 'completed') AS \"completed!\",\n                      COALESCE(round(avg(progress)), 0)::int AS \"average_progress!\",\n                      count(*) FILTER (WHERE progress >= $3) AS \"outstanding!\",\n                      count(*) FILTER (WHERE progress >= $4 AND progress < $3) AS \"passing!\",\n                      count(*) FILTER (WHERE progress < $4) AS \"support!\",\n                      count(*) FILTER (WHERE status = ANY($5)) AS \"at_risk!\"\n                 FROM enrolments",
+  "query": "SELECT count(*) AS \"total!\",\n                      count(*) FILTER (WHERE mode = $1) AS \"live!\",\n                      count(*) FILTER (WHERE mode = $2) AS \"self_paced!\",\n                      count(*) FILTER (WHERE status <> 'suspended') AS \"active!\",\n                      count(*) FILTER (WHERE status = 'completed') AS \"completed!\",\n                      COALESCE(round(avg(progress)), 0)::int AS \"average_progress!\",\n                      count(*) FILTER (WHERE progress >= $3) AS \"outstanding!\",\n                      count(*) FILTER (WHERE progress >= $4 AND progress < $3) AS \"passing!\",\n                      count(*) FILTER (WHERE progress < $4) AS \"support!\",\n                      count(*) FILTER (WHERE status = ANY($5)) AS \"at_risk!\"\n                 FROM enrolments\n                WHERE ($6::uuid[] IS NULL OR cohort_id = ANY($6))\n                  AND ($7::uuid IS NULL OR group_id = $7)",
   "describe": {
     "columns": [
       {
@@ -60,7 +60,9 @@
         "Text",
         "Int4",
         "Int4",
-        "TextArray"
+        "TextArray",
+        "UuidArray",
+        "Uuid"
       ]
     },
     "nullable": [
@@ -76,5 +78,5 @@
       null
     ]
   },
-  "hash": "85e4aca718215c42deddbd996b6b2bf99e2ff990c8e3cbd0469ff902e57c717d"
+  "hash": "ca7ae25f56e4896e2264b274b3c39e3230b108e6884674794de2f5113b9a3d1b"
 }

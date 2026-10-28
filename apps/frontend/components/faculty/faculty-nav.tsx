@@ -61,7 +61,7 @@ export const FACULTY_NAV: NavGroup[] = [
           </Suspense>
         ),
       },
-      { label: "Analytics", icon: PieChart02 },
+      { label: "Analytics", icon: PieChart02, href: "/dashboard/analytics" },
       { label: "Community", icon: CoinsHand, badge: UPCOMING },
       { label: "Resources", icon: BookClosed, badge: UPCOMING },
     ],

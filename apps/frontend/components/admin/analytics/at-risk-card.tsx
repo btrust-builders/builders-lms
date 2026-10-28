@@ -1,6 +1,6 @@
 import { AlertTriangle, ArrowRight } from "@/components/icons";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { Button, ButtonLink } from "@/components/ui/button";
 import { Card, CardHeader } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import type { RiskLearner } from "@/lib/types/analytics";
@@ -20,11 +20,21 @@ import type { RiskLearner } from "@/lib/types/analytics";
  * Every row is "High" and no other severity exists anywhere in the band, so
  * it is a constant label until the designer defines a scale.
  *
- * The row arrow is drawn and disabled: there is no `/admin/users/[id]` route
- * and no learner-detail frame anywhere on the board. Session 4 disabled
- * "View profile" for the same missing screen.
+ * The row arrow is drawn and disabled on admin: there is no
+ * `/admin/users/[id]` route and no learner-detail frame anywhere on the board.
+ * Session 4 disabled "View profile" for the same missing screen. `hrefFor`
+ * (the faculty Analytics page) makes it a link to the learner's profile — the
+ * row's `id` is the enrolment id the profile route takes.
  */
-export function AtRiskCard({ learners, total }: { learners: RiskLearner[]; total: number }) {
+export function AtRiskCard({
+  learners,
+  total,
+  hrefFor,
+}: {
+  learners: RiskLearner[];
+  total: number;
+  hrefFor?: (id: string) => string;
+}) {
   return (
     <Card className="flex flex-col gap-6 px-6 py-8 shadow-xs">
       <CardHeader
@@ -53,18 +63,22 @@ export function AtRiskCard({ learners, total }: { learners: RiskLearner[]; total
               <Badge tone="red" className="shrink-0">
                 High
               </Badge>
-              <Button
-                variant="ghost"
-                size="icon-sm"
-                disabled
-                aria-label={`Open ${learner.name}'s profile`}
-              >
-                <ArrowRight className="size-5" />
-              </Button>
+              <ProfileArrow name={learner.name} href={hrefFor?.(learner.id)} />
             </li>
           ))}
         </ul>
       )}
     </Card>
   );
+}
+
+/** The row's arrow: a link to the profile when there is one, else drawn disabled. */
+function ProfileArrow({ name, href }: { name: string; href?: string }) {
+  const arrow = {
+    variant: "ghost",
+    size: "icon-sm",
+    "aria-label": `Open ${name}'s profile`,
+    children: <ArrowRight className="size-5" />,
+  } as const;
+  return href ? <ButtonLink href={href} {...arrow} /> : <Button disabled {...arrow} />;
 }

@@ -4,7 +4,7 @@ import { FacultyLearnersCard } from "@/components/faculty/cohort/faculty-learner
 import { TeachingTeamCard } from "@/components/faculty/cohort/teaching-team-card";
 import { FacultyShell } from "@/components/faculty/faculty-shell";
 import { GroupTitle } from "@/components/faculty/group/group-title";
-import { AlertTriangle, Plus } from "@/components/icons";
+import { AlertTriangle, Link01, Plus } from "@/components/icons";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -94,6 +94,7 @@ export default async function FacultyGroupPage({
         <ExternalLinksCard
           title="Linked Channels"
           action={<CardAction icon={Plus} label="Add" />}
+          empty={<EmptyState icon={Link01} message="No Discord channel linked" />}
           links={
             group.discordChannel
               ? [
