@@ -85,7 +85,7 @@ export async function FacultyDashboard({ user }: { user: UserResponse }) {
               pendingReviews={fixtures.pendingReviews}
             />
             <div className="grid grid-cols-2 items-start gap-4">
-              <HomegroupsCard groups={groups} />
+              <HomegroupsCard groups={groups} cohortSlug={featured?.slug} />
               <LeaderboardCard entries={fixtures.leaderboard} />
             </div>
           </div>

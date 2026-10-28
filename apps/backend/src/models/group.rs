@@ -48,6 +48,9 @@ pub struct CohortGroupResponse {
     pub capacity: i32,
     pub discord_channel: Option<String>,
     pub member_count: i32,
+    /// The members' mean `progress`, rounded; 0 for an empty group — the
+    /// faculty card's "Group progress".
+    pub average_progress: i32,
     pub members: Vec<GroupMemberRefResponse>,
     pub created_at: DateTime<Utc>,
 }

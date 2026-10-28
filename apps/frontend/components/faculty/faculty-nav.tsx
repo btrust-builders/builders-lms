@@ -20,8 +20,8 @@ import { listNotices } from "@/lib/api/notices";
  * The faculty item list for `AppSidebar` — Figma "LMS Navigation" as instanced
  * on the faculty frames (13728:147420, variant Faculty).
  *
- * Dashboard, Cohorts, My Students, Pathways and Notices & Events are real
- * routes; the other faculty sections are drawn but inert until their pages
+ * Dashboard, Cohorts, My Students, Pathways, Groups and Notices & Events are
+ * real routes; the other faculty sections are drawn but inert until their pages
  * exist (see AppSidebar).
  */
 
@@ -44,7 +44,7 @@ export const FACULTY_NAV: NavGroup[] = [
       { label: "Submissions", icon: FileAttachment02 },
       { label: "Live Sessions", icon: VideoRecorder },
       { label: "Pathways", icon: BookOpen01, href: "/dashboard/pathways" },
-      { label: "Groups", icon: Folder },
+      { label: "Groups", icon: Folder, href: "/dashboard/groups" },
       { label: "Messages", icon: MessageTextSquare02 },
     ],
   },

@@ -1,15 +1,20 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT name, capacity FROM cohort_groups WHERE id = $1",
+  "query": "SELECT slug, name, capacity FROM cohort_groups WHERE id = $1",
   "describe": {
     "columns": [
       {
         "ordinal": 0,
-        "name": "name",
+        "name": "slug",
         "type_info": "Varchar"
       },
       {
         "ordinal": 1,
+        "name": "name",
+        "type_info": "Varchar"
+      },
+      {
+        "ordinal": 2,
         "name": "capacity",
         "type_info": "Int4"
       }
@@ -21,8 +26,9 @@
     },
     "nullable": [
       false,
+      false,
       false
     ]
   },
-  "hash": "aa4715943000a40eed63656ad1a63f3513930616ce0ebebcd126395c00b66032"
+  "hash": "c42483188342f35b35648b4db0f2b9a389e7cb52e7580ba0f122840c9ad6fe59"
 }

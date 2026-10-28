@@ -51,15 +51,20 @@ pub(crate) enum Roster<'a> {
     /// Every enrolment in any of these cohorts — one cohort's roster, or a
     /// faculty member's My Students across the cohorts they teach.
     Cohorts(&'a [Uuid]),
+    /// The enrolments in these cohorts that are in no homegroup — the faculty
+    /// Homegroups page's Unassigned learners.
+    Ungrouped(&'a [Uuid]),
 }
 
-/// A roster as the queries' optional filters: exactly one is set.
+/// A roster as the queries' optional filters: each variant sets the ones it
+/// needs, and an unset filter matches everything.
 #[derive(Default)]
 struct RosterFilters<'a> {
     pathway: Option<&'a str>,
     group: Option<Uuid>,
     mode: Option<&'a str>,
     cohorts: Option<&'a [Uuid]>,
+    ungrouped: bool,
 }
 
 impl<'a> Roster<'a> {
@@ -79,6 +84,11 @@ impl<'a> Roster<'a> {
             },
             Roster::Cohorts(ids) => RosterFilters {
                 cohorts: Some(ids),
+                ..Default::default()
+            },
+            Roster::Ungrouped(ids) => RosterFilters {
+                cohorts: Some(ids),
+                ungrouped: true,
                 ..Default::default()
             },
         }
@@ -102,11 +112,13 @@ pub(crate) async fn roster_page(
             WHERE ($1::text IS NULL OR pathway_slug = $1)
               AND ($2::uuid[] IS NULL OR cohort_id = ANY($2))
               AND ($3::uuid IS NULL OR group_id = $3)
-              AND ($4::text IS NULL OR mode = $4)"#,
+              AND ($4::text IS NULL OR mode = $4)
+              AND (NOT $5 OR group_id IS NULL)"#,
         f.pathway,
         f.cohorts,
         f.group,
         f.mode,
+        f.ungrouped,
     )
     .fetch_one(&state.db)
     .await
@@ -174,6 +186,7 @@ pub(crate) async fn roster_rows(
               AND ($3::uuid IS NULL OR e.group_id = $3)
               AND ($4::text IS NULL OR e.mode = $4)
               AND ($5::uuid[] IS NULL OR e.id = ANY($5))
+              AND (NOT $8 OR e.group_id IS NULL)
          ORDER BY e.enrolled_on DESC, e.id
             LIMIT $6 OFFSET $7"#,
         f.pathway,
@@ -183,6 +196,7 @@ pub(crate) async fn roster_rows(
         ids,
         limit,
         offset,
+        f.ungrouped,
     )
     .fetch_all(&state.db)
     .await

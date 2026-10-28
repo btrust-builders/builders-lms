@@ -135,7 +135,7 @@ export default async function FacultyCohortPage({
             <TeachingTeamCard faculty={cohort.faculty} />
           </div>
           <div className="flex min-w-0 flex-col gap-6">
-            <HomegroupsCard groups={groups} />
+            <HomegroupsCard groups={groups} cohortSlug={cohort.slug} />
             <NotTrackedCard title="Cohort Health" icon={UsersCheck} />
           </div>
         </div>

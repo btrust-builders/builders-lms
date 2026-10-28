@@ -26,6 +26,7 @@ export function FacultyLearnersCard({
   hrefFor,
   filter,
   emptyMessage,
+  badge,
 }: {
   title: string;
   assignLabel: string;
@@ -36,13 +37,15 @@ export function FacultyLearnersCard({
   /** Rendered beside the search field — My Students' cohort filter. */
   filter?: React.ReactNode;
   emptyMessage: string;
+  /** Beside the title; the roster's total by default. A group shows members over seats. */
+  badge?: React.ReactNode;
 }) {
   return (
     <Card className="overflow-hidden">
       <div className="flex flex-col gap-4 px-6 pt-6">
         <CardHeader
           title={title}
-          badge={<Badge>{roster.total.toLocaleString("en-US")}</Badge>}
+          badge={badge ?? <Badge>{roster.total.toLocaleString("en-US")}</Badge>}
           actions={
             <>
               <Button variant="secondary" size="sm" disabled>

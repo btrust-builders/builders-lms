@@ -44,6 +44,8 @@ export interface GroupRow extends Group {
   pathwaySlug: string;
   pathwayTitle: string;
   memberCount: number;
+  /** The members' mean progress, 0–100 — the faculty card's "Group progress". */
+  averageProgress: number;
   members: GroupMemberRef[];
 }
 

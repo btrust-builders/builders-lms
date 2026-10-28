@@ -131,6 +131,8 @@ pub struct FlagEnrolmentRequest {
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
 pub struct ProfileGroupResponse {
+    /// The faculty Homegroups page's key, so the profile can link to it.
+    pub slug: String,
     pub name: String,
     pub capacity: i32,
     pub members: Vec<LearnerResponse>,

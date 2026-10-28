@@ -13,4 +13,9 @@ export type CohortGroupResponse = { id: string, slug: string, name: string, coho
 /**
  * For suspend, which goes through the pathway's enrolment endpoint.
  */
-pathwaySlug: string, pathwayTitle: string, capacity: number, discordChannel: string | null, memberCount: number, members: Array<GroupMemberRefResponse>, createdAt: string, };
+pathwaySlug: string, pathwayTitle: string, capacity: number, discordChannel: string | null, memberCount: number, 
+/**
+ * The members' mean `progress`, rounded; 0 for an empty group — the
+ * faculty card's "Group progress".
+ */
+averageProgress: number, members: Array<GroupMemberRefResponse>, createdAt: string, };

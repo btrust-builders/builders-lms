@@ -36,6 +36,7 @@ struct GroupRow {
     capacity: i32,
     discord_channel: Option<String>,
     member_count: i32,
+    average_progress: i32,
     created_at: chrono::DateTime<chrono::Utc>,
 }
 
@@ -52,12 +53,15 @@ pub(crate) async fn group_rows(
         r#"SELECT g.id, g.slug, g.name, g.cohort_id, c.slug AS cohort_slug,
                   c.title AS cohort_title, c.pathway_slug, p.title AS pathway_title,
                   g.capacity, g.discord_channel,
-                  (SELECT count(*) FROM enrolments e WHERE e.group_id = g.id)::int
-                      AS "member_count!",
+                  m.member_count AS "member_count!", m.average_progress AS "average_progress!",
                   g.created_at
              FROM cohort_groups g
              JOIN cohorts c ON c.id = g.cohort_id
              JOIN pathways p ON p.slug = c.pathway_slug
+            CROSS JOIN LATERAL (
+                  SELECT count(*)::int AS member_count,
+                         COALESCE(round(avg(e.progress)), 0)::int AS average_progress
+                    FROM enrolments e WHERE e.group_id = g.id) m
             WHERE ($1::text IS NULL OR g.slug = $1)
               AND ($2::uuid[] IS NULL OR g.cohort_id = ANY($2))
          ORDER BY g.created_at DESC, c.created_at DESC, g.name, g.id"#,
@@ -111,6 +115,7 @@ pub(crate) async fn group_rows(
             capacity: row.capacity,
             discord_channel: row.discord_channel,
             member_count: row.member_count,
+            average_progress: row.average_progress,
             created_at: row.created_at,
         })
         .collect())
@@ -146,7 +151,7 @@ pub async fn list_group_members(
     Path(slug): Path<String>,
     Query(query): Query<LearnerQuery>,
 ) -> Result<Json<LearnerPageResponse>, StatusCode> {
-    let group_id = group_id(&state, &slug).await?;
+    let group_id = group_id(&state, &slug, None).await?;
     roster_page(&state, Roster::Group(group_id), query.page)
         .await
         .map(Json)
@@ -439,7 +444,7 @@ pub async fn remove_group_members(
     Path(slug): Path<String>,
     Json(req): Json<DeleteEnrolmentsRequest>,
 ) -> Result<StatusCode, StatusCode> {
-    let group_id = group_id(&state, &slug).await?;
+    let group_id = group_id(&state, &slug, None).await?;
     sqlx::query!(
         "UPDATE enrolments SET group_id = NULL, updated_at = NOW()
           WHERE group_id = $1 AND id = ANY($2)",
@@ -475,11 +480,21 @@ pub async fn list_cohort_learner_options(
     Ok(Json(options))
 }
 
-/// A group's id by slug, or 404.
-async fn group_id(state: &AppState, slug: &str) -> Result<Uuid, StatusCode> {
-    sqlx::query_scalar!("SELECT id FROM cohort_groups WHERE slug = $1", slug)
-        .fetch_optional(&state.db)
-        .await
-        .map_err(db_err)?
-        .ok_or(StatusCode::NOT_FOUND)
+/// A group's id by slug, or 404. `within_cohorts` narrows to the groups of
+/// those cohorts, as in `group_rows`.
+pub(crate) async fn group_id(
+    state: &AppState,
+    slug: &str,
+    within_cohorts: Option<&[Uuid]>,
+) -> Result<Uuid, StatusCode> {
+    sqlx::query_scalar!(
+        "SELECT id FROM cohort_groups
+          WHERE slug = $1 AND ($2::uuid[] IS NULL OR cohort_id = ANY($2))",
+        slug,
+        within_cohorts,
+    )
+    .fetch_optional(&state.db)
+    .await
+    .map_err(db_err)?
+    .ok_or(StatusCode::NOT_FOUND)
 }
