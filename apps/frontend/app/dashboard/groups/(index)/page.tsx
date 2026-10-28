@@ -16,6 +16,9 @@ import { requireFaculty } from "@/lib/session";
 
 export const metadata = { title: "Homegroups" };
 
+const TITLE = "Homegroups";
+const DESCRIPTION = "Small groups inside your cohorts — membership and channels";
+
 /**
  * The faculty Homegroups page — Figma 13728:149384, from `GET /faculty/groups`:
  * the homegroups of the cohorts this faculty member teaches (Active
@@ -23,7 +26,9 @@ export const metadata = { title: "Homegroups" };
  *
  * `?cohort=` picks a tab, narrowed against the caller's own cohorts (an
  * unknown slug falls back to All); the grid is filtered here, as on the admin
- * index, and the Unassigned learners table follows the same tab. Read-only:
+ * index, and the Unassigned learners table follows the same tab. Without the
+ * cohort list the tab cannot be told, so the page says so rather than show
+ * All over a table the API has narrowed to the requested cohort. Read-only:
  * Auto-generate, Create Group, Assign selected and the row-level assigns are
  * drawn disabled — changing a group is an admin act.
  */
@@ -41,7 +46,19 @@ export default async function FacultyGroupsPage({ searchParams }: { searchParams
     listGroups("faculty").catch(() => null),
     listMyStudentsOrAll(requested || undefined, page, { unassigned: true }),
   ]);
-  const cohorts = cohortList?.cohorts ?? [];
+  if (!cohortList) {
+    return (
+      <FacultyShell pathname="/dashboard/groups" title={TITLE} description={DESCRIPTION}>
+        <Card className="p-6">
+          <EmptyState
+            icon={AlertTriangle}
+            message="Could not load your cohorts. Refresh to try again."
+          />
+        </Card>
+      </FacultyShell>
+    );
+  }
+  const { cohorts } = cohortList;
   const cohort = cohorts.find((c) => c.slug === requested) ?? null;
   const groups = cohort ? allGroups?.filter((g) => g.cohortSlug === cohort.slug) : allGroups;
 
@@ -53,11 +70,7 @@ export default async function FacultyGroupsPage({ searchParams }: { searchParams
   ];
 
   return (
-    <FacultyShell
-      pathname="/dashboard/groups"
-      title="Homegroups"
-      description="Small groups inside your cohorts — membership and channels"
-    >
+    <FacultyShell pathname="/dashboard/groups" title={TITLE} description={DESCRIPTION}>
       <Card>
         <div className="flex flex-col gap-4 px-6 pt-6">
           <CardHeader
