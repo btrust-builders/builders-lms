@@ -1,18 +1,21 @@
 import "server-only";
 import { cache } from "react";
 import { nullOn404, serverFetch } from "@/lib/api-client";
+import { toProgramOverview } from "@/lib/api/analytics";
 import { toCohort, toCohortList, toCohortStats, type CohortList } from "@/lib/api/cohorts";
 import { toLearnerPage, toLearnerRow } from "@/lib/api/learners";
 import { toFacultyPerson } from "@/lib/api/overview";
 import { toPathway, toPathwayWithCounts, type PathwayWithCounts } from "@/lib/api/pathways";
 import { shortDateLabel } from "@/lib/pathway-display";
 import { getAuthCookie } from "@/lib/auth";
+import type { ProgramOverview } from "@/lib/types/analytics";
 import type { CohortDetail, CohortRef } from "@/lib/types/cohorts";
 import type { FacultyPerson } from "@/lib/types/faculty";
 import type { GroupRow } from "@/lib/types/groups";
 import type { LearnerPage, StudentProfile } from "@/lib/types/learners";
 import type { MyPathway } from "@/lib/types/pathways";
 import type {
+  AnalyticsOverviewResponse,
   CohortDetailResponse,
   CohortGroupResponse,
   CohortListResponse,
@@ -115,6 +118,28 @@ export async function listMyStudentsOrAll(
   const all = await listMyStudents(undefined, page, pathway, unassigned).catch(() => undefined);
   return { roster: all ?? undefined };
 }
+
+/**
+ * The Analytics overview over the caller's cohorts' enrolments, narrowed by
+ * `cohort` and `group` (slugs). `null` when either is not theirs — a group
+ * outside the chosen cohort included. Throws `ApiError` otherwise.
+ */
+export const getMyAnalytics = cache(async function getMyAnalytics(
+  cohort?: string,
+  group?: string,
+): Promise<ProgramOverview | null> {
+  const params = new URLSearchParams();
+  if (cohort) params.set("cohort", cohort);
+  if (group) params.set("group", group);
+  const qs = params.toString();
+  const dto = await nullOn404(
+    serverFetch<AnalyticsOverviewResponse>(
+      qs ? `/faculty/analytics/overview?${qs}` : "/faculty/analytics/overview",
+      { token: await getAuthCookie() },
+    ),
+  );
+  return dto ? toProgramOverview(dto) : null;
+});
 
 /**
  * One of the caller's learners' enrolments, for the Student profile; `null`

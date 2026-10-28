@@ -20,11 +20,8 @@ import type {
  * the page says "Not tracked yet" rather than inventing it.
  */
 
-/** Throws `ApiError`; the page gives each tab its own fallback. */
-export const getAnalyticsOverview = cache(async function getAnalyticsOverview(): Promise<ProgramOverview> {
-  const dto = await serverFetch<AnalyticsOverviewResponse>("/analytics/overview", {
-    token: await getAuthCookie(),
-  });
+/** The overview response as the cards draw it — the admin page's and the faculty one's. */
+export function toProgramOverview(dto: AnalyticsOverviewResponse): ProgramOverview {
   const graded = dto.totalEnrolments;
   return {
     totalEnrolments: dto.totalEnrolments,
@@ -48,6 +45,14 @@ export const getAnalyticsOverview = cache(async function getAnalyticsOverview():
     })),
     enrolmentsByMonth: dto.enrolmentsByMonth,
   };
+}
+
+/** Throws `ApiError`; the page gives each tab its own fallback. */
+export const getAnalyticsOverview = cache(async function getAnalyticsOverview(): Promise<ProgramOverview> {
+  const dto = await serverFetch<AnalyticsOverviewResponse>("/analytics/overview", {
+    token: await getAuthCookie(),
+  });
+  return toProgramOverview(dto);
 });
 
 export interface ModeAnalytics {

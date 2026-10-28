@@ -25,6 +25,7 @@ use axum::{
 use serde::Deserialize;
 use uuid::Uuid;
 
+use crate::handlers::analytics::analytics_figures;
 use crate::handlers::cohorts::{cohort_detail, cohort_faculty_by_cohort, cohort_list, cohort_rows};
 use crate::handlers::curriculum::{curriculum_weeks, db_err};
 use crate::handlers::events::{calendar, event_by_id, CalendarQuery};
@@ -34,6 +35,7 @@ use crate::handlers::notices::notice_list;
 use crate::handlers::overview::{pathway_overview, OverviewQuery};
 use crate::handlers::pathways::pathway_detail;
 use crate::middleware::auth::FacultyUser;
+use crate::models::analytics::AnalyticsOverviewResponse;
 use crate::models::cohort::{
     CohortDetailResponse, CohortFacultyResponse, CohortListResponse, COHORT_FACULTY_ACTIVE,
 };
@@ -106,6 +108,22 @@ async fn my_cohort_ids(
 ) -> Result<Vec<Uuid>, StatusCode> {
     let cohorts = my_cohorts(state, me, slug, pathway).await?;
     Ok(cohorts.into_iter().map(|cohort| cohort.id).collect())
+}
+
+/// `my_cohort_ids` for a list filter: a `slug` or `pathway` that leaves none
+/// of the caller's cohorts — someone else's, or not on that pathway — is a 404;
+/// no filter over no cohorts is an empty scope.
+async fn my_filtered_cohort_ids(
+    state: &AppState,
+    me: Uuid,
+    slug: Option<&str>,
+    pathway: Option<&str>,
+) -> Result<Vec<Uuid>, StatusCode> {
+    let cohorts = my_cohort_ids(state, me, slug, pathway).await?;
+    if cohorts.is_empty() && (slug.is_some() || pathway.is_some()) {
+        return Err(StatusCode::NOT_FOUND);
+    }
+    Ok(cohorts)
 }
 
 /// One of the caller's cohorts by slug, or 404 — also when it exists but is
@@ -263,17 +281,47 @@ pub async fn list_my_students(
     me: FacultyUser,
     Query(query): Query<StudentsQuery>,
 ) -> Result<Json<LearnerPageResponse>, StatusCode> {
-    let (cohort, pathway) = (query.cohort.as_deref(), query.pathway.as_deref());
-    let cohorts = my_cohort_ids(&state, me.id, cohort, pathway).await?;
-    if cohorts.is_empty() && (cohort.is_some() || pathway.is_some()) {
-        return Err(StatusCode::NOT_FOUND);
-    }
+    let cohorts = my_filtered_cohort_ids(
+        &state,
+        me.id,
+        query.cohort.as_deref(),
+        query.pathway.as_deref(),
+    )
+    .await?;
     let roster = if query.unassigned {
         Roster::Ungrouped(&cohorts)
     } else {
         Roster::Cohorts(&cohorts)
     };
     roster_page(&state, roster, query.page).await.map(Json)
+}
+
+/// `?cohort=<slug>&group=<slug>` on the faculty Analytics page; both optional.
+#[derive(Debug, Deserialize)]
+pub struct AnalyticsQuery {
+    #[serde(default)]
+    pub cohort: Option<String>,
+    #[serde(default)]
+    pub group: Option<String>,
+}
+
+/// The admin overview's figures over the caller's cohorts' enrolments,
+/// narrowed to one cohort and/or one homegroup. A cohort that is not theirs,
+/// or a homegroup outside the (narrowed) cohorts, is a 404 like a missing one.
+/// Cohort enrolments are all live, so the self-paced counts are always 0.
+pub async fn get_my_analytics(
+    State(state): State<AppState>,
+    me: FacultyUser,
+    Query(query): Query<AnalyticsQuery>,
+) -> Result<Json<AnalyticsOverviewResponse>, StatusCode> {
+    let cohorts = my_filtered_cohort_ids(&state, me.id, query.cohort.as_deref(), None).await?;
+    let group = match query.group.as_deref() {
+        Some(slug) => Some(group_id(&state, slug, Some(&cohorts)).await?),
+        None => None,
+    };
+    analytics_figures(&state, Some(&cohorts), group)
+        .await
+        .map(Json)
 }
 
 /// The caller's cohorts on one pathway, or 404 — also when the pathway exists

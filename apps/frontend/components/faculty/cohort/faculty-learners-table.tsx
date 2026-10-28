@@ -2,6 +2,7 @@
 
 import { LearnerActionsMenu } from "@/components/admin/learner-actions-menu";
 import { ReadOnlyLearnersTable } from "@/components/admin/learners-table";
+import { facultyStudentHref } from "@/lib/learner-display";
 import type { LearnerRow } from "@/lib/types/learners";
 
 /**
@@ -27,7 +28,7 @@ export function FacultyLearnersTable({
       renderRowMenu={(learner) => (
         <LearnerActionsMenu
           learner={learner}
-          profileHref={`/dashboard/students/${learner.id}`}
+          profileHref={facultyStudentHref(learner.id)}
           withSubmissions
         />
       )}

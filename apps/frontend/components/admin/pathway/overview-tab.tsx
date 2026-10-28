@@ -133,25 +133,31 @@ export function ObjectivesCard({ objectives }: { objectives: readonly string[] }
 /**
  * `action` is the header control: admin's live Add menu, or the faculty view's
  * disabled Add. `title` is the faculty comp's "Linked Channels".
+ * `empty` replaces the "create one" empty state — a homegroup's one channel
+ * is not a list of links to add to, and the header already has Add.
  */
 export function ExternalLinksCard({
   links,
   action,
   title = "External Links",
+  empty = (
+    <EmptyState
+      icon={Link01}
+      message="No External links created"
+      action={<CardAction icon={Plus} label="Add links" />}
+    />
+  ),
 }: {
   links: PathwayOverview["externalLinks"];
   action: React.ReactNode;
   title?: string;
+  empty?: React.ReactNode;
 }) {
   return (
     <Card className="flex flex-col gap-4 p-6">
       <CardHeader title={title} actions={action} />
       {links.length === 0 ? (
-        <EmptyState
-          icon={Link01}
-          message="No External links created"
-          action={<CardAction icon={Plus} label="Add links" />}
-        />
+        empty
       ) : (
         <ul className="flex flex-col gap-3">
           {links.map((link) => (

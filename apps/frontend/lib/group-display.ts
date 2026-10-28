@@ -39,3 +39,13 @@ export function facultyGroupHref(slug: string, page = 1) {
   const base = `/dashboard/groups/${encodeURIComponent(slug)}`;
   return page > 1 ? `${base}?page=${page}` : base;
 }
+
+/**
+ * A group's name in a list, with its cohort when the list spans cohorts —
+ * every cohort has a "Homegroup A", so the name alone is ambiguous there.
+ */
+export function groupLabeller(groups: readonly { cohortId: string }[]) {
+  const spans = new Set(groups.map((g) => g.cohortId)).size > 1;
+  return (g: { name: string; cohortTitle: string }) =>
+    spans ? `${g.name} · ${g.cohortTitle}` : g.name;
+}

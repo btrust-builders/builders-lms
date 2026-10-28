@@ -23,15 +23,28 @@ export function CohortFilterForm({
       {Object.entries(hidden).map(([name, v]) => (
         <input key={name} type="hidden" name={name} value={v} />
       ))}
-      <FilterSelect
-        name="cohort"
-        label="Filter by cohort"
-        options={[
-          { value: "", label: "All cohorts" },
-          ...cohorts.map((c) => ({ value: c.slug, label: c.title })),
-        ]}
-        value={value ?? ""}
-      />
+      <CohortFilterSelect cohorts={cohorts} value={value} />
     </form>
+  );
+}
+
+/** The select alone, for a form that filters on more than the cohort. */
+export function CohortFilterSelect({
+  cohorts,
+  value,
+}: {
+  cohorts: readonly CohortRef[];
+  value: string | undefined;
+}) {
+  return (
+    <FilterSelect
+      name="cohort"
+      label="Filter by cohort"
+      options={[
+        { value: "", label: "All cohorts" },
+        ...cohorts.map((c) => ({ value: c.slug, label: c.title })),
+      ]}
+      value={value ?? ""}
+    />
   );
 }
