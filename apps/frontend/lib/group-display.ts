@@ -24,3 +24,18 @@ export function groupFillLabel(memberCount: number, capacity: number) {
 
 export const groupFillTone = (memberCount: number, capacity: number) =>
   GROUP_FILL_TONES[groupFill(memberCount, capacity)];
+
+/** The faculty Homegroups page, on a cohort's tab and a page of Unassigned learners. */
+export function facultyGroupsHref(cohort?: string, page = 1) {
+  const params = new URLSearchParams();
+  if (cohort) params.set("cohort", cohort);
+  if (page > 1) params.set("page", String(page));
+  const qs = params.toString();
+  return qs ? `/dashboard/groups?${qs}` : "/dashboard/groups";
+}
+
+/** One homegroup's faculty page, on a page of its roster. */
+export function facultyGroupHref(slug: string, page = 1) {
+  const base = `/dashboard/groups/${encodeURIComponent(slug)}`;
+  return page > 1 ? `${base}?page=${page}` : base;
+}

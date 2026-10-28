@@ -75,17 +75,20 @@ export const listMyCohortGroups = cache(async function listMyCohortGroups(
 
 /**
  * My Students: every learner across the caller's cohorts, or one cohort's,
- * and/or those on one pathway (its Roster tab). `null` when the filter leaves
+ * and/or those on one pathway (its Roster tab), or only those in no homegroup
+ * (`unassigned`). `null` when the filter leaves
  * none of the caller's cohorts — someone else's, or not on that pathway.
  */
 export const listMyStudents = cache(async function listMyStudents(
   cohort: string | undefined,
   page: number,
   pathway?: string,
+  unassigned = false,
 ): Promise<LearnerPage | null> {
   const query = new URLSearchParams({ page: String(page) });
   if (cohort) query.set("cohort", cohort);
   if (pathway) query.set("pathway", pathway);
+  if (unassigned) query.set("unassigned", "true");
   const dto = await nullOn404(
     serverFetch<LearnerPageResponse>(`/faculty/students?${query}`, {
       token: await getAuthCookie(),
@@ -99,15 +102,17 @@ export const listMyStudents = cache(async function listMyStudents(
  * `cohort` that is not one of the caller's (the API's 404) falls back to all
  * of them rather than a 404 page — only that fallback costs a second request.
  * `cohort` is what was applied; `roster` is `undefined` when the read failed.
+ * The narrowing filters are named here; `listMyStudents` stays positional, as
+ * `cache` keys on argument identity.
  */
 export async function listMyStudentsOrAll(
   cohort: string | undefined,
   page: number,
-  pathway?: string,
+  { pathway, unassigned = false }: { pathway?: string; unassigned?: boolean } = {},
 ): Promise<{ cohort?: string; roster?: LearnerPage }> {
-  const narrowed = await listMyStudents(cohort, page, pathway).catch(() => undefined);
+  const narrowed = await listMyStudents(cohort, page, pathway, unassigned).catch(() => undefined);
   if (narrowed !== null || !cohort) return { cohort, roster: narrowed ?? undefined };
-  const all = await listMyStudents(undefined, page, pathway).catch(() => undefined);
+  const all = await listMyStudents(undefined, page, pathway, unassigned).catch(() => undefined);
   return { roster: all ?? undefined };
 }
 

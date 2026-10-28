@@ -28,7 +28,7 @@ use uuid::Uuid;
 use crate::handlers::cohorts::{cohort_detail, cohort_faculty_by_cohort, cohort_list, cohort_rows};
 use crate::handlers::curriculum::{curriculum_weeks, db_err};
 use crate::handlers::events::{calendar, event_by_id, CalendarQuery};
-use crate::handlers::groups::group_rows;
+use crate::handlers::groups::{group_id, group_rows};
 use crate::handlers::learners::{roster_page, roster_rows, LearnerQuery, Roster};
 use crate::handlers::notices::notice_list;
 use crate::handlers::overview::{pathway_overview, OverviewQuery};
@@ -197,21 +197,67 @@ pub async fn list_my_cohort_groups(
     group_rows(&state, None, Some(&[id])).await.map(Json)
 }
 
-/// `?cohort=<slug>&pathway=<slug>&page=` on My Students and a pathway's Roster.
+/// Every homegroup of the caller's cohorts — the faculty Homegroups page,
+/// which filters by its cohort tab as the admin index does.
+pub async fn list_my_groups(
+    State(state): State<AppState>,
+    me: FacultyUser,
+) -> Result<Json<Vec<CohortGroupResponse>>, StatusCode> {
+    let mine = my_cohort_ids(&state, me.id, None, None).await?;
+    group_rows(&state, None, Some(&mine)).await.map(Json)
+}
+
+/// One of the caller's homegroups, for its detail page — 404 also when it
+/// exists but is in someone else's cohort (the slug and scope in one query).
+pub async fn get_my_group(
+    State(state): State<AppState>,
+    me: FacultyUser,
+    Path(slug): Path<String>,
+) -> Result<Json<CohortGroupResponse>, StatusCode> {
+    let mine = my_cohort_ids(&state, me.id, None, None).await?;
+    group_rows(&state, Some(&slug), Some(&mine))
+        .await?
+        .into_iter()
+        .next()
+        .map(Json)
+        .ok_or(StatusCode::NOT_FOUND)
+}
+
+/// A page of one of the caller's homegroups' members — the same scope as
+/// `get_my_group`, resolving only the id.
+pub async fn list_my_group_members(
+    State(state): State<AppState>,
+    me: FacultyUser,
+    Path(slug): Path<String>,
+    Query(query): Query<LearnerQuery>,
+) -> Result<Json<LearnerPageResponse>, StatusCode> {
+    let mine = my_cohort_ids(&state, me.id, None, None).await?;
+    let group = group_id(&state, &slug, Some(&mine)).await?;
+    roster_page(&state, Roster::Group(group), query.page)
+        .await
+        .map(Json)
+}
+
+/// `?cohort=<slug>&pathway=<slug>&unassigned=true&page=` on My Students, a
+/// pathway's Roster and the Homegroups page's Unassigned learners.
 #[derive(Debug, Deserialize)]
 pub struct StudentsQuery {
     #[serde(default)]
     pub cohort: Option<String>,
     #[serde(default)]
     pub pathway: Option<String>,
+    /// Only learners in no homegroup.
+    #[serde(default)]
+    pub unassigned: bool,
     #[serde(default)]
     pub page: Option<i64>,
 }
 
 /// My Students: every learner across the caller's cohorts, narrowed to one of
 /// them by `?cohort=` and/or to those on one pathway by `?pathway=` (the
-/// pathway's Roster tab). A filter that leaves none of the caller's cohorts —
-/// someone else's, unknown, or a cohort on another pathway — is the 404.
+/// pathway's Roster tab), and to those in no homegroup by `?unassigned=true`.
+/// A filter that leaves none of the caller's cohorts — someone else's,
+/// unknown, or a cohort on another pathway — is the 404.
 pub async fn list_my_students(
     State(state): State<AppState>,
     me: FacultyUser,
@@ -222,9 +268,12 @@ pub async fn list_my_students(
     if cohorts.is_empty() && (cohort.is_some() || pathway.is_some()) {
         return Err(StatusCode::NOT_FOUND);
     }
-    roster_page(&state, Roster::Cohorts(&cohorts), query.page)
-        .await
-        .map(Json)
+    let roster = if query.unassigned {
+        Roster::Ungrouped(&cohorts)
+    } else {
+        Roster::Cohorts(&cohorts)
+    };
+    roster_page(&state, roster, query.page).await.map(Json)
 }
 
 /// The caller's cohorts on one pathway, or 404 — also when the pathway exists
@@ -464,7 +513,7 @@ async fn profile_group(
     // Optional: a group deleted since `my_enrolment` read its id (the FK sets
     // `group_id` NULL) is the unassigned state, not a 500.
     let Some(group) = sqlx::query!(
-        "SELECT name, capacity FROM cohort_groups WHERE id = $1",
+        "SELECT slug, name, capacity FROM cohort_groups WHERE id = $1",
         group_id
     )
     .fetch_optional(&state.db)
@@ -475,6 +524,7 @@ async fn profile_group(
     };
     let members = roster_rows(state, Roster::Group(group_id), None, None, 0).await?;
     Ok(Some(ProfileGroupResponse {
+        slug: group.slug,
         name: group.name,
         capacity: group.capacity,
         members,

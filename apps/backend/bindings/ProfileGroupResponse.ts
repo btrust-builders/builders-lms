@@ -5,4 +5,8 @@ import type { LearnerResponse } from "./LearnerResponse";
  * The learner's homegroup on the profile: its name, its seats and its members
  * as roster rows (the comp's "Homegroup A · 3/5 members" table).
  */
-export type ProfileGroupResponse = { name: string, capacity: number, members: Array<LearnerResponse>, };
+export type ProfileGroupResponse = { 
+/**
+ * The faculty Homegroups page's key, so the profile can link to it.
+ */
+slug: string, name: string, capacity: number, members: Array<LearnerResponse>, };

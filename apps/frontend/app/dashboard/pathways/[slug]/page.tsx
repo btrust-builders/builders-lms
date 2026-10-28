@@ -77,7 +77,7 @@ export default async function FacultyPathwayPage({
     tab === "overview" ? getOverview(slug, requested, "faculty").catch(() => null) : null,
     tab === "curriculum" ? getCurriculum(slug, "faculty").catch(() => null) : null,
     tab === "roster" && requested === "live-cohort"
-      ? listMyStudentsOrAll(requestedCohort, page, slug)
+      ? listMyStudentsOrAll(requestedCohort, page, { pathway: slug })
       : null,
   ]);
 
@@ -94,7 +94,7 @@ export default async function FacultyPathwayPage({
   const mode = pathway.modes.includes(requested) ? requested : pathway.modes[0];
   const roster =
     tab === "roster" && mode === "live-cohort"
-      ? (liveRoster ?? (await listMyStudentsOrAll(requestedCohort, page, slug)))
+      ? (liveRoster ?? (await listMyStudentsOrAll(requestedCohort, page, { pathway: slug })))
       : null;
 
   const href = (next: {

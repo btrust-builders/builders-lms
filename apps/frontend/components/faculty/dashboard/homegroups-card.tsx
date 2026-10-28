@@ -1,9 +1,11 @@
+import Link from "next/link";
 import { AlertTriangle, Folder } from "@/components/icons";
 import { Avatar } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { ButtonLink } from "@/components/ui/button";
 import { Card, CardHeader } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
+import { facultyGroupHref, facultyGroupsHref } from "@/lib/group-display";
 import type { GroupRow } from "@/lib/types/groups";
 
 /** What the card draws of a group. */
@@ -18,21 +20,29 @@ type HomegroupSummary = Pick<GroupRow, "slug" | "name" | "memberCount" | "member
  * those shown, from `memberCount` — the comp's "+6" is 15 less nine faces.
  *
  * Initials rather than the comp's photographs, for the reason in avatar.tsx.
- * Manage is drawn and disabled until the faculty Groups page exists.
+ * Manage opens the faculty Homegroups page on this cohort's tab, and each
+ * group's name opens that group.
  *
  * `groups: null` is "could not load", kept apart from "none yet" — the
  * notices cards' rule; a failed read drawn as an empty list would tell a
  * teacher their cohort has no homegroups.
  */
-export function HomegroupsCard({ groups }: { groups: HomegroupSummary[] | null }) {
+export function HomegroupsCard({
+  groups,
+  cohortSlug,
+}: {
+  groups: HomegroupSummary[] | null;
+  /** The cohort these groups belong to — Manage's tab on the Homegroups page. */
+  cohortSlug?: string;
+}) {
   return (
     <Card className="flex flex-col gap-4 p-6">
       <CardHeader
         title="Homegroups"
         actions={
-          <Button variant="link" size="inline" disabled>
+          <ButtonLink href={facultyGroupsHref(cohortSlug)} variant="link" size="inline">
             Manage
-          </Button>
+          </ButtonLink>
         }
         divider
       />
@@ -53,7 +63,12 @@ export function HomegroupsCard({ groups }: { groups: HomegroupSummary[] | null }
                 className="flex flex-col gap-1 rounded-xl border border-gray-100 bg-gray-50 p-4"
               >
                 <div className="flex items-center justify-between gap-3">
-                  <p className="text-sm font-medium text-gray-900">{group.name}</p>
+                  <Link
+                    href={facultyGroupHref(group.slug)}
+                    className="text-sm font-medium text-gray-900 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-secondary-500"
+                  >
+                    {group.name}
+                  </Link>
                   <Badge>{group.memberCount}</Badge>
                 </div>
                 <div className="flex items-center gap-1">

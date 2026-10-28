@@ -70,6 +70,6 @@ export interface StudentProfile {
   faculty: FacultyPerson[];
   /** The API's verdict on Flag at-risk; see `FLAG_BLOCKED_REASONS` for why not. */
   canFlag: boolean;
-  group: { name: string; capacity: number; members: LearnerRow[] } | null;
+  group: { slug: string; name: string; capacity: number; members: LearnerRow[] } | null;
   flags: EnrolmentFlag[];
 }
