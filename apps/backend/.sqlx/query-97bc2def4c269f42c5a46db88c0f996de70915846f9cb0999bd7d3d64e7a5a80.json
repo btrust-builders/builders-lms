@@ -1,0 +1,42 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT s.status, s.attempt, a.max_attempts,\n                  COALESCE((SELECT array_agg(c.id ORDER BY c.position)\n                              FROM assignment_criteria c\n                             WHERE c.assignment_id = s.assignment_id), '{}')\n                      AS \"criteria!\"\n             FROM submissions s\n             JOIN assignments a ON a.id = s.assignment_id\n             JOIN enrolments e ON e.id = s.enrolment_id\n             JOIN cohort_faculty f\n               ON f.cohort_id = e.cohort_id AND f.user_id = $2 AND f.status = $3\n            WHERE s.id = $1\n              FOR UPDATE OF s\n              FOR SHARE OF e, f",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "status",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 1,
+        "name": "attempt",
+        "type_info": "Int2"
+      },
+      {
+        "ordinal": 2,
+        "name": "max_attempts",
+        "type_info": "Int2"
+      },
+      {
+        "ordinal": 3,
+        "name": "criteria!",
+        "type_info": "UuidArray"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Text"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      null
+    ]
+  },
+  "hash": "97bc2def4c269f42c5a46db88c0f996de70915846f9cb0999bd7d3d64e7a5a80"
+}

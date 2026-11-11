@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO submission_links (submission_id, position, label, url)\n                  SELECT $1, (t.ord - 1)::int, t.label, t.url\n                    FROM unnest($2::text[], $3::text[]) WITH ORDINALITY AS t(label, url, ord)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "TextArray",
+        "TextArray"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "53d5dbe1bacfb56e6e23977203ffd256808ae2fd5e04223675dd3bdfb2e84185"
+}

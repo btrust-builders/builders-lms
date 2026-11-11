@@ -242,6 +242,24 @@ pub(crate) fn parse_id_list(raw: Option<&str>) -> Result<Vec<Uuid>, StatusCode> 
     }
 }
 
+/// An optional query filter over a closed vocabulary: absent or blank is no
+/// filter, a member is that member, anything else a 400 — so a typo is
+/// refused rather than read as "match nothing".
+pub(crate) fn optional_vocab(
+    raw: Option<&str>,
+    allowed: &[&'static str],
+) -> Result<Option<&'static str>, StatusCode> {
+    match raw.map(str::trim) {
+        None | Some("") => Ok(None),
+        Some(raw) => allowed
+            .iter()
+            .find(|&&value| value == raw)
+            .copied()
+            .map(Some)
+            .ok_or(StatusCode::BAD_REQUEST),
+    }
+}
+
 pub async fn update_enrolment(
     State(state): State<AppState>,
     _admin: AdminUser,

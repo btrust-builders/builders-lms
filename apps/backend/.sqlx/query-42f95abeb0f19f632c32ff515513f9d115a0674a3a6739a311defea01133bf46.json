@@ -1,0 +1,29 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT e.id AS enrolment_id, u.name\n               FROM enrolments e\n               JOIN users u ON u.id = e.user_id\n              WHERE e.id = $1 AND e.cohort_id = ANY($2)",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "enrolment_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "name",
+        "type_info": "Varchar"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "UuidArray"
+      ]
+    },
+    "nullable": [
+      false,
+      false
+    ]
+  },
+  "hash": "42f95abeb0f19f632c32ff515513f9d115a0674a3a6739a311defea01133bf46"
+}

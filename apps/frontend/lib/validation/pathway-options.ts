@@ -77,9 +77,14 @@ export const PATHWAY_TAB_LABELS: Record<PathwayTab, string> = {
 /**
  * Narrow an untrusted string to a member of a closed list, falling back rather
  * than rendering nothing. Used for `?mode=`/`?tab=` and for re-reading a draft
- * out of sessionStorage, which is a string typed by nobody.
+ * out of sessionStorage, which is a string typed by nobody. A `fallback` of
+ * `undefined` makes it an optional filter (`?status=`).
  */
-export function oneOf<T extends string>(value: unknown, allowed: readonly T[], fallback: T): T {
+export function oneOf<T extends string, F extends T | undefined = T>(
+  value: unknown,
+  allowed: readonly T[],
+  fallback: F,
+): T | F {
   return allowed.includes(value as T) ? (value as T) : fallback;
 }
 

@@ -1,0 +1,77 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT s.id, u.name, u.email, COALESCE(u.country, '') AS \"country_code!\",\n                  a.title AS assignment_title, w.number AS \"week_number!\",\n                  a.submission_type, s.submitted_at, s.status\n             FROM submissions s\n             JOIN assignments a ON a.id = s.assignment_id\n             JOIN pathway_week_numbers w ON w.id = a.week_id\n             JOIN enrolments e ON e.id = s.enrolment_id\n             JOIN users u ON u.id = e.user_id\n            WHERE e.cohort_id = ANY($1)\n              AND ($2::text IS NULL OR s.status = $2)\n              AND ($3::uuid IS NULL OR s.enrolment_id = $3)\n              AND ($4::text IS NULL OR u.name ILIKE $4 OR u.email ILIKE $4\n                   OR a.title ILIKE $4)\n         ORDER BY s.status <> $5,\n                  CASE WHEN $6 THEN s.submitted_at END,\n                  s.submitted_at DESC, s.id\n            LIMIT $7 OFFSET $8",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "name",
+        "type_info": "Varchar"
+      },
+      {
+        "ordinal": 2,
+        "name": "email",
+        "type_info": "Varchar"
+      },
+      {
+        "ordinal": 3,
+        "name": "country_code!",
+        "type_info": "Varchar"
+      },
+      {
+        "ordinal": 4,
+        "name": "assignment_title",
+        "type_info": "Varchar"
+      },
+      {
+        "ordinal": 5,
+        "name": "week_number!",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 6,
+        "name": "submission_type",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 7,
+        "name": "submitted_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 8,
+        "name": "status",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "UuidArray",
+        "Text",
+        "Uuid",
+        "Text",
+        "Text",
+        "Bool",
+        "Int8",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      null,
+      false,
+      true,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "187db345c37c3496c04688d67b8f1a89d14a56785e183e5d96428e661f64cf88"
+}

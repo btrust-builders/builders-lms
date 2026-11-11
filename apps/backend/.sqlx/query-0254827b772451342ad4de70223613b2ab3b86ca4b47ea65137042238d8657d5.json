@@ -1,0 +1,41 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "WITH latest AS (\n               SELECT DISTINCT ON (assignment_id) id, assignment_id\n                 FROM submissions\n                WHERE enrolment_id = $1\n             ORDER BY assignment_id, attempt DESC)\n           SELECT w.number AS \"week_number!\", a.title,\n                  CASE WHEN count(c.id) > 0 AND count(sc.score) = count(c.id)\n                       THEN sum(sc.score)::int END AS total,\n                  (count(c.id) * $2::int)::int AS \"max!\"\n             FROM latest l\n             JOIN assignments a ON a.id = l.assignment_id\n             JOIN pathway_week_numbers w ON w.id = a.week_id\n             LEFT JOIN assignment_criteria c ON c.assignment_id = a.id\n             LEFT JOIN submission_scores sc\n               ON sc.submission_id = l.id AND sc.criterion_id = c.id\n         GROUP BY a.id, w.number\n         ORDER BY w.number, a.due_offset_days, a.title, a.id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "week_number!",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 1,
+        "name": "title",
+        "type_info": "Varchar"
+      },
+      {
+        "ordinal": 2,
+        "name": "total",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 3,
+        "name": "max!",
+        "type_info": "Int4"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Int4"
+      ]
+    },
+    "nullable": [
+      true,
+      false,
+      null,
+      null
+    ]
+  },
+  "hash": "0254827b772451342ad4de70223613b2ab3b86ca4b47ea65137042238d8657d5"
+}

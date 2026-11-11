@@ -30,6 +30,39 @@ const MONTH_SHORT = new Intl.DateTimeFormat("en-US", { month: "short", timeZone:
 /** "2026-06-24" -> "Jun" — an analytics axis tick, an event's date tile. */
 export const shortMonth = (iso: string) => MONTH_SHORT.format(utc(iso));
 
+/** "12 Jun" — a notice's age past a week, a submission's day, a due date. */
+export const DAY_MONTH = new Intl.DateTimeFormat("en-GB", {
+  day: "numeric",
+  month: "short",
+  timeZone: "UTC",
+});
+
+/** "09:14" — the time half of an instant that names its zone ("…, 09:14 UTC"). */
+export const TIME_24H = new Intl.DateTimeFormat("en-GB", {
+  hour: "2-digit",
+  minute: "2-digit",
+  hourCycle: "h23",
+  timeZone: "UTC",
+});
+
+/**
+ * The time from `iso` to `now` in its largest whole unit — 45 minutes, 5
+ * hours, 4 days — never negative (a future instant, or an unparseable one, is
+ * 0 minutes). The one bucketing behind `relativeAge`'s "2 days ago" and the
+ * Pending tile's "Oldest waiting 4 days"; each words it its own way.
+ */
+export function elapsed(
+  iso: string,
+  now: Date,
+): { count: number; unit: "minute" | "hour" | "day" } {
+  const ms = now.getTime() - new Date(iso).getTime();
+  const minutes = Number.isFinite(ms) ? Math.max(0, Math.floor(ms / 60_000)) : 0;
+  if (minutes < 60) return { count: minutes, unit: "minute" };
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return { count: hours, unit: "hour" };
+  return { count: Math.floor(hours / 24), unit: "day" };
+}
+
 /**
  * "16:00" or "16:00:00" -> `{ time: "4:00", meridiem: "PM" }`. Pure string
  * work; no Date, so no timezone.

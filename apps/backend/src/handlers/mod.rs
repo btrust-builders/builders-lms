@@ -14,4 +14,5 @@ pub mod overview;
 pub mod pagination;
 pub mod pathway_covers;
 pub mod pathways;
+pub mod submissions;
 pub mod users;

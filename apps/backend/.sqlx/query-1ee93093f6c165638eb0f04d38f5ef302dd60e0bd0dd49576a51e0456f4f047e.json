@@ -1,0 +1,29 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO assignment_criteria (assignment_id, position, label)\n                    SELECT $1, (t.ord - 1)::int, t.label\n                      FROM unnest($2::text[]) WITH ORDINALITY AS t(label, ord)\n                 RETURNING id, position",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "position",
+        "type_info": "Int4"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "TextArray"
+      ]
+    },
+    "nullable": [
+      false,
+      false
+    ]
+  },
+  "hash": "1ee93093f6c165638eb0f04d38f5ef302dd60e0bd0dd49576a51e0456f4f047e"
+}

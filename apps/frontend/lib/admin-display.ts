@@ -3,6 +3,8 @@
  * nothing here talks to the API.
  */
 
+import { plural } from "@/lib/analytics-display";
+import { DAY_MONTH, elapsed, TIME_24H } from "@/lib/date";
 import { USER_ROLE_LABELS, type UserRole } from "@/lib/validation/admin-options";
 import {
   ENGAGEMENT_MODE_LABELS,
@@ -100,34 +102,27 @@ export function todayLabel(now: Date = new Date()) {
  * before these were real instants.
  */
 export function relativeAge(iso: string, now: Date = new Date()) {
-  const then = new Date(iso);
-  const seconds = Math.floor((now.getTime() - then.getTime()) / 1000);
-  if (!Number.isFinite(seconds) || seconds < 60) return "just now";
-  const minutes = Math.floor(seconds / 60);
-  if (minutes < 60) return `${minutes} minute${minutes === 1 ? "" : "s"} ago`;
-  const hours = Math.floor(minutes / 60);
-  if (hours < 24) return `${hours} hour${hours === 1 ? "" : "s"} ago`;
-  const days = Math.floor(hours / 24);
-  if (days <= 7) return `${days} day${days === 1 ? "" : "s"} ago`;
-  return SHORT_DATE.format(then);
+  const age = ageOf(iso, now);
+  return age.kind === "relative" ? age.phrase : age.label;
 }
 
-const SHORT_DATE = new Intl.DateTimeFormat("en-GB", {
-  day: "numeric",
-  month: "short",
-  timeZone: "UTC",
-});
+/**
+ * `relativeAge`, with which of its two forms it took — so a sentence can say
+ * "by Ada 2 days ago" but "by Ada on 12 Jun" without parsing the label back.
+ */
+export function ageOf(
+  iso: string,
+  now: Date = new Date(),
+): { kind: "relative"; phrase: string } | { kind: "date"; label: string } {
+  const { count, unit } = elapsed(iso, now);
+  if (count === 0 && unit === "minute") return { kind: "relative", phrase: "just now" };
+  if (unit === "day" && count > 7) return { kind: "date", label: DAY_MONTH.format(new Date(iso)) };
+  return { kind: "relative", phrase: `${plural(count, unit)} ago` };
+}
 
 const SENT_DAY = new Intl.DateTimeFormat("en-GB", {
   day: "numeric",
   month: "long",
-  timeZone: "UTC",
-});
-
-const SENT_TIME = new Intl.DateTimeFormat("en-GB", {
-  hour: "2-digit",
-  minute: "2-digit",
-  hourCycle: "h23",
   timeZone: "UTC",
 });
 
@@ -138,5 +133,5 @@ const SENT_TIME = new Intl.DateTimeFormat("en-GB", {
  */
 export function sentLabel(iso: string) {
   const at = new Date(iso);
-  return `${SENT_DAY.format(at)}, ${SENT_TIME.format(at)} UTC`;
+  return `${SENT_DAY.format(at)}, ${TIME_24H.format(at)} UTC`;
 }

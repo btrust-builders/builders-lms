@@ -1,0 +1,138 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT s.enrolment_id, s.attempt, s.body, s.submitted_at, s.status,\n                  s.reviewed_at,\n                  CASE WHEN s.reviewed_at IS NOT NULL THEN COALESCE(r.name, '') END\n                      AS reviewer_name,\n                  a.id AS assignment_id, a.title, a.prompt, a.submission_type,\n                  a.max_attempts, c.start_date + a.due_offset_days AS \"due_on!\",\n                  w.number AS \"week_number!\",\n                  e.cohort_id AS \"cohort_id!\", c.slug AS cohort_slug,\n                  c.title AS cohort_title, p.title AS pathway_title,\n                  g.slug AS \"group_slug?\", g.name AS \"group_name?\"\n             FROM submissions s\n             JOIN assignments a ON a.id = s.assignment_id\n             JOIN pathway_week_numbers w ON w.id = a.week_id\n             JOIN enrolments e ON e.id = s.enrolment_id\n             JOIN cohort_faculty f\n               ON f.cohort_id = e.cohort_id AND f.user_id = $2 AND f.status = $3\n             JOIN cohorts c ON c.id = e.cohort_id\n             JOIN pathways p ON p.slug = e.pathway_slug\n             LEFT JOIN cohort_groups g ON g.id = e.group_id\n             LEFT JOIN users r ON r.id = s.reviewed_by\n            WHERE s.id = $1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "enrolment_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "attempt",
+        "type_info": "Int2"
+      },
+      {
+        "ordinal": 2,
+        "name": "body",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 3,
+        "name": "submitted_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 4,
+        "name": "status",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 5,
+        "name": "reviewed_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 6,
+        "name": "reviewer_name",
+        "type_info": "Varchar"
+      },
+      {
+        "ordinal": 7,
+        "name": "assignment_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 8,
+        "name": "title",
+        "type_info": "Varchar"
+      },
+      {
+        "ordinal": 9,
+        "name": "prompt",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 10,
+        "name": "submission_type",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 11,
+        "name": "max_attempts",
+        "type_info": "Int2"
+      },
+      {
+        "ordinal": 12,
+        "name": "due_on!",
+        "type_info": "Date"
+      },
+      {
+        "ordinal": 13,
+        "name": "week_number!",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 14,
+        "name": "cohort_id!",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 15,
+        "name": "cohort_slug",
+        "type_info": "Varchar"
+      },
+      {
+        "ordinal": 16,
+        "name": "cohort_title",
+        "type_info": "Varchar"
+      },
+      {
+        "ordinal": 17,
+        "name": "pathway_title",
+        "type_info": "Varchar"
+      },
+      {
+        "ordinal": 18,
+        "name": "group_slug?",
+        "type_info": "Varchar"
+      },
+      {
+        "ordinal": 19,
+        "name": "group_name?",
+        "type_info": "Varchar"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Text"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      true,
+      null,
+      false,
+      false,
+      false,
+      false,
+      false,
+      null,
+      true,
+      true,
+      false,
+      false,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "a29929e150a8e7ec5d431d14e78200d32327eaa8cd22ee4526e09c30dfe8ddec"
+}

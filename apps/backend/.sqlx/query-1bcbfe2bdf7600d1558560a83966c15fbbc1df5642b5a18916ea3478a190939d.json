@@ -1,0 +1,35 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT u.email, u.id AS user_id, e.id AS \"enrolment_id?\"\n             FROM users u\n             LEFT JOIN enrolments e\n               ON e.user_id = u.id AND e.pathway_slug = $2 AND e.cohort_id IS NOT NULL\n            WHERE u.email = ANY($1)",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "email",
+        "type_info": "Varchar"
+      },
+      {
+        "ordinal": 1,
+        "name": "user_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 2,
+        "name": "enrolment_id?",
+        "type_info": "Uuid"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "TextArray",
+        "Text"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      true
+    ]
+  },
+  "hash": "1bcbfe2bdf7600d1558560a83966c15fbbc1df5642b5a18916ea3478a190939d"
+}

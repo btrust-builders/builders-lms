@@ -1,0 +1,35 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT c.slug AS cohort_slug, count(s.id)::int AS \"pending_count!\",\n                          min(s.submitted_at) AS oldest_pending_at\n                     FROM cohorts c\n                     LEFT JOIN enrolments e ON e.cohort_id = c.id\n                     LEFT JOIN submissions s ON s.enrolment_id = e.id AND s.status = $2\n                    WHERE c.id = ANY($1)\n                 GROUP BY c.id\n                 ORDER BY c.start_date, c.slug",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "cohort_slug",
+        "type_info": "Varchar"
+      },
+      {
+        "ordinal": 1,
+        "name": "pending_count!",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 2,
+        "name": "oldest_pending_at",
+        "type_info": "Timestamptz"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "UuidArray",
+        "Text"
+      ]
+    },
+    "nullable": [
+      false,
+      null,
+      null
+    ]
+  },
+  "hash": "c8c47bdec05d25e6b1f765d4388865ac5a87a683fabec692cd5bb61c5f1522b9"
+}

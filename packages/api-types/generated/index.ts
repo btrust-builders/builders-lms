@@ -76,6 +76,22 @@ export type { ForgotPasswordRequest } from "./ForgotPasswordRequest";
 export type { VerifyResetCodeRequest } from "./VerifyResetCodeRequest";
 export type { ResetPasswordRequest } from "./ResetPasswordRequest";
 export type { MessageResponse } from "./MessageResponse";
+export type { SubmissionLearnerResponse } from "./SubmissionLearnerResponse";
+export type { SubmissionRow } from "./SubmissionRow";
+export type { SubmissionPageLearnerResponse } from "./SubmissionPageLearnerResponse";
+export type { SubmissionPageResponse } from "./SubmissionPageResponse";
+export type { SubmissionsCohortPendingResponse } from "./SubmissionsCohortPendingResponse";
+export type { SubmissionsOverviewResponse } from "./SubmissionsOverviewResponse";
+export type { SubmissionGroupResponse } from "./SubmissionGroupResponse";
+export type { SubmissionAssignmentResponse } from "./SubmissionAssignmentResponse";
+export type { SubmissionCriterionResponse } from "./SubmissionCriterionResponse";
+export type { SubmissionLinkResponse } from "./SubmissionLinkResponse";
+export type { SubmissionMessageResponse } from "./SubmissionMessageResponse";
+export type { SubmissionRecentScoreResponse } from "./SubmissionRecentScoreResponse";
+export type { SubmissionDetailResponse } from "./SubmissionDetailResponse";
+export type { ReviewDecision } from "./ReviewDecision";
+export type { ReviewScore } from "./ReviewScore";
+export type { ReviewSubmissionRequest } from "./ReviewSubmissionRequest";
 
 export interface HealthResponse {
   status: string;

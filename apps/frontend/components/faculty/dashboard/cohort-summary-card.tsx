@@ -4,9 +4,11 @@ import { Badge } from "@/components/ui/badge";
 import { ButtonLink } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { StatCard } from "@/components/ui/stat-card";
-import { plural, shareOf } from "@/lib/analytics-display";
+import { plural } from "@/lib/analytics-display";
 import { AVERAGE_PROGRESS_CAPTION, currentWeek, dateRangeLabel } from "@/lib/cohort-display";
+import { oldestWaitingCaption } from "@/lib/submission-display";
 import type { Cohort } from "@/lib/types/cohorts";
+import type { SubmissionsOverview } from "@/lib/types/submissions";
 import {
   COHORT_STATUS_LABELS,
   COHORT_STATUS_TONES,
@@ -24,23 +26,26 @@ const STATUS_LABEL: Record<CohortStatus, string> = {
  * the cohort's name, week, pathway and dates over three metric tiles.
  *
  * The tiles are `StatCard`s; the comp draws them from the same "Metric item
- * Btrust" component the admin tiles use. "80% of all students" in the comp does
- * not follow from 20 of 35, so the caption is computed (lesson 38).
+ * Btrust" component the admin tiles use.
  *
  * The cohort and its average progress are real (`/faculty/cohorts/{slug}`;
- * `null` when that read failed, drawn as "—"); `pendingReviews` is still a
- * fixture — there are no submissions. The comp's "+2" progress delta is left
- * out: no past value is recorded to compare with. The pathway name links to
- * the faculty pathway page.
+ * `null` when that read failed, drawn as "—"), and so is `pending`: the
+ * cohort's pending submissions and the oldest one's age, from the submissions
+ * overview narrowed to this cohort (`null` when that read failed). The comp's
+ * "80% of all students" caption (which does not follow from its own 20 of 35,
+ * lesson 38) is replaced by that age: a pending count is of submissions, not
+ * students, so no share of the roster follows from it. The comp's "+2"
+ * progress delta is left out: no past value is recorded to compare with. The
+ * pathway name links to the faculty pathway page.
  */
 export function CohortSummaryCard({
   cohort,
   averageProgress,
-  pendingReviews,
+  pending,
 }: {
   cohort: Cohort;
   averageProgress: number | null;
-  pendingReviews: number;
+  pending: Pick<SubmissionsOverview, "pendingCount" | "oldestPendingAt"> | null;
 }) {
   const week = cohort.status === "live" ? currentWeek(cohort.startDate) : null;
 
@@ -95,9 +100,9 @@ export function CohortSummaryCard({
         />
         <StatCard
           label="Submissions Pending Review"
-          value={String(pendingReviews)}
+          value={pending ? String(pending.pendingCount) : "—"}
           valueTone="warning"
-          caption={`${shareOf(pendingReviews, cohort.enrolled)}% of all students`}
+          caption={pending ? oldestWaitingCaption(pending.oldestPendingAt) : "Could not load"}
           icon={FileQuestion02}
           tone="yellow"
         />

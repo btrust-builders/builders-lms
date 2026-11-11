@@ -91,17 +91,26 @@ export function StatusCell({ status }: { status: LearnerProgressStatus }) {
  * the comp's own treatment for this table (14/20 SemiBold over 14/20 #475467),
  * not the medium-gray-900-over-gray-500 the users and cohort tables use.
  */
-export function LearnerCell({ row }: { row: Pick<LearnerRow, "name" | "email"> }) {
+export function LearnerCell({
+  row,
+  selectable = true,
+}: {
+  row: Pick<LearnerRow, "name" | "email">;
+  /** False where the comp's list has no bulk action at all — the Submission Queue. */
+  selectable?: boolean;
+}) {
   return (
     <TableCell className="px-6">
       <div className="flex items-center gap-3">
-        <Checkbox
-          checked={false}
-          disabled
-          readOnly
-          aria-label={`Select ${row.name}`}
-          className="shrink-0"
-        />
+        {selectable ? (
+          <Checkbox
+            checked={false}
+            disabled
+            readOnly
+            aria-label={`Select ${row.name}`}
+            className="shrink-0"
+          />
+        ) : null}
         <Avatar name={row.name} />
         <div className="flex min-w-0 flex-col">
           <span className="truncate text-sm font-semibold text-gray-600">{row.name}</span>

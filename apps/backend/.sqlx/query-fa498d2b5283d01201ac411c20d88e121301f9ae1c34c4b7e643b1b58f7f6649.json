@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE submissions SET status = $2, reviewed_by = $3, reviewed_at = NOW()\n          WHERE id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "fa498d2b5283d01201ac411c20d88e121301f9ae1c34c4b7e643b1b58f7f6649"
+}

@@ -6,7 +6,13 @@ import { toCohort, toCohortList, toCohortStats, type CohortList } from "@/lib/ap
 import { toLearnerPage, toLearnerRow } from "@/lib/api/learners";
 import { toFacultyPerson } from "@/lib/api/overview";
 import { toPathway, toPathwayWithCounts, type PathwayWithCounts } from "@/lib/api/pathways";
+import {
+  toSubmissionDetail,
+  toSubmissionPage,
+  toSubmissionsOverview,
+} from "@/lib/api/submissions";
 import { shortDateLabel } from "@/lib/pathway-display";
+import { submissionParams } from "@/lib/submission-display";
 import { getAuthCookie } from "@/lib/auth";
 import type { ProgramOverview } from "@/lib/types/analytics";
 import type { CohortDetail, CohortRef } from "@/lib/types/cohorts";
@@ -14,6 +20,12 @@ import type { FacultyPerson } from "@/lib/types/faculty";
 import type { GroupRow } from "@/lib/types/groups";
 import type { LearnerPage, StudentProfile } from "@/lib/types/learners";
 import type { MyPathway } from "@/lib/types/pathways";
+import type {
+  SubmissionDetail,
+  SubmissionQueuePage,
+  SubmissionsOverview,
+} from "@/lib/types/submissions";
+import type { SubmissionStatus } from "@/lib/validation/submission-options";
 import type {
   AnalyticsOverviewResponse,
   CohortDetailResponse,
@@ -23,6 +35,9 @@ import type {
   MyPathwayDetailResponse,
   MyPathwayListResponse,
   StudentProfileResponse,
+  SubmissionDetailResponse,
+  SubmissionPageResponse,
+  SubmissionsOverviewResponse,
 } from "@builders-lms/api-types";
 
 /**
@@ -221,4 +236,65 @@ export const getMyPathway = cache(async function getMyPathway(
     cohorts: dto.cohorts,
     faculty: dto.faculty.map((f) => toFacultyPerson(f, "cohort-faculty")),
   };
+});
+
+/**
+ * The Submissions tiles and the five oldest pending submissions, over the
+ * caller's cohorts or one of them — the list page, the dashboard (whose
+ * cohort card takes its cohort's figures from `byCohort`) and a cohort's
+ * Submissions tab all read this. `null` when `cohort` is not one of the
+ * caller's (the API's 404).
+ */
+export const getMySubmissionsOverview = cache(async function getMySubmissionsOverview(
+  cohort?: string,
+): Promise<SubmissionsOverview | null> {
+  const qs = cohort ? `?${new URLSearchParams({ cohort })}` : "";
+  const dto = await nullOn404(
+    serverFetch<SubmissionsOverviewResponse>(`/faculty/submissions/overview${qs}`, {
+      token: await getAuthCookie(),
+    }),
+  );
+  return dto ? toSubmissionsOverview(dto) : null;
+});
+
+/**
+ * One page of the Submission Queue. `null` when `cohort` is not one of the
+ * caller's (the API's 404) — the page checks it against `listMyCohorts` first,
+ * so that is a stale list. An `enrolment` outside their cohorts is no error:
+ * it matches no rows, and the page's `learner` is `null`. The caller narrows
+ * `status` and checks `enrolment` is a UUID first: either malformed is the
+ * API's 400.
+ *
+ * Positional for `cache`, which keys on argument identity — an object would
+ * miss every time.
+ */
+export const listMySubmissions = cache(async function listMySubmissions(
+  cohort: string | undefined,
+  status: SubmissionStatus | undefined,
+  q: string | undefined,
+  enrolment: string | undefined,
+  page: number,
+): Promise<SubmissionQueuePage | null> {
+  const qs = submissionParams({ cohort, status, q, enrolment, page }).toString();
+  const dto = await nullOn404(
+    serverFetch<SubmissionPageResponse>(`/faculty/submissions${qs ? `?${qs}` : ""}`, {
+      token: await getAuthCookie(),
+    }),
+  );
+  return dto ? toSubmissionPage(dto) : null;
+});
+
+/**
+ * One submission for Review Submission; `null` when it is not in one of the
+ * caller's cohorts (the API's 404, the same as a missing id).
+ */
+export const getMySubmission = cache(async function getMySubmission(
+  id: string,
+): Promise<SubmissionDetail | null> {
+  const dto = await nullOn404(
+    serverFetch<SubmissionDetailResponse>(`/faculty/submissions/${encodeURIComponent(id)}`, {
+      token: await getAuthCookie(),
+    }),
+  );
+  return dto ? toSubmissionDetail(dto) : null;
 });

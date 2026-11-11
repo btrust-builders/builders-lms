@@ -10,4 +10,5 @@ pub mod integration;
 pub mod notice;
 pub mod overview;
 pub mod pathway;
+pub mod submission;
 pub mod user;

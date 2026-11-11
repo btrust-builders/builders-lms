@@ -10,8 +10,7 @@ import {
   Trophy01,
   Users01,
 } from "@/components/icons";
-import { Card } from "@/components/ui/card";
-import { EmptyState } from "@/components/ui/empty-state";
+import { LoadError } from "@/components/ui/load-error";
 import { NotTrackedCard } from "@/components/ui/not-tracked-card";
 import { StatCard } from "@/components/ui/stat-card";
 import { getMyAnalytics, listMyCohorts } from "@/lib/api/faculty";
@@ -32,14 +31,6 @@ const UNTRACKED_TILES = [
   ["Average Score", Trophy01],
   ["Attendance", Users01],
 ] as const;
-
-function LoadError({ what }: { what: string }) {
-  return (
-    <Card className="p-6">
-      <EmptyState icon={AlertTriangle} message={`Could not load ${what}. Refresh to try again.`} />
-    </Card>
-  );
-}
 
 /**
  * The faculty Analytics page — Figma 13728:161120, from

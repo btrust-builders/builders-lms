@@ -1,7 +1,7 @@
 //! A faculty member's view of the cohorts they teach, the learners in them and
 //! the pathways those cohorts run, and of the notices and events posted to
-//! everyone. Read-only, with one write: flagging one of their own learners
-//! at-risk.
+//! everyone, and their learners' submissions. Read-only, with two writes:
+//! flagging one of their own learners at-risk, and reviewing a submission.
 //!
 //! Every cohort route here is narrowed to `my_cohort_ids` — the one place the
 //! access rule is written — and then runs the same query the admin route runs,
@@ -30,10 +30,14 @@ use crate::handlers::cohorts::{cohort_detail, cohort_faculty_by_cohort, cohort_l
 use crate::handlers::curriculum::{curriculum_weeks, db_err};
 use crate::handlers::events::{calendar, event_by_id, CalendarQuery};
 use crate::handlers::groups::{group_id, group_rows};
-use crate::handlers::learners::{roster_page, roster_rows, LearnerQuery, Roster};
+use crate::handlers::learners::{optional_vocab, roster_page, roster_rows, LearnerQuery, Roster};
 use crate::handlers::notices::notice_list;
 use crate::handlers::overview::{pathway_overview, OverviewQuery};
 use crate::handlers::pathways::pathway_detail;
+use crate::handlers::submissions::{
+    submission_detail, submission_page, submissions_overview, SubmissionFilters,
+};
+use crate::handlers::users::search_pattern;
 use crate::middleware::auth::FacultyUser;
 use crate::models::analytics::AnalyticsOverviewResponse;
 use crate::models::cohort::{
@@ -50,6 +54,10 @@ use crate::models::notice::NoticeListResponse;
 use crate::models::overview::OverviewResponse;
 use crate::models::pathway::{
     MyPathwayDetailResponse, MyPathwayListResponse, MyPathwayResponse, PathwayResponse,
+};
+use crate::models::submission::{
+    validate_review, ReviewSubmissionRequest, SubmissionDetailResponse, SubmissionPageResponse,
+    SubmissionsOverviewResponse, AUTHOR_FACULTY, STATUS_PENDING, SUBMISSION_STATUSES,
 };
 use crate::AppState;
 
@@ -666,6 +674,175 @@ pub async fn flag_my_student(
 
     tracing::info!(enrolment = %id, flag = %flag.id, "learner flagged at-risk");
     Ok(Json(flag))
+}
+
+/// `?cohort=<slug>` on the Submissions overview.
+#[derive(Debug, Deserialize)]
+pub struct SubmissionsOverviewQuery {
+    #[serde(default)]
+    pub cohort: Option<String>,
+}
+
+/// The Submissions tiles and the oldest pending submissions, across the
+/// caller's cohorts or one of them — the list page, the dashboard and the
+/// cohort Submissions tab. A cohort that is not theirs is a 404.
+pub async fn get_my_submissions_overview(
+    State(state): State<AppState>,
+    me: FacultyUser,
+    Query(query): Query<SubmissionsOverviewQuery>,
+) -> Result<Json<SubmissionsOverviewResponse>, StatusCode> {
+    let cohorts = my_filtered_cohort_ids(&state, me.id, query.cohort.as_deref(), None).await?;
+    submissions_overview(&state, &cohorts).await.map(Json)
+}
+
+/// `?cohort=<slug>&status=&q=&enrolment=<uuid>&page=` on the Submission Queue.
+#[derive(Debug, Deserialize)]
+pub struct SubmissionsQuery {
+    #[serde(default)]
+    pub cohort: Option<String>,
+    #[serde(default)]
+    pub status: Option<String>,
+    #[serde(default)]
+    pub q: Option<String>,
+    /// One learner's submissions — the roster's "View submissions".
+    #[serde(default)]
+    pub enrolment: Option<Uuid>,
+    #[serde(default)]
+    pub page: Option<i64>,
+}
+
+/// The Submission Queue: pending first, then newest. A blank `status` is no
+/// filter and an unknown one a 400, as on the user directory; a cohort outside
+/// the caller's is a 404. An enrolment outside their (narrowed) cohorts
+/// matches no rows, and the page's `learner` names it only when it is in them.
+pub async fn list_my_submissions(
+    State(state): State<AppState>,
+    me: FacultyUser,
+    Query(query): Query<SubmissionsQuery>,
+) -> Result<Json<SubmissionPageResponse>, StatusCode> {
+    let status = optional_vocab(query.status.as_deref(), &SUBMISSION_STATUSES)?;
+    let cohorts = my_filtered_cohort_ids(&state, me.id, query.cohort.as_deref(), None).await?;
+    let filters = SubmissionFilters {
+        status,
+        pattern: search_pattern(query.q.as_deref()),
+        enrolment: query.enrolment,
+    };
+    submission_page(&state, &cohorts, &filters, query.page)
+        .await
+        .map(Json)
+}
+
+/// One submission in the caller's cohorts, for the Review Submission page.
+pub async fn get_my_submission(
+    State(state): State<AppState>,
+    me: FacultyUser,
+    Path(id): Path<Uuid>,
+) -> Result<Json<SubmissionDetailResponse>, StatusCode> {
+    submission_detail(&state, id, me.id).await.map(Json)
+}
+
+/// Review one of the caller's learners' submissions: the scores, the status
+/// and reviewer, and the feedback as a thread message, in one transaction.
+///
+/// Locked as `flag_my_student` is, for the same reason: the submission row
+/// `FOR UPDATE` (two reviewers cannot both pass the pending check), the
+/// enrolment and the caller's Active assignment `FOR SHARE` (removing the
+/// learner from the cohort, or unassigning the caller, waits). 404 when the
+/// submission is not in their cohorts; 409 unless it is pending; 422 when
+/// `validate_review` refuses it.
+pub async fn review_my_submission(
+    State(state): State<AppState>,
+    me: FacultyUser,
+    Path(id): Path<Uuid>,
+    Json(req): Json<ReviewSubmissionRequest>,
+) -> Result<StatusCode, StatusCode> {
+    let mut tx = state.db.begin().await.map_err(db_err)?;
+    // The rubric is a scalar subquery: `FOR UPDATE` cannot share a level with
+    // an aggregate.
+    let current = sqlx::query!(
+        r#"SELECT s.status, s.attempt, a.max_attempts,
+                  COALESCE((SELECT array_agg(c.id ORDER BY c.position)
+                              FROM assignment_criteria c
+                             WHERE c.assignment_id = s.assignment_id), '{}')
+                      AS "criteria!"
+             FROM submissions s
+             JOIN assignments a ON a.id = s.assignment_id
+             JOIN enrolments e ON e.id = s.enrolment_id
+             JOIN cohort_faculty f
+               ON f.cohort_id = e.cohort_id AND f.user_id = $2 AND f.status = $3
+            WHERE s.id = $1
+              FOR UPDATE OF s
+              FOR SHARE OF e, f"#,
+        id,
+        me.id,
+        COHORT_FACULTY_ACTIVE,
+    )
+    .fetch_optional(&mut *tx)
+    .await
+    .map_err(db_err)?
+    .ok_or(StatusCode::NOT_FOUND)?;
+    if current.status != STATUS_PENDING {
+        return Err(StatusCode::CONFLICT);
+    }
+
+    let feedback = validate_review(
+        &req,
+        &current.criteria,
+        current.attempt,
+        current.max_attempts,
+    )
+    .map_err(|error| {
+        tracing::info!(submission = %id, ?error, "review refused");
+        StatusCode::UNPROCESSABLE_ENTITY
+    })?;
+    let status = req.decision.status();
+
+    let (criterion_ids, scores): (Vec<Uuid>, Vec<i16>) = req
+        .scores
+        .iter()
+        .map(|score| (score.criterion_id, score.score))
+        .unzip();
+    sqlx::query!(
+        "INSERT INTO submission_scores (submission_id, criterion_id, score)
+              SELECT $1, criterion_id, score
+                FROM unnest($2::uuid[], $3::int2[]) AS t(criterion_id, score)
+         ON CONFLICT (submission_id, criterion_id) DO UPDATE SET score = EXCLUDED.score",
+        id,
+        &criterion_ids,
+        &scores,
+    )
+    .execute(&mut *tx)
+    .await
+    .map_err(db_err)?;
+
+    sqlx::query!(
+        "UPDATE submissions SET status = $2, reviewed_by = $3, reviewed_at = NOW()
+          WHERE id = $1",
+        id,
+        status,
+        me.id,
+    )
+    .execute(&mut *tx)
+    .await
+    .map_err(db_err)?;
+
+    if !feedback.is_empty() {
+        sqlx::query!(
+            "INSERT INTO submission_messages (submission_id, author_id, author_role, body)
+                  VALUES ($1, $2, $3, $4)",
+            id,
+            me.id,
+            AUTHOR_FACULTY,
+            feedback,
+        )
+        .execute(&mut *tx)
+        .await
+        .map_err(db_err)?;
+    }
+    tx.commit().await.map_err(db_err)?;
+
+    tracing::info!(submission = %id, status, "submission reviewed");
+    Ok(StatusCode::NO_CONTENT)
 }
 
 #[cfg(test)]

@@ -1,0 +1,53 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT count(*) FILTER (WHERE s.status = $2) AS \"pending!\",\n                          min(s.submitted_at) FILTER (WHERE s.status = $2) AS oldest_pending_at,\n                          count(*) FILTER (WHERE s.reviewed_at >= NOW() - INTERVAL '7 days')\n                              AS \"reviewed!\",\n                          count(DISTINCT s.assignment_id)\n                              FILTER (WHERE s.reviewed_at >= NOW() - INTERVAL '7 days')\n                              AS \"reviewed_assignments!\",\n                          count(*) FILTER (\n                              WHERE s.status = 'resubmit'\n                                AND NOT EXISTS (\n                                    SELECT 1 FROM submissions later\n                                     WHERE later.assignment_id = s.assignment_id\n                                       AND later.enrolment_id = s.enrolment_id\n                                       AND later.attempt > s.attempt)) AS \"resubmit!\",\n                          round((avg(EXTRACT(EPOCH FROM s.reviewed_at - s.submitted_at) / 3600)\n                              FILTER (WHERE s.reviewed_at >= NOW() - INTERVAL '30 days')\n                          )::numeric, 1)::float8 AS average_turnaround_hours\n                     FROM submissions s\n                     JOIN enrolments e ON e.id = s.enrolment_id\n                    WHERE e.cohort_id = ANY($1)",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "pending!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 1,
+        "name": "oldest_pending_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 2,
+        "name": "reviewed!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 3,
+        "name": "reviewed_assignments!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 4,
+        "name": "resubmit!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 5,
+        "name": "average_turnaround_hours",
+        "type_info": "Float8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "UuidArray",
+        "Text"
+      ]
+    },
+    "nullable": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ]
+  },
+  "hash": "395d7d197777163f27bcdcd0e187f24f6777b4e14bdbdbcfd48da9774bcac806"
+}
