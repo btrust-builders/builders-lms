@@ -8,6 +8,7 @@ use validator::ValidateEmail;
 
 use crate::handlers::auth::issue_reset_code;
 use crate::handlers::curriculum::db_err;
+use crate::handlers::learners::optional_vocab;
 use crate::handlers::pagination::page_window;
 use crate::middleware::auth::AdminUser;
 use crate::models::user::{
@@ -40,7 +41,7 @@ pub struct DirectoryQuery {
 /// would match everything containing "50", and a lone "_" would match every
 /// row. Backslash is Postgres' default LIKE escape, so it needs no ESCAPE
 /// clause. Blank is `None` — no filter, not "match the empty string".
-fn search_pattern(q: Option<&str>) -> Option<String> {
+pub(crate) fn search_pattern(q: Option<&str>) -> Option<String> {
     let q = q?.trim();
     if q.is_empty() {
         return None;
@@ -68,11 +69,7 @@ pub async fn list_users(
     _admin: AdminUser,
     Query(query): Query<DirectoryQuery>,
 ) -> Result<Json<UserDirectoryResponse>, StatusCode> {
-    let role = match query.role.as_deref().map(str::trim) {
-        None | Some("") => None,
-        Some(role) if USER_ROLES.contains(&role) => Some(role.to_string()),
-        Some(_) => return Err(StatusCode::BAD_REQUEST),
-    };
+    let role = optional_vocab(query.role.as_deref(), &USER_ROLES)?;
     let pattern = search_pattern(query.q.as_deref());
 
     // The count and the summary are independent, so they run together. The
@@ -85,7 +82,7 @@ pub async fn list_users(
             WHERE ($1::text IS NULL OR u.name ILIKE $1 OR u.email ILIKE $1)
               AND ($2::text IS NULL OR $2 = ANY(u.roles))"#,
         pattern.as_deref(),
-        role.as_deref(),
+        role,
     )
     .fetch_one(&state.db);
 
@@ -147,7 +144,7 @@ pub async fn list_users(
              ) e ON TRUE
          ORDER BY u.created_at DESC, u.id"#,
         pattern.as_deref(),
-        role.as_deref(),
+        role,
         USERS_PAGE_SIZE,
         (page - 1) * USERS_PAGE_SIZE,
     )

@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO submission_scores (submission_id, criterion_id, score)\n              SELECT $1, criterion_id, score\n                FROM unnest($2::uuid[], $3::int2[]) AS t(criterion_id, score)\n         ON CONFLICT (submission_id, criterion_id) DO UPDATE SET score = EXCLUDED.score",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "UuidArray",
+        "Int2Array"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "8309a5f4802b7bec41772e3807ddb00b251efa0b783fa33e44f6334d9741ff08"
+}

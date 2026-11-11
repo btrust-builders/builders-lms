@@ -6,6 +6,7 @@ import { requireFaculty } from "@/lib/session";
 import type { ActionState } from "@/lib/types/action-state";
 import { flagStudentSchema } from "@/lib/validation/faculty";
 import { formText, invalid } from "@/lib/validation/form-errors";
+import { reviewSubmissionSchema } from "@/lib/validation/submissions";
 
 /**
  * Flag one of the caller's learners at-risk — Figma 13728:182668.
@@ -39,6 +40,54 @@ export async function flagStudent(
       revalidatePath("/dashboard", "layout");
       revalidateEnrolments();
     },
+    requireFaculty,
+  );
+}
+
+/**
+ * Return Feedback on Review Submission — Figma 13728:165786.
+ * `POST /faculty/submissions/{id}/review`: saves the rubric scores, sets the
+ * status (complete → reviewed, resubmit, lock) and adds the feedback to the
+ * thread, in one transaction. A 204, which `serverFetch` returns as no body
+ * (lesson 59).
+ *
+ * The form names each criterion it drew (`criterion`) and sends a criterion's
+ * score as `score-{id}` only once one is chosen, so "complete" can be refused
+ * here, against the rubric, before the request — the API's 422 says no more
+ * than that the review was invalid.
+ *
+ * Revalidates every faculty page: the queue, its tiles, the dashboard's
+ * pending count and the cohort tab all count pending submissions.
+ */
+export async function reviewSubmission(
+  submissionId: string,
+  _prev: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  await requireFaculty();
+
+  const criteria = formData.getAll("criterion").map(String);
+  const parsed = reviewSubmissionSchema.safeParse({
+    decision: formText(formData, "decision"),
+    feedback: formText(formData, "feedback"),
+    rubricSize: criteria.length,
+    scores: criteria.flatMap((criterionId) => {
+      const score = formText(formData, `score-${criterionId}`);
+      return score ? [{ criterionId, score: Number(score) }] : [];
+    }),
+  });
+  if (!parsed.success) return invalid(parsed.error);
+
+  const { decision, scores, feedback } = parsed.data;
+  return mutate(
+    `/faculty/submissions/${seg(submissionId)}/review`,
+    { method: "POST", body: JSON.stringify({ decision, scores, feedback }) },
+    {
+      404: "This submission is no longer available.",
+      409: "This submission has already been reviewed.",
+      422: "This review could not be saved: check the rubric and the feedback, then try again.",
+    },
+    () => revalidatePath("/dashboard", "layout"),
     requireFaculty,
   );
 }

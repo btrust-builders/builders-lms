@@ -5,6 +5,7 @@ import { FacultyLearnersCard } from "@/components/faculty/cohort/faculty-learner
 import { TeachingTeamCard } from "@/components/faculty/cohort/teaching-team-card";
 import { WeekTimeline } from "@/components/faculty/cohort/week-timeline";
 import { HomegroupsCard } from "@/components/faculty/dashboard/homegroups-card";
+import { ReviewQueueCard } from "@/components/faculty/dashboard/review-queue-card";
 import { FacultyShell } from "@/components/faculty/faculty-shell";
 import { AlertTriangle, ListBulleted, UsersCheck } from "@/components/icons";
 import { Badge } from "@/components/ui/badge";
@@ -13,24 +14,31 @@ import { Card } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { NotTrackedCard } from "@/components/ui/not-tracked-card";
 import { Tabs } from "@/components/ui/tabs";
-import { getMyCohort, listMyCohortGroups, listMyCohortLearners } from "@/lib/api/faculty";
+import {
+  getMyCohort,
+  getMySubmissionsOverview,
+  listMyCohortGroups,
+  listMyCohortLearners,
+} from "@/lib/api/faculty";
 import { asPageNumber, one, type SearchParams } from "@/lib/search-params";
 import { requireFaculty } from "@/lib/session";
+import { submissionsHref } from "@/lib/submission-display";
 import { asFacultyCohortTab, type FacultyCohortTab } from "@/lib/validation/cohort-options";
 
 export const metadata = { title: "Cohort" };
 
 /**
- * A faculty member's cohort — Figma 13728:170109 (Overview) and 13728:170923
- * (Roster), from `GET /faculty/cohorts/{slug}` plus whatever the open tab
- * draws: the groups on Overview, one roster page on Roster. Neither tab pays
- * for the other's request; the Roster badge reads `cohort.enrolled`, which is
- * the roster's count.
+ * A faculty member's cohort — Figma 13728:170109 (Overview), 13728:170923
+ * (Roster) and 13728:172181 (Submissions), from `GET /faculty/cohorts/{slug}`
+ * plus whatever the open tab draws: the groups on Overview, one roster page on
+ * Roster, the review queue (the dashboard's card, over this cohort) on
+ * Submissions. No tab pays for another's request; the Roster badge reads
+ * `cohort.enrolled`, which is the roster's count.
  *
- * Scheduled Sessions and Submissions are drawn and disabled: neither has data
- * behind it. On Overview, the week-by-week table and Cohort Health say "Not
- * tracked yet" for the same reason; the comp's Linked Channels panel is left
- * out until there is a pathway channel to list beside the groups' ones.
+ * Scheduled Sessions is drawn and disabled: it has no data behind it. On
+ * Overview, the week-by-week table and Cohort Health say "Not tracked yet" for
+ * the same reason; the comp's Linked Channels panel is left out until there is
+ * a pathway channel to list beside the groups' ones.
  *
  * Someone else's cohort is a 404 from the API and `notFound()` here — the same
  * page a missing slug gets.
@@ -47,11 +55,12 @@ export default async function FacultyCohortPage({
   const tab = asFacultyCohortTab(one(query, "tab"));
   const page = asPageNumber(one(query, "page"));
 
-  const [, detail, groups, roster] = await Promise.all([
+  const [, detail, groups, roster, submissions] = await Promise.all([
     requireFaculty(),
     getMyCohort(slug).catch(() => undefined),
     tab === "overview" ? listMyCohortGroups(slug).catch(() => null) : null,
     tab === "roster" ? listMyCohortLearners(slug, page).catch(() => null) : null,
+    tab === "submissions" ? getMySubmissionsOverview(slug).catch(() => null) : null,
   ]);
 
   const back = { href: "/dashboard/cohorts", label: "Back to cohorts" };
@@ -70,10 +79,10 @@ export default async function FacultyCohortPage({
   }
 
   const { cohort, stats } = detail;
-  const href = (to: FacultyCohortTab, rosterPage = 1) => {
+  const href = (to: FacultyCohortTab, page = 1) => {
     const base = `/dashboard/cohorts/${cohort.slug}`;
     if (to === "overview") return base;
-    return rosterPage === 1 ? `${base}?tab=roster` : `${base}?tab=roster&page=${rosterPage}`;
+    return page === 1 ? `${base}?tab=${to}` : `${base}?tab=${to}&page=${page}`;
   };
 
   return (
@@ -105,11 +114,16 @@ export default async function FacultyCohortPage({
             badge: <Badge>{cohort.enrolled}</Badge>,
           },
           { key: "sessions", label: "Scheduled Sessions" },
-          { key: "submissions", label: "Submissions" },
+          { key: "submissions", label: "Submissions", href: href("submissions") },
         ]}
       />
 
-      {tab === "roster" ? (
+      {tab === "submissions" ? (
+        <ReviewQueueCard
+          overview={submissions}
+          viewAllHref={submissionsHref({ cohort: cohort.slug })}
+        />
+      ) : tab === "roster" ? (
         roster ? (
           <FacultyLearnersCard
             title="Cohort Learners"

@@ -31,8 +31,11 @@ export const seg = encodeURIComponent;
  * cover's 400 and 413; a 409 that belongs against a form field is the
  * caller's to map.
  *
- * `revalidate` runs inside the try, where success is known: evicting the
- * router cache for a failed call costs a re-render and changes nothing. A caller that passes none — the lecture
+ * `revalidate` runs on success, and on a 409: a conflict means the record
+ * moved on under this screen (another reviewer decided first, a status
+ * changed), so the re-render shows what it is now instead of leaving a form
+ * live for a write that can never succeed. Any other failure changed nothing,
+ * and evicting the router cache for it would only cost a re-render. A caller that passes none — the lecture
  * autosave — does not revalidate, enforced by the call site.
  *
  * `guard` is the role the write needs — admin unless a faculty action says
@@ -53,6 +56,7 @@ export async function mutate(
     return null;
   } catch (error) {
     if (error instanceof ApiError) {
+      if (error.status === 409) revalidate?.();
       const message = messages[error.status];
       if (message) return { error: message };
     }

@@ -1,25 +1,8 @@
 /**
- * The faculty dashboard's FIXTURES — the parts with no data behind them yet:
- * submissions (the review queue and its count) and scores (the leaderboard).
- * The cohort card, its figures, the homegroups and the cohort badges are read
- * from `/faculty/cohorts` (lib/api/faculty.ts); notices from their own reader.
+ * One row of the faculty dashboard's leaderboard — its one FIXTURE
+ * (`FACULTY_LEADERBOARD` in lib/mock/faculty.ts): it ranks learners by a score
+ * no rule defines yet. The rest of the dashboard is read from `/faculty/…`.
  */
-export interface FacultyFixtures {
-  /** Submissions awaiting this faculty member's review. */
-  pendingReviews: number;
-  reviewQueue: ReviewQueueItem[];
-  leaderboard: LeaderboardEntry[];
-}
-
-export interface ReviewQueueItem {
-  id: string;
-  title: string;
-  learner: string;
-  country: string;
-  /** An ISO instant; the label is `relativeAge()`'s, so it ages. */
-  submittedAt: string;
-}
-
 export interface LeaderboardEntry {
   id: string;
   name: string;

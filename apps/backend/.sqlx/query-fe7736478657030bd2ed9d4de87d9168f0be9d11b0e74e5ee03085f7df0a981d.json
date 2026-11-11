@@ -1,0 +1,17 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO submission_messages (submission_id, author_id, author_role, body,\n                                                  created_at)\n                      SELECT id, $2, $3, $4, reviewed_at FROM submissions WHERE id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Text",
+        "Varchar"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "fe7736478657030bd2ed9d4de87d9168f0be9d11b0e74e5ee03085f7df0a981d"
+}

@@ -99,6 +99,7 @@ use uuid::Uuid;
 use crate::config::Config;
 use crate::handlers::auth::argon2_hash;
 use crate::models::pathway::{MODE_LIVE_COHORT, MODE_SELF_PACED, STATUS_DRAFT, STATUS_PUBLISHED};
+use crate::models::submission::{AUTHOR_FACULTY, AUTHOR_LEARNER};
 use crate::models::user::{ROLE_ADMIN, ROLE_FACULTY, ROLE_STUDENT};
 
 /// Arbitrary but fixed — any two processes must pick the same number for the
@@ -190,6 +191,9 @@ async fn seed(pool: &PgPool, cfg: &Config) -> Result<(), sqlx::Error> {
     seed_overview(&mut tx).await?;
     // After the cohorts its groups belong to.
     seed_groups(&mut tx).await?;
+    // After the cohort roster whose enrolments submit, and after the faculty
+    // accounts that review.
+    seed_submissions(&mut tx).await?;
     seed_notices(&mut tx).await?;
     // After the faculty accounts that host its events.
     seed_events(&mut tx).await?;
@@ -2224,4 +2228,848 @@ async fn seed_events(tx: &mut sqlx::PgTransaction<'_>) -> Result<(), sqlx::Error
 
     tracing::info!(count = SEED_EVENTS.len(), "Seeded events");
     Ok(())
+}
+
+/* -------------------------------------------------------------------------- *
+ * Assignments & submissions
+ * -------------------------------------------------------------------------- */
+
+const RUBRIC_WRITTEN: &[&str] = &[
+    "Conceptual accuracy",
+    "Depth of reasoning",
+    "Clarity of writing",
+    "Use of sources",
+];
+const RUBRIC_CODE: &[&str] = &["Correctness", "Code quality", "Documentation", "Testing"];
+const RUBRIC_PLAN: &[&str] = &[
+    "Clear goals",
+    "Realistic schedule",
+    "Coverage of the week's reading",
+    "Plan for getting help",
+];
+
+struct SeedAssignment {
+    /// The week's 1-based ordinal in the Mastering Bitcoin curriculum.
+    week: usize,
+    title: &'static str,
+    prompt: &'static str,
+    kind: &'static str,
+    due_offset_days: i16,
+    max_attempts: i16,
+    criteria: &'static [&'static str],
+}
+
+/// The six assignments the Submission Queue comp lists, titles and types as
+/// drawn. Weekly Gameplan allows one attempt, so "Request resubmission" has a
+/// case where it is closed.
+const SEED_ASSIGNMENTS: &[SeedAssignment] = &[
+    SeedAssignment {
+        week: 1,
+        title: "Weekly Gameplan",
+        prompt: "Share a link to your plan for the week: what you will read, which exercises \
+                 you will attempt and when, and how you will get help when you are stuck.",
+        kind: "link",
+        due_offset_days: 7,
+        max_attempts: 1,
+        criteria: RUBRIC_PLAN,
+    },
+    SeedAssignment {
+        week: 2,
+        title: "Socratic Q — Merkle Trees",
+        prompt: "Explain how a merkle tree lets a node prove that a transaction is in a block \
+                 without sending the whole block. What does the proof contain, and how does \
+                 its size grow with the number of transactions?",
+        kind: "written",
+        due_offset_days: 14,
+        max_attempts: 2,
+        criteria: RUBRIC_WRITTEN,
+    },
+    SeedAssignment {
+        week: 2,
+        title: "Exercise 1 — RPC Basics",
+        prompt: "Against a regtest node, write a script that uses bitcoin-cli to create a \
+                 wallet, mine 101 blocks and send a transaction to a new address. Push it to \
+                 a GitHub repository with a README explaining each RPC call.",
+        kind: "github",
+        due_offset_days: 14,
+        max_attempts: 2,
+        criteria: RUBRIC_CODE,
+    },
+    SeedAssignment {
+        week: 2,
+        title: "Proof of Work Write-up",
+        prompt: "Describe how proof of work secures the chain: what miners are searching for, \
+                 how the difficulty target is adjusted, and why rewriting history gets more \
+                 expensive with every block.",
+        kind: "written",
+        due_offset_days: 14,
+        max_attempts: 2,
+        criteria: RUBRIC_WRITTEN,
+    },
+    SeedAssignment {
+        week: 3,
+        title: "Socratic Q — Block Structure",
+        prompt: "Explain how a block header commits to the transactions it contains. Describe \
+                 the role of the merkle root, why the header is only 80 bytes, and what an SPV \
+                 client can verify with headers alone.",
+        kind: "written",
+        due_offset_days: 21,
+        max_attempts: 2,
+        criteria: RUBRIC_WRITTEN,
+    },
+    SeedAssignment {
+        week: 3,
+        title: "Exercise 2 — Wallet Descriptors",
+        prompt: "Derive the first five receiving addresses of a wpkh descriptor from a given \
+                 xpub, in the language of your choice, and check them against bitcoin-cli \
+                 deriveaddresses. Include tests.",
+        kind: "github",
+        due_offset_days: 21,
+        max_attempts: 2,
+        criteria: RUBRIC_CODE,
+    },
+];
+
+const REVIEWER_JOSH: &str = "joshjoshua@example.com";
+const REVIEWER_MATHEW: &str = "mathewanders@example.com";
+
+struct SeedSubmission {
+    email: &'static str,
+    /// A `SEED_ASSIGNMENTS` title.
+    assignment: &'static str,
+    attempt: i16,
+    status: &'static str,
+    /// Hours before the assignment's window closes — `SUBMISSION_WINDOW_DAYS`
+    /// after its due date in the learner's cohort — that the work came in.
+    hours_before_close: i32,
+    /// Hours from submission to review; `None` exactly when pending
+    /// (`submissions_reviewed_at_valid`).
+    reviewed_after_hours: Option<i32>,
+    /// A faculty account of "MB - Cohort 1"; empty when pending.
+    reviewer: &'static str,
+    /// In rubric order; every criterion when `reviewed`.
+    scores: &'static [i16],
+    body: &'static str,
+    links: &'static [(&'static str, &'static str)],
+    /// The reviewer's thread message, written at the review instant — what
+    /// Return Feedback writes. Required for `resubmit`.
+    feedback: &'static str,
+    /// (hours before the window closes, body), signed by the learner.
+    learner_messages: &'static [(i32, &'static str)],
+}
+
+/// How long after an assignment's due date its seeded work keeps arriving:
+/// late work and second attempts land in this week.
+const SUBMISSION_WINDOW_DAYS: i32 = 7;
+
+/// MB Cohort 1's submissions: eight pending, nine reviewed, three returned for
+/// resubmission and two locked. Of the three returned, one is answered by a
+/// pending second attempt, one by a second attempt that was then locked, and
+/// one still awaits the learner.
+///
+/// Dated by the cohort's own schedule, like the rest of the seed: each
+/// submission lands in the fortnight around its assignment's due date, so the
+/// work sits inside the cohort's run. For a cohort that has ended, the
+/// "this week" and turnaround tiles are honestly empty and the pending items
+/// show their real age.
+const SEED_SUBMISSIONS: &[SeedSubmission] = &[
+    // ---- pending ----
+    SeedSubmission {
+        email: "gloria@example.com",
+        assignment: "Socratic Q — Block Structure",
+        attempt: 1,
+        status: "pending",
+        hours_before_close: 6,
+        reviewed_after_hours: None,
+        reviewer: "",
+        scores: &[],
+        body: "A block header is 80 bytes: version (4), the previous block's hash (32), the \
+               merkle root (32), a timestamp (4), the difficulty target in nBits (4) and the \
+               nonce (4). It commits to the transactions through the merkle root: the txids \
+               are hashed in pairs up a tree, so changing any transaction changes the root, \
+               which changes the header's hash and invalidates its proof of work.\n\n\
+               The header stays at 80 bytes because it carries one 32-byte commitment however \
+               many transactions the block holds. That is what makes SPV possible: a light \
+               client downloads only the headers, checks that each links to the one before \
+               and meets its target, and then checks a transaction against a merkle branch \
+               of about log2(n) hashes.\n\n\
+               What an SPV client cannot check is that the transactions are valid — only that \
+               one was included in a block the most-work chain builds on.",
+        links: &[],
+        feedback: "",
+        learner_messages: &[(
+            5,
+            "I wasn't sure whether to cover the witness commitment in the coinbase. Should \
+             that be part of this answer?",
+        )],
+    },
+    SeedSubmission {
+        email: "yusufabubakar@example.com",
+        assignment: "Exercise 2 — Wallet Descriptors",
+        attempt: 1,
+        status: "pending",
+        hours_before_close: 20,
+        reviewed_after_hours: None,
+        reviewer: "",
+        scores: &[],
+        body: "Written in Rust with the bitcoin and miniscript crates. The binary parses the \
+               descriptor, derives /0/0 to /0/4 and compares them with the output of \
+               bitcoin-cli deriveaddresses. Tests cover the checksum and a wrong-network xpub.",
+        links: &[(
+            "GitHub repository",
+            "https://github.com/abubakaryusuf/descriptor-derive",
+        )],
+        feedback: "",
+        learner_messages: &[],
+    },
+    SeedSubmission {
+        email: "amaranwosu@example.com",
+        assignment: "Socratic Q — Block Structure",
+        attempt: 1,
+        status: "pending",
+        hours_before_close: 30,
+        reviewed_after_hours: None,
+        reviewer: "",
+        scores: &[],
+        body: "The header commits to the block's transactions through the merkle root, a \
+               single hash built by pairing and hashing txids until one remains. Because the \
+               header holds that root rather than the transactions, it is a fixed 80 bytes, \
+               and a client with only headers can still check the chain of work and, given a \
+               merkle path, that a transaction was included.",
+        links: &[],
+        feedback: "",
+        learner_messages: &[],
+    },
+    SeedSubmission {
+        email: "diallof@example.com",
+        assignment: "Socratic Q — Merkle Trees",
+        attempt: 2,
+        status: "pending",
+        hours_before_close: 40,
+        reviewed_after_hours: None,
+        reviewer: "",
+        scores: &[],
+        body: "Take a block of eight transactions. To prove that tx3 is included, a node sends \
+               tx3's txid plus three hashes: tx4's txid, the hash of (tx1, tx2), and the hash \
+               of the right half (tx5..tx8). The verifier hashes upward — (tx3, tx4), then \
+               with (tx1, tx2), then with the right half — and compares the result with the \
+               merkle root in the header it already trusts.\n\n\
+               The proof is one hash per level of the tree, so it grows with log2(n): three \
+               hashes for 8 transactions, about twelve for 4,000.",
+        links: &[],
+        feedback: "",
+        learner_messages: &[],
+    },
+    SeedSubmission {
+        email: "thabomolefe@example.com",
+        assignment: "Proof of Work Write-up",
+        attempt: 1,
+        status: "pending",
+        hours_before_close: 52,
+        reviewed_after_hours: None,
+        reviewer: "",
+        scores: &[],
+        body: "Miners vary the nonce (and the coinbase's extra nonce) looking for a header \
+               whose double-SHA256 is below the target. Every 2016 blocks the target is \
+               adjusted so that blocks keep arriving about every ten minutes. To rewrite a \
+               block an attacker must redo its work and the work of every block after it, \
+               while the honest chain keeps growing.",
+        links: &[],
+        feedback: "",
+        learner_messages: &[],
+    },
+    SeedSubmission {
+        email: "ngozieze@example.com",
+        assignment: "Exercise 1 — RPC Basics",
+        attempt: 1,
+        status: "pending",
+        hours_before_close: 75,
+        reviewed_after_hours: None,
+        reviewer: "",
+        scores: &[],
+        body: "A bash script that starts bitcoind in regtest, creates a wallet, mines 101 \
+               blocks to make the first coinbase spendable and sends 1 BTC to a fresh address. \
+               The README walks through each call and what it returns.",
+        links: &[(
+            "GitHub repository",
+            "https://github.com/ngozieze/regtest-rpc",
+        )],
+        feedback: "",
+        learner_messages: &[],
+    },
+    SeedSubmission {
+        email: "hawasesay@example.com",
+        assignment: "Socratic Q — Merkle Trees",
+        attempt: 1,
+        status: "pending",
+        hours_before_close: 110,
+        reviewed_after_hours: None,
+        reviewer: "",
+        scores: &[],
+        body: "A merkle tree hashes transactions in pairs until one root is left, and the root \
+               goes in the block header. To prove a transaction is in the block you send the \
+               sibling hashes along its path to the root, so the proof grows logarithmically \
+               with the number of transactions.",
+        links: &[],
+        feedback: "",
+        learner_messages: &[],
+    },
+    SeedSubmission {
+        email: "leratodlamini@example.com",
+        assignment: "Weekly Gameplan",
+        attempt: 1,
+        status: "pending",
+        hours_before_close: 160,
+        reviewed_after_hours: None,
+        reviewer: "",
+        scores: &[],
+        body: "My plan for week one is in the doc below.",
+        links: &[(
+            "Gameplan",
+            "https://docs.example.com/lerato/week-1-gameplan",
+        )],
+        feedback: "",
+        learner_messages: &[],
+    },
+    // ---- returned for resubmission ----
+    SeedSubmission {
+        email: "diallof@example.com",
+        assignment: "Socratic Q — Merkle Trees",
+        attempt: 1,
+        status: "resubmit",
+        hours_before_close: 210,
+        reviewed_after_hours: Some(30),
+        reviewer: REVIEWER_JOSH,
+        scores: &[3, 2, 3, 2],
+        body: "Transactions are hashed together into a merkle root, which goes in the block \
+               header. This means a node can prove a transaction is in the block.",
+        links: &[],
+        feedback: "A good start on the hashing, but the question is what the proof contains. \
+                   Walk through a proof for one transaction in a block of eight, and say how \
+                   many hashes it needs as the block grows.",
+        learner_messages: &[(
+            44,
+            "Thanks, that makes sense. I've rewritten it around a worked example and \
+             resubmitted.",
+        )],
+    },
+    SeedSubmission {
+        email: "eliahkiprop@example.com",
+        assignment: "Exercise 1 — RPC Basics",
+        attempt: 1,
+        status: "resubmit",
+        hours_before_close: 90,
+        reviewed_after_hours: Some(60),
+        reviewer: REVIEWER_MATHEW,
+        scores: &[],
+        body: "Script attached. It creates the wallet and mines the blocks.",
+        links: &[(
+            "GitHub repository",
+            "https://github.com/eliahkiprop/rpc-basics",
+        )],
+        feedback: "The script stops after mining: the send step is missing, and the README \
+                   doesn't explain why 101 blocks are needed. Push the rest and resubmit.",
+        learner_messages: &[],
+    },
+    // ---- locked ----
+    SeedSubmission {
+        email: "zeealao@example.com",
+        assignment: "Proof of Work Write-up",
+        attempt: 1,
+        status: "resubmit",
+        hours_before_close: 300,
+        reviewed_after_hours: Some(24),
+        reviewer: REVIEWER_MATHEW,
+        scores: &[2, 2, 3, 1],
+        body: "Proof of work means miners do work to make blocks.",
+        links: &[],
+        feedback: "This needs much more: explain what miners are actually searching for and \
+                   how the difficulty adjusts. Mastering Bitcoin chapter 10 covers both.",
+        learner_messages: &[],
+    },
+    SeedSubmission {
+        email: "zeealao@example.com",
+        assignment: "Proof of Work Write-up",
+        attempt: 2,
+        status: "locked",
+        hours_before_close: 150,
+        reviewed_after_hours: Some(20),
+        reviewer: REVIEWER_MATHEW,
+        scores: &[2, 2, 3, 2],
+        body: "Miners search for a hash. The difficulty changes so that blocks come every ten \
+               minutes. Changing old blocks is hard because of the work.",
+        links: &[],
+        feedback: "Still no explanation of the target or the 2016-block adjustment. I've \
+                   locked this one; let's go through it together in office hours.",
+        learner_messages: &[(128, "Okay. I'll book a slot this week.")],
+    },
+    SeedSubmission {
+        email: "chineduokafor@example.com",
+        assignment: "Weekly Gameplan",
+        attempt: 1,
+        status: "locked",
+        hours_before_close: 320,
+        reviewed_after_hours: Some(48),
+        reviewer: REVIEWER_JOSH,
+        scores: &[],
+        body: "",
+        links: &[("Gameplan", "https://docs.example.com/chinedu/gameplan")],
+        feedback: "",
+        learner_messages: &[],
+    },
+    // ---- reviewed ----
+    SeedSubmission {
+        email: "gloria@example.com",
+        assignment: "Weekly Gameplan",
+        attempt: 1,
+        status: "reviewed",
+        hours_before_close: 330,
+        reviewed_after_hours: Some(10),
+        reviewer: REVIEWER_JOSH,
+        scores: &[4, 4, 5, 4],
+        body: "Reading chapters 1–3 Monday to Wednesday, the exercises on Thursday, office \
+               hours on Friday.",
+        links: &[(
+            "Gameplan",
+            "https://docs.example.com/gloria/week-1-gameplan",
+        )],
+        feedback: "",
+        learner_messages: &[],
+    },
+    SeedSubmission {
+        email: "gloria@example.com",
+        assignment: "Socratic Q — Merkle Trees",
+        attempt: 1,
+        status: "reviewed",
+        hours_before_close: 250,
+        reviewed_after_hours: Some(20),
+        reviewer: REVIEWER_JOSH,
+        scores: &[5, 4, 4, 3],
+        body: "A merkle proof is the list of sibling hashes from a transaction up to the root: \
+               one per level, so log2(n) of them. The verifier recomputes the root and \
+               compares it with the header's.",
+        links: &[],
+        feedback: "Clear and correct. Next time, cite where you checked the numbers — the \
+                   chapter or BIP — so a reader can follow up.",
+        learner_messages: &[(225, "Thank you! Will do.")],
+    },
+    SeedSubmission {
+        email: "gloria@example.com",
+        assignment: "Proof of Work Write-up",
+        attempt: 1,
+        status: "reviewed",
+        hours_before_close: 120,
+        reviewed_after_hours: Some(18),
+        reviewer: REVIEWER_MATHEW,
+        scores: &[4, 5, 4, 4],
+        body: "Miners grind nonces looking for a header hash below the target; every 2016 \
+               blocks the target is rescaled by how long those blocks took. Rewriting a block \
+               means redoing its work and all the work stacked on top of it.",
+        links: &[],
+        feedback: "",
+        learner_messages: &[],
+    },
+    SeedSubmission {
+        email: "gloria@example.com",
+        assignment: "Exercise 1 — RPC Basics",
+        attempt: 1,
+        status: "reviewed",
+        hours_before_close: 100,
+        reviewed_after_hours: Some(26),
+        reviewer: REVIEWER_MATHEW,
+        scores: &[5, 5, 4, 4],
+        body: "A Python script driving bitcoin-cli, with a README per step.",
+        links: &[(
+            "GitHub repository",
+            "https://github.com/gloriayusuf/rpc-basics",
+        )],
+        feedback: "Very clean. The README is a model for the cohort.",
+        learner_messages: &[],
+    },
+    SeedSubmission {
+        email: "appiahkofy@example.com",
+        assignment: "Socratic Q — Merkle Trees",
+        attempt: 1,
+        status: "reviewed",
+        hours_before_close: 140,
+        reviewed_after_hours: Some(12),
+        reviewer: REVIEWER_JOSH,
+        scores: &[5, 5, 5, 4],
+        body: "The proof is the authentication path: the sibling at each level from the leaf \
+               to the root. For n transactions that is ceil(log2 n) hashes, so a block of \
+               4,000 transactions needs twelve.",
+        links: &[],
+        feedback: "",
+        learner_messages: &[],
+    },
+    SeedSubmission {
+        email: "amaranwosu@example.com",
+        assignment: "Proof of Work Write-up",
+        attempt: 1,
+        status: "reviewed",
+        hours_before_close: 96,
+        reviewed_after_hours: Some(40),
+        reviewer: REVIEWER_MATHEW,
+        scores: &[4, 3, 4, 3],
+        body: "Miners look for a block hash below a target set by the network. The target \
+               adjusts every two weeks, and the longest chain is the one with most work.",
+        links: &[],
+        feedback: "",
+        learner_messages: &[],
+    },
+    SeedSubmission {
+        email: "ibrahimtraore@example.com",
+        assignment: "Socratic Q — Block Structure",
+        attempt: 1,
+        status: "reviewed",
+        hours_before_close: 60,
+        reviewed_after_hours: Some(22),
+        reviewer: REVIEWER_JOSH,
+        scores: &[5, 4, 5, 5],
+        body: "The six header fields, why the merkle root is the only commitment the header \
+               needs, and a worked SPV check against a real block from mainnet.",
+        links: &[],
+        feedback: "",
+        learner_messages: &[],
+    },
+    SeedSubmission {
+        email: "aishabello@example.com",
+        assignment: "Exercise 2 — Wallet Descriptors",
+        attempt: 1,
+        status: "reviewed",
+        hours_before_close: 48,
+        reviewed_after_hours: Some(30),
+        reviewer: REVIEWER_MATHEW,
+        scores: &[4, 4, 3, 4],
+        body: "TypeScript with bitcoinjs-lib; tests compare against deriveaddresses output \
+               captured from regtest.",
+        links: &[(
+            "GitHub repository",
+            "https://github.com/aishabello/descriptor-addresses",
+        )],
+        feedback: "",
+        learner_messages: &[],
+    },
+    SeedSubmission {
+        email: "miriamhaile@example.com",
+        assignment: "Weekly Gameplan",
+        attempt: 1,
+        status: "reviewed",
+        hours_before_close: 280,
+        reviewed_after_hours: Some(6),
+        reviewer: REVIEWER_JOSH,
+        scores: &[3, 4, 3, 3],
+        body: "",
+        links: &[("Gameplan", "https://docs.example.com/miriam/week-1")],
+        feedback: "",
+        learner_messages: &[],
+    },
+];
+
+/// Mastering Bitcoin's assignments with their rubrics, and the submissions of
+/// "MB - Cohort 1" with their reviews, scores, links and threads.
+///
+/// All-or-nothing, like `seed_curriculum`: nothing here has a natural key, so
+/// one existence check — any assignment at all — and never a second pass over
+/// work an admin or a reviewer has since touched. An assignment whose week, or
+/// a submission whose learner, is missing is skipped.
+async fn seed_submissions(tx: &mut sqlx::PgTransaction<'_>) -> Result<(), sqlx::Error> {
+    let seeded = sqlx::query_scalar!(r#"SELECT EXISTS (SELECT 1 FROM assignments) AS "seeded!""#)
+        .fetch_one(&mut **tx)
+        .await?;
+    if seeded {
+        return Ok(());
+    }
+
+    let weeks = sqlx::query_scalar!(
+        r#"SELECT id AS "id!" FROM pathway_week_numbers WHERE pathway_slug = $1 ORDER BY number"#,
+        SEED_CURRICULUM_SLUG,
+    )
+    .fetch_all(&mut **tx)
+    .await?;
+
+    // title -> (assignment id, criterion ids in rubric order)
+    let mut assignments: HashMap<&str, (Uuid, Vec<Uuid>)> = HashMap::new();
+    for assignment in SEED_ASSIGNMENTS {
+        let Some(&week_id) = weeks.get(assignment.week - 1) else {
+            continue;
+        };
+        let id = sqlx::query_scalar!(
+            "INSERT INTO assignments (week_id, title, prompt, submission_type,
+                                      due_offset_days, max_attempts)
+                  VALUES ($1, $2, $3, $4, $5, $6)
+               RETURNING id",
+            week_id,
+            assignment.title,
+            assignment.prompt,
+            assignment.kind,
+            assignment.due_offset_days,
+            assignment.max_attempts,
+        )
+        .fetch_one(&mut **tx)
+        .await?;
+        let mut criteria = sqlx::query!(
+            r#"INSERT INTO assignment_criteria (assignment_id, position, label)
+                    SELECT $1, (t.ord - 1)::int, t.label
+                      FROM unnest($2::text[]) WITH ORDINALITY AS t(label, ord)
+                 RETURNING id, position"#,
+            id,
+            assignment.criteria as &[&str],
+        )
+        .fetch_all(&mut **tx)
+        .await?;
+        criteria.sort_by_key(|criterion| criterion.position);
+        assignments.insert(
+            assignment.title,
+            (id, criteria.into_iter().map(|c| c.id).collect()),
+        );
+    }
+
+    let emails: Vec<&str> = SEED_SUBMISSIONS
+        .iter()
+        .flat_map(|s| [s.email, s.reviewer])
+        .collect();
+    let people = sqlx::query!(
+        r#"SELECT u.email, u.id AS user_id, e.id AS "enrolment_id?"
+             FROM users u
+             LEFT JOIN enrolments e
+               ON e.user_id = u.id AND e.pathway_slug = $2 AND e.cohort_id IS NOT NULL
+            WHERE u.email = ANY($1)"#,
+        &emails as &[&str],
+        SEED_CURRICULUM_SLUG,
+    )
+    .fetch_all(&mut **tx)
+    .await?;
+    let users: HashMap<String, Uuid> = people
+        .iter()
+        .map(|p| (p.email.clone(), p.user_id))
+        .collect();
+    let enrolments: HashMap<String, Uuid> = people
+        .into_iter()
+        .filter_map(|p| Some((p.email, p.enrolment_id?)))
+        .collect();
+
+    let mut created = 0usize;
+    for seed in SEED_SUBMISSIONS {
+        let (Some((assignment_id, criteria)), Some(&enrolment_id), Some(&learner_id)) = (
+            assignments.get(seed.assignment),
+            enrolments.get(seed.email),
+            users.get(seed.email),
+        ) else {
+            continue;
+        };
+        let reviewer = users.get(seed.reviewer).copied();
+
+        let id = sqlx::query_scalar!(
+            // The window closes `SUBMISSION_WINDOW_DAYS` after the due date
+            // (cohort start + `due_offset_days`, midnight UTC), capped at
+            // NOW() so a cohort still under way gets no work from the future —
+            // a future `submitted_at` would fail
+            // `submissions_reviewed_after_submitted` on the first review. Every
+            // timestamp of a submission sits before its anchor, so the cap
+            // keeps them all in the past and in order. No row — an
+            // enrolment outside any cohort — skips the seed rather than failing
+            // the transaction. `make_interval` is STRICT: a NULL $8 (pending)
+            // gives a NULL `reviewed_at`, as `submissions_reviewed_at_valid`
+            // requires.
+            r#"WITH window_close AS (
+                   SELECT LEAST((c.start_date + a.due_offset_days + $9::int)::timestamp
+                                    AT TIME ZONE 'UTC', NOW()) AS at
+                     FROM enrolments e
+                     JOIN cohorts c ON c.id = e.cohort_id
+                     JOIN assignments a ON a.id = $1
+                    WHERE e.id = $2)
+               INSERT INTO submissions (assignment_id, enrolment_id, attempt, body, status,
+                                        submitted_at, reviewed_by, reviewed_at)
+                    SELECT $1, $2, $3, $4, $5,
+                           at - make_interval(hours => $6),
+                           $7,
+                           at - make_interval(hours => $6) + make_interval(hours => $8::int)
+                      FROM window_close
+                 RETURNING id"#,
+            assignment_id,
+            enrolment_id,
+            seed.attempt,
+            seed.body,
+            seed.status,
+            seed.hours_before_close,
+            reviewer,
+            seed.reviewed_after_hours,
+            SUBMISSION_WINDOW_DAYS,
+        )
+        .fetch_optional(&mut **tx)
+        .await?;
+        let Some(id) = id else {
+            continue;
+        };
+
+        let criterion_ids: Vec<Uuid> = criteria.iter().take(seed.scores.len()).copied().collect();
+        sqlx::query!(
+            "INSERT INTO submission_scores (submission_id, criterion_id, score)
+                  SELECT $1, criterion_id, score
+                    FROM unnest($2::uuid[], $3::int2[]) AS t(criterion_id, score)",
+            id,
+            &criterion_ids,
+            seed.scores,
+        )
+        .execute(&mut **tx)
+        .await?;
+
+        let (labels, urls): (Vec<&str>, Vec<&str>) = seed.links.iter().copied().unzip();
+        sqlx::query!(
+            "INSERT INTO submission_links (submission_id, position, label, url)
+                  SELECT $1, (t.ord - 1)::int, t.label, t.url
+                    FROM unnest($2::text[], $3::text[]) WITH ORDINALITY AS t(label, url, ord)",
+            id,
+            &labels as &[&str],
+            &urls as &[&str],
+        )
+        .execute(&mut **tx)
+        .await?;
+
+        if !seed.feedback.is_empty() {
+            sqlx::query!(
+                "INSERT INTO submission_messages (submission_id, author_id, author_role, body,
+                                                  created_at)
+                      SELECT id, $2, $3, $4, reviewed_at FROM submissions WHERE id = $1",
+                id,
+                reviewer,
+                AUTHOR_FACULTY,
+                seed.feedback,
+            )
+            .execute(&mut **tx)
+            .await?;
+        }
+        for (hours_before_close, body) in seed.learner_messages {
+            // Placed against the submission, which carries the window close.
+            sqlx::query!(
+                "INSERT INTO submission_messages (submission_id, author_id, author_role, body,
+                                                  created_at)
+                      SELECT id, $2, $3, $4,
+                             submitted_at + make_interval(hours => $6::int - $5::int)
+                        FROM submissions WHERE id = $1",
+                id,
+                learner_id,
+                AUTHOR_LEARNER,
+                body,
+                hours_before_close,
+                seed.hours_before_close,
+            )
+            .execute(&mut **tx)
+            .await?;
+        }
+        created += 1;
+    }
+
+    tracing::info!(
+        assignments = assignments.len(),
+        submissions = created,
+        "Seeded assignments and submissions"
+    );
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::models::submission::{
+        FEEDBACK_MAX_LENGTH, MAX_CRITERION_SCORE, SUBMISSION_STATUSES, SUBMISSION_TYPES,
+    };
+
+    fn assignment(title: &str) -> &'static SeedAssignment {
+        SEED_ASSIGNMENTS
+            .iter()
+            .find(|a| a.title == title)
+            .unwrap_or_else(|| panic!("no seed assignment {title:?}"))
+    }
+
+    #[test]
+    fn seed_assignments_satisfy_the_schema() {
+        for a in SEED_ASSIGNMENTS {
+            assert!(SUBMISSION_TYPES.contains(&a.kind), "{}", a.title);
+            assert!(
+                a.max_attempts >= 1 && (1..=5).contains(&a.week),
+                "{}",
+                a.title
+            );
+            assert_eq!(a.criteria.len(), 4, "{}", a.title);
+        }
+    }
+
+    /// Every CHECK on `submissions`, `submission_scores` and
+    /// `submission_messages`, and the story the rows tell: a second attempt
+    /// follows a returned first one, and every message falls inside the window.
+    #[test]
+    fn seed_submissions_are_consistent() {
+        for s in SEED_SUBMISSIONS {
+            let a = assignment(s.assignment);
+            let at = format!("{} / {} #{}", s.email, s.assignment, s.attempt);
+            assert!(SUBMISSION_STATUSES.contains(&s.status), "{at}");
+            assert!((1..=a.max_attempts).contains(&s.attempt), "{at}");
+            assert!((1..=14 * 24).contains(&s.hours_before_close), "{at}");
+
+            let pending = s.status == "pending";
+            assert_eq!(pending, s.reviewed_after_hours.is_none(), "{at}");
+            assert_eq!(pending, s.reviewer.is_empty(), "{at}");
+            if let Some(after) = s.reviewed_after_hours {
+                // Reviewed after it came in, and before the window closes.
+                assert!(after >= 0 && after < s.hours_before_close, "{at}");
+            }
+            assert!(s.scores.len() <= a.criteria.len(), "{at}");
+            assert!(
+                s.scores
+                    .iter()
+                    .all(|x| (1..=MAX_CRITERION_SCORE).contains(x)),
+                "{at}"
+            );
+            if s.status == "reviewed" {
+                assert_eq!(s.scores.len(), a.criteria.len(), "{at}");
+            }
+            if pending {
+                assert!(s.scores.is_empty() && s.feedback.is_empty(), "{at}");
+            }
+            if s.status == "resubmit" {
+                assert!(!s.feedback.is_empty(), "{at}");
+                assert!(s.attempt < a.max_attempts, "{at}");
+            }
+            assert!(s.feedback.chars().count() <= FEEDBACK_MAX_LENGTH, "{at}");
+            for (before_close, body) in s.learner_messages {
+                assert!(
+                    *before_close > 0 && *before_close < s.hours_before_close,
+                    "{at}"
+                );
+                assert!(!body.is_empty() && body.chars().count() <= FEEDBACK_MAX_LENGTH);
+            }
+            if a.kind == "github" {
+                assert!(
+                    s.links
+                        .iter()
+                        .any(|(_, url)| url.starts_with("https://github.com/")),
+                    "{at}"
+                );
+            }
+
+            if s.attempt > 1 {
+                let previous = SEED_SUBMISSIONS
+                    .iter()
+                    .find(|p| {
+                        p.email == s.email
+                            && p.assignment == s.assignment
+                            && p.attempt == s.attempt - 1
+                    })
+                    .unwrap_or_else(|| panic!("{at}: no previous attempt"));
+                assert_eq!(previous.status, "resubmit", "{at}");
+                let returned_before_close =
+                    previous.hours_before_close - previous.reviewed_after_hours.unwrap_or(0);
+                assert!(returned_before_close > s.hours_before_close, "{at}");
+            }
+            let twins = SEED_SUBMISSIONS
+                .iter()
+                .filter(|o| {
+                    o.email == s.email && o.assignment == s.assignment && o.attempt == s.attempt
+                })
+                .count();
+            assert_eq!(twins, 1, "{at}: submissions_attempt_unique");
+        }
+    }
 }

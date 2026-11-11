@@ -1,0 +1,35 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT c.id, c.label, sc.score AS \"score?\"\n             FROM assignment_criteria c\n             LEFT JOIN submission_scores sc\n               ON sc.criterion_id = c.id AND sc.submission_id = $2\n            WHERE c.assignment_id = $1\n         ORDER BY c.position",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "label",
+        "type_info": "Varchar"
+      },
+      {
+        "ordinal": 2,
+        "name": "score?",
+        "type_info": "Int2"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "74c7b687bc1f225d171fb4b33e867afb5f2dc6b174bab011545baed782bf57fc"
+}

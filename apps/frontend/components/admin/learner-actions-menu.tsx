@@ -24,9 +24,10 @@ import type { LearnerRow } from "@/lib/types/learners";
  * `/admin/users/[id]` route yet.
  *
  * The faculty roster (Figma 13728:182795) passes neither mutating callback —
- * suspending and removing are admin acts — and asks for "View submissions",
- * disabled until there is a submissions page. An item whose callback is absent
- * is absent, not disabled: a faculty member cannot get the permission.
+ * suspending and removing are admin acts — and passes `submissionsHref`, which
+ * adds "View submissions": the learner's queue. An item whose callback is
+ * absent is absent, not disabled: a faculty member cannot get the permission,
+ * and admin has no submissions page to offer.
  *
  * The callbacks return `ActionState` because they are network calls that can
  * fail; closing the menu and redrawing would otherwise leave the row
@@ -38,15 +39,15 @@ export function LearnerActionsMenu({
   onSuspend,
   onDelete,
   removeLabel = "Remove from pathway",
-  withSubmissions = false,
+  submissionsHref,
 }: {
   learner: LearnerRow;
   /** Where "View profile" goes; disabled without one. */
   profileHref?: string;
   onSuspend?: () => Promise<ActionState>;
   onDelete?: () => Promise<ActionState>;
-  /** The faculty menu's "View submissions" item. */
-  withSubmissions?: boolean;
+  /** Where the faculty menu's "View submissions" goes; the item is absent without one. */
+  submissionsHref?: string;
   /**
    * What the destructive item removes the learner FROM, said plainly — the
    * pathway, the cohort, the group. Every caller removes a membership, never
@@ -60,7 +61,11 @@ export function LearnerActionsMenu({
   // An absent item is `false` here and filtered out, so the list reads in menu order.
   const offered: (MenuItem | false | undefined)[] = [
     { key: "profile", label: "View profile", href: profileHref, disabled: !profileHref },
-    withSubmissions && { key: "submissions", label: "View submissions", disabled: true },
+    submissionsHref !== undefined && {
+      key: "submissions",
+      label: "View submissions",
+      href: submissionsHref,
+    },
     {
       key: "github",
       label: "Github Link",

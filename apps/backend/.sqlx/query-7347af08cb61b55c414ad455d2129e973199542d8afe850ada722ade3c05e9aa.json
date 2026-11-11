@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO submission_scores (submission_id, criterion_id, score)\n                  SELECT $1, criterion_id, score\n                    FROM unnest($2::uuid[], $3::int2[]) AS t(criterion_id, score)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "UuidArray",
+        "Int2Array"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "7347af08cb61b55c414ad455d2129e973199542d8afe850ada722ade3c05e9aa"
+}
