@@ -744,10 +744,14 @@ pub async fn get_my_submission(
 /// Review one of the caller's learners' submissions: the scores, the status
 /// and reviewer, and the feedback as a thread message, in one transaction.
 ///
-/// Locked as `flag_my_student` is, for the same reason: the submission row
-/// `FOR UPDATE` (two reviewers cannot both pass the pending check), the
-/// enrolment and the caller's Active assignment `FOR SHARE` (removing the
-/// learner from the cohort, or unassigning the caller, waits). 404 when the
+/// Locked as `flag_my_student` is, for the same reason: the enrolment and the
+/// caller's Active assignment `FOR SHARE` (removing the learner from the
+/// cohort, or unassigning the caller, waits), then the submission row
+/// `FOR UPDATE` (two reviewers cannot both pass the pending check).
+///
+/// In that order, in two statements: deleting an enrolment locks it and then
+/// cascades to its submissions, so locking the submission first — which one
+/// statement leaves to the planner — can deadlock against an admin's delete. 404 when the
 /// submission is not in their cohorts; 409 unless it is pending; 422 when
 /// `validate_review` refuses it.
 pub async fn review_my_submission(
@@ -757,8 +761,26 @@ pub async fn review_my_submission(
     Json(req): Json<ReviewSubmissionRequest>,
 ) -> Result<StatusCode, StatusCode> {
     let mut tx = state.db.begin().await.map_err(db_err)?;
-    // The rubric is a scalar subquery: `FOR UPDATE` cannot share a level with
-    // an aggregate.
+    // Scope first, locking the enrolment and the assignment but not the
+    // submission — the order an enrolment delete takes them in.
+    sqlx::query!(
+        "SELECT e.id
+           FROM submissions s
+           JOIN enrolments e ON e.id = s.enrolment_id
+           JOIN cohort_faculty f
+             ON f.cohort_id = e.cohort_id AND f.user_id = $2 AND f.status = $3
+          WHERE s.id = $1
+            FOR SHARE OF e, f",
+        id,
+        me.id,
+        COHORT_FACULTY_ACTIVE,
+    )
+    .fetch_optional(&mut *tx)
+    .await
+    .map_err(db_err)?
+    .ok_or(StatusCode::NOT_FOUND)?;
+    // Then the submission. The rubric is a scalar subquery: `FOR UPDATE`
+    // cannot share a level with an aggregate.
     let current = sqlx::query!(
         r#"SELECT s.status, s.attempt, a.max_attempts,
                   COALESCE((SELECT array_agg(c.id ORDER BY c.position)
@@ -767,15 +789,9 @@ pub async fn review_my_submission(
                       AS "criteria!"
              FROM submissions s
              JOIN assignments a ON a.id = s.assignment_id
-             JOIN enrolments e ON e.id = s.enrolment_id
-             JOIN cohort_faculty f
-               ON f.cohort_id = e.cohort_id AND f.user_id = $2 AND f.status = $3
             WHERE s.id = $1
-              FOR UPDATE OF s
-              FOR SHARE OF e, f"#,
+              FOR UPDATE OF s"#,
         id,
-        me.id,
-        COHORT_FACULTY_ACTIVE,
     )
     .fetch_optional(&mut *tx)
     .await

@@ -105,8 +105,17 @@ export default async function FacultySubmissionsPage({
               divider
             />
             {/* A GET form: every control lands in the URL, and a submit drops
-                `?page=` — page 4 of the old results means nothing. */}
-            <form method="get" action={PATH} className="flex items-center gap-2 pb-4">
+                `?page=` — page 4 of the old results means nothing. Keyed by the
+                applied filters: the selects hold their own state and the search
+                box is uncontrolled, so a client-side navigation that changes the
+                URL (the sidebar link clearing every filter) must remount them,
+                or they keep the old choices and the next submit reapplies them. */}
+            <form
+              key={submissionsHref(filters)}
+              method="get"
+              action={PATH}
+              className="flex items-center gap-2 pb-4"
+            >
               {filters.enrolment ? (
                 <input type="hidden" name="enrolment" value={filters.enrolment} />
               ) : null}
