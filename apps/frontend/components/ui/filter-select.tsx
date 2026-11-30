@@ -15,6 +15,12 @@ import type { SelectOption } from "@/lib/options";
  * Controlled because `Select` styles itself from `value`: uncontrolled it
  * reads as a grey placeholder whatever is chosen. The "all" option is `""`, so
  * it still does — which is the right reading for "no filter".
+ *
+ * The local state is the choice in flight, between the change and the page
+ * load it triggers. A new `value` from the server always wins: a client
+ * navigation that changes the URL (a sidebar link clearing every filter, a tab
+ * link dropping one, Back) keeps this component mounted, and a select still
+ * showing the old choice would resubmit it with the next filter change.
  */
 export function FilterSelect({
   name,
@@ -31,6 +37,14 @@ export function FilterSelect({
   className?: string;
 }) {
   const [current, setCurrent] = useState(value);
+  // Adjusting state while rendering — React's pattern for following a prop
+  // (react.dev, "Adjusting some state when a prop changes"), without the
+  // stale frame an effect would paint first.
+  const [applied, setApplied] = useState(value);
+  if (value !== applied) {
+    setApplied(value);
+    setCurrent(value);
+  }
   return (
     <Select
       name={name}
