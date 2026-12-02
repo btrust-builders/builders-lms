@@ -41,8 +41,8 @@ export const COHORT_STATUS_FILTER_OPTIONS = [
 export const asCohortStatusFilter = (value: string | undefined): CohortStatus | "" =>
   COHORT_STATUSES.includes(value as CohortStatus) ? (value as CohortStatus) : "";
 
-/** The faculty cohort detail's live tabs (Scheduled Sessions is drawn disabled). */
-export const FACULTY_COHORT_TABS = ["overview", "roster", "submissions"] as const;
+/** The faculty cohort detail's tabs; `sessions` is Scheduled Sessions. */
+export const FACULTY_COHORT_TABS = ["overview", "roster", "sessions", "submissions"] as const;
 export type FacultyCohortTab = (typeof FACULTY_COHORT_TABS)[number];
 export const asFacultyCohortTab = (value: string | undefined) =>
   oneOf(value, FACULTY_COHORT_TABS, "overview");

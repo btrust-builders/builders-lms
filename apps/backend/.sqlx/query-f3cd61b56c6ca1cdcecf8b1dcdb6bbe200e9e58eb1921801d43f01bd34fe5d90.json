@@ -1,0 +1,23 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT count(*) AS \"count!\"\n             FROM live_sessions s\n             JOIN live_session_times t ON t.id = s.id\n            WHERE s.cohort_id = ANY($1) AND t.status = $2",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "count!",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "UuidArray",
+        "Text"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "f3cd61b56c6ca1cdcecf8b1dcdb6bbe200e9e58eb1921801d43f01bd34fe5d90"
+}

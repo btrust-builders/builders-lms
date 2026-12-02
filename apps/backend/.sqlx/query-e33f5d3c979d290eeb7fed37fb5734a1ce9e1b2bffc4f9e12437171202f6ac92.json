@@ -1,0 +1,123 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT s.id, s.title, c.slug AS cohort_slug, c.title AS cohort_title,\n                  s.held_on, s.starts_at, s.ends_at, s.timezone,\n                  t.start_instant AS \"start_instant!\", t.end_instant AS \"end_instant!\",\n                  t.week AS \"week!\", t.status AS \"status!\", s.location,\n                  s.recording_url, s.recording_published,\n                  r.expected AS \"expected!\",\n                  CASE WHEN m.marks > 0 THEN m.present END AS present\n             FROM live_sessions s\n             JOIN live_session_times t ON t.id = s.id\n             JOIN cohorts c ON c.id = s.cohort_id\n            CROSS JOIN LATERAL (\n                  SELECT count(*)::int AS expected\n                    FROM enrolments WHERE cohort_id = s.cohort_id) r\n            CROSS JOIN LATERAL (\n                  SELECT count(*) AS marks,\n                         (count(*) FILTER (WHERE a.status = $3))::int AS present\n                    FROM live_session_attendance a\n                    JOIN enrolments e ON e.id = a.enrolment_id AND e.cohort_id = s.cohort_id\n                   WHERE a.session_id = s.id) m\n            WHERE s.cohort_id = ANY($1)\n              AND (t.status = $4) = $2\n         ORDER BY CASE WHEN $2 THEN t.start_instant END DESC,\n                  t.start_instant, s.id\n            LIMIT $5 OFFSET $6",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "title",
+        "type_info": "Varchar"
+      },
+      {
+        "ordinal": 2,
+        "name": "cohort_slug",
+        "type_info": "Varchar"
+      },
+      {
+        "ordinal": 3,
+        "name": "cohort_title",
+        "type_info": "Varchar"
+      },
+      {
+        "ordinal": 4,
+        "name": "held_on",
+        "type_info": "Date"
+      },
+      {
+        "ordinal": 5,
+        "name": "starts_at",
+        "type_info": "Time"
+      },
+      {
+        "ordinal": 6,
+        "name": "ends_at",
+        "type_info": "Time"
+      },
+      {
+        "ordinal": 7,
+        "name": "timezone",
+        "type_info": "Varchar"
+      },
+      {
+        "ordinal": 8,
+        "name": "start_instant!",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 9,
+        "name": "end_instant!",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 10,
+        "name": "week!",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 11,
+        "name": "status!",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 12,
+        "name": "location",
+        "type_info": "Varchar"
+      },
+      {
+        "ordinal": 13,
+        "name": "recording_url",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 14,
+        "name": "recording_published",
+        "type_info": "Bool"
+      },
+      {
+        "ordinal": 15,
+        "name": "expected!",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 16,
+        "name": "present",
+        "type_info": "Int4"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "UuidArray",
+        "Bool",
+        "Text",
+        "Text",
+        "Int8",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      true,
+      true,
+      true,
+      true,
+      false,
+      true,
+      false,
+      null,
+      null
+    ]
+  },
+  "hash": "e33f5d3c979d290eeb7fed37fb5734a1ce9e1b2bffc4f9e12437171202f6ac92"
+}

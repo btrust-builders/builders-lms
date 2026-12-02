@@ -98,6 +98,7 @@ use uuid::Uuid;
 
 use crate::config::Config;
 use crate::handlers::auth::argon2_hash;
+use crate::models::live_session::{PHASE_AFTER, PHASE_BEFORE};
 use crate::models::pathway::{MODE_LIVE_COHORT, MODE_SELF_PACED, STATUS_DRAFT, STATUS_PUBLISHED};
 use crate::models::submission::{AUTHOR_FACULTY, AUTHOR_LEARNER};
 use crate::models::user::{ROLE_ADMIN, ROLE_FACULTY, ROLE_STUDENT};
@@ -194,6 +195,8 @@ async fn seed(pool: &PgPool, cfg: &Config) -> Result<(), sqlx::Error> {
     // After the cohort roster whose enrolments submit, and after the faculty
     // accounts that review.
     seed_submissions(&mut tx).await?;
+    // After the cohorts, their faculty, roster and homegroups.
+    seed_live_sessions(&mut tx).await?;
     seed_notices(&mut tx).await?;
     // After the faculty accounts that host its events.
     seed_events(&mut tx).await?;
@@ -218,8 +221,8 @@ async fn seed(pool: &PgPool, cfg: &Config) -> Result<(), sqlx::Error> {
 
 /// The cohorts the `faculty@example.com` test login teaches: MB (a full
 /// roster with homegroups) and RB (an empty one), so both faculty states can be
-/// signed into.
-const TEST_FACULTY_COHORTS: &[&str] = &["MB - Cohort 1", "RB - Cohort 1"];
+/// signed into, and OS — still running, so its live sessions are upcoming.
+const TEST_FACULTY_COHORTS: &[&str] = &["MB - Cohort 1", "RB - Cohort 1", "OS - Cohort 1"];
 
 /// Assign the faculty test login to `TEST_FACULTY_COHORTS`.
 ///
@@ -2969,12 +2972,324 @@ async fn seed_submissions(tx: &mut sqlx::PgTransaction<'_>) -> Result<(), sqlx::
     Ok(())
 }
 
+/// One topic per week; "Week 4 Live Session - Script & Transactions" is the
+/// row Figma draws. A cohort longer than this wraps round.
+const LIVE_SESSION_TOPICS: [&str; 14] = [
+    "Bitcoin Fundamentals",
+    "Keys & Addresses",
+    "Wallets",
+    "Script & Transactions",
+    "The Network",
+    "The Blockchain",
+    "Mining & Consensus",
+    "Segregated Witness",
+    "Taproot",
+    "Lightning Basics",
+    "Privacy",
+    "Bitcoin Core RPC",
+    "Testing & Review",
+    "Demo Day Prep",
+];
+
+/// Every session runs Tuesday 17:00–18:30, as Figma's rows do.
+const LIVE_SESSION_STARTS_AT: &str = "17:00:00";
+const LIVE_SESSION_ENDS_AT: &str = "18:30:00";
+
+const LIVE_SESSION_DESCRIPTION: &str = "This week's live session: a walkthrough of the topic, \
+     an exercise in breakout groups, and open Q&A.";
+
+/// (item, minutes) — 90 minutes, as Figma's agenda totals.
+const LIVE_SESSION_AGENDA: [(&str, i16); 4] = [
+    ("Welcome and recap of last week", 10),
+    ("Topic walkthrough", 40),
+    ("Breakout group exercise", 30),
+    ("Q&A and next steps", 10),
+];
+
+/// Figma's two checklists, item for item.
+const LIVE_SESSION_BEFORE: [&str; 4] = [
+    "Publish this week's materials",
+    "Confirm guest lecturer",
+    "Post agenda to Discord",
+    "Assign breakout facilitators",
+];
+const CHECKLIST_UPLOAD_RECORDING: &str = "Upload recording";
+const LIVE_SESSION_AFTER: [&str; 4] = [
+    CHECKLIST_UPLOAD_RECORDING,
+    "Post summary to Discord",
+    "Open exercise submissions",
+    "Log attendance",
+];
+
+/// (title, url) — links only.
+const LIVE_SESSION_RESOURCES: [(&str, &str); 2] = [
+    (
+        "Mastering Bitcoin, 3rd edition",
+        "https://github.com/bitcoinbook/bitcoinbook",
+    ),
+    (
+        "Bitcoin Core RPC reference",
+        "https://developer.bitcoin.org/reference/rpc/",
+    ),
+];
+
+/// MB's recordings are published up to this week; the last two are uploaded
+/// but not yet published.
+const RECORDINGS_PUBLISHED_TO_WEEK: i32 = 12;
+
+/// Every seeded cohort's live sessions: one a week, on Tuesdays from the
+/// cohort's first one to its end, each with Figma's agenda, checklists and two
+/// resource links. Dated by the cohort, never by `NOW()`, so whether a session
+/// is upcoming is decided at read time.
+///
+/// MB, the only cohort with learners, also gets what a cohort that has run
+/// would have: a register for every session but its last (so the write has a
+/// real target), RSVPs, recordings, breakouts on its homegroups, and its
+/// checklists ticked where the work was done. Absences are drawn from a hash of
+/// the learner's email and the week — deterministic, and rising gently from
+/// about 5% to 29% over the term.
+async fn seed_live_sessions(tx: &mut sqlx::PgTransaction<'_>) -> Result<(), sqlx::Error> {
+    let seeded = sqlx::query_scalar!(r#"SELECT EXISTS (SELECT 1 FROM live_sessions) AS "seeded!""#)
+        .fetch_one(&mut **tx)
+        .await?;
+    if seeded {
+        return Ok(());
+    }
+
+    let mut mb = None;
+    for cohort in SEED_COHORTS {
+        // By title, as `seed_test_faculty_cohorts` matches: a slug may have
+        // been suffixed on collision.
+        let Some(id) = sqlx::query_scalar!(
+            "SELECT id FROM cohorts WHERE title = $1 ORDER BY created_at, id LIMIT 1",
+            cohort.title,
+        )
+        .fetch_optional(&mut **tx)
+        .await?
+        else {
+            continue;
+        };
+        let has_learners = cohort.title == "MB - Cohort 1";
+        if has_learners {
+            mb = Some(id);
+        }
+        let (recorded, published) = if has_learners {
+            (i32::MAX, RECORDINGS_PUBLISHED_TO_WEEK)
+        } else {
+            (0, 0)
+        };
+        let topics = LIVE_SESSION_TOPICS.as_slice();
+        // Week `w`'s session is `w - 1` weeks after the first Tuesday on or
+        // after the start (ISODOW: Monday 1, Tuesday 2).
+        sqlx::query!(
+            r#"INSERT INTO live_sessions (cohort_id, title, held_on, starts_at, ends_at,
+                                          timezone, location, capacity, description,
+                                          created_by, recording_url, recording_published)
+               SELECT c.id,
+                      'Week ' || w || ' Live Session - '
+                          || ($2::text[])[(w - 1) % cardinality($2::text[]) + 1],
+                      d.first + (w - 1) * 7, $3::time, $4::time, $5,
+                      'https://meet.google.com/' || substr(h.hash, 1, 3) || '-'
+                          || substr(h.hash, 4, 4) || '-' || substr(h.hash, 8, 3),
+                      c.capacity, $6, (SELECT id FROM users WHERE email = $7),
+                      CASE WHEN w <= $8
+                           THEN 'https://drive.google.com/file/d/' || h.hash || '/view' END,
+                      w <= $9
+                 FROM cohorts c
+                CROSS JOIN LATERAL (
+                      SELECT c.start_date + (9 - EXTRACT(ISODOW FROM c.start_date)::int) % 7
+                          AS first) d
+                CROSS JOIN LATERAL generate_series(1, (c.end_date - d.first) / 7 + 1) AS w
+                CROSS JOIN LATERAL (SELECT md5(c.slug || ':' || w) AS hash) h
+                WHERE c.id = $1"#,
+            id,
+            topics as &[&str],
+            LIVE_SESSION_STARTS_AT as &str,
+            LIVE_SESSION_ENDS_AT as &str,
+            SESSION_TIMEZONE,
+            LIVE_SESSION_DESCRIPTION,
+            cohort.faculty.first().map(|(email, _)| *email),
+            recorded,
+            published,
+        )
+        .execute(&mut **tx)
+        .await?;
+    }
+
+    // What every session carries. The table was empty above, so "every row"
+    // is exactly the rows just made.
+    let (agenda, minutes): (Vec<&str>, Vec<i16>) = LIVE_SESSION_AGENDA.iter().copied().unzip();
+    sqlx::query!(
+        "INSERT INTO live_session_agenda_items (session_id, position, title, minutes)
+              SELECT s.id, (a.ord - 1)::int, a.title, a.minutes
+                FROM live_sessions s
+               CROSS JOIN unnest($1::text[], $2::int2[]) WITH ORDINALITY AS a(title, minutes, ord)",
+        &agenda as &[&str],
+        &minutes,
+    )
+    .execute(&mut **tx)
+    .await?;
+    sqlx::query!(
+        "INSERT INTO live_session_checklist_items (session_id, phase, position, label)
+              SELECT s.id, p.phase, (i.ord - 1)::int, i.label
+                FROM live_sessions s
+               CROSS JOIN (VALUES ($1, $2::text[]), ($3, $4::text[])) AS p(phase, labels)
+               CROSS JOIN LATERAL unnest(p.labels) WITH ORDINALITY AS i(label, ord)",
+        PHASE_BEFORE,
+        LIVE_SESSION_BEFORE.as_slice() as &[&str],
+        PHASE_AFTER,
+        LIVE_SESSION_AFTER.as_slice() as &[&str],
+    )
+    .execute(&mut **tx)
+    .await?;
+    let (titles, urls): (Vec<&str>, Vec<&str>) = LIVE_SESSION_RESOURCES.iter().copied().unzip();
+    sqlx::query!(
+        "INSERT INTO live_session_resources (session_id, position, title, url)
+              SELECT s.id, (r.ord - 1)::int, r.title, r.url
+                FROM live_sessions s
+               CROSS JOIN unnest($1::text[], $2::text[]) WITH ORDINALITY AS r(title, url, ord)",
+        &titles as &[&str],
+        &urls as &[&str],
+    )
+    .execute(&mut **tx)
+    .await?;
+
+    let Some(mb) = mb else {
+        tracing::info!("Seeded live sessions");
+        return Ok(());
+    };
+
+    // One breakout per homegroup, the first two facilitated.
+    sqlx::query!(
+        "INSERT INTO live_session_breakouts (session_id, position, name, cohort_group_id,
+                                             facilitator_id)
+              SELECT s.id, g.pos - 1, g.name, g.id,
+                     CASE g.pos WHEN 1 THEN (SELECT id FROM users WHERE email = $2)
+                                WHEN 2 THEN (SELECT id FROM users WHERE email = $3) END
+                FROM live_sessions s
+                JOIN (SELECT id, name, cohort_id,
+                             row_number() OVER (ORDER BY name, id)::int AS pos
+                        FROM cohort_groups WHERE cohort_id = $1) g
+                  ON g.cohort_id = s.cohort_id",
+        mb,
+        REVIEWER_JOSH,
+        REVIEWER_MATHEW,
+    )
+    .execute(&mut **tx)
+    .await?;
+
+    // The register (every week but the last) and the RSVPs (every week), from
+    // one roll per learner and week so the two agree: an absent learner had
+    // declined or said maybe. Marked by the session's creator half an hour
+    // after it ended, capped at now so no mark is dated in the future.
+    sqlx::query!(
+        r#"WITH roll AS (
+               SELECT s.id AS session_id, e.id AS enrolment_id, t.week, s.created_by,
+                      t.start_instant, t.end_instant,
+                      ('x' || substr(md5(u.email || ':' || t.week), 1, 7))::bit(28)::int % 100
+                          AS roll,
+                      max(t.week) OVER () AS last_week
+                 FROM live_sessions s
+                 JOIN live_session_times t ON t.id = s.id
+                 JOIN enrolments e ON e.cohort_id = s.cohort_id
+                 JOIN users u ON u.id = e.user_id
+                WHERE s.cohort_id = $1),
+           marked AS (
+               INSERT INTO live_session_attendance (session_id, enrolment_id, status,
+                                                    marked_by, marked_at)
+               SELECT session_id, enrolment_id,
+                      CASE WHEN roll < 3 + 2 * week THEN 'absent' ELSE 'present' END,
+                      created_by, LEAST(end_instant + INTERVAL '30 minutes', NOW())
+                 FROM roll
+                WHERE week < last_week
+               RETURNING 1)
+           INSERT INTO live_session_rsvps (session_id, enrolment_id, response, responded_at)
+           SELECT session_id, enrolment_id,
+                  CASE WHEN roll < 3 + 2 * week
+                       THEN CASE WHEN roll % 2 = 0 THEN 'declined' ELSE 'maybe' END
+                       WHEN roll % 10 = 0 THEN 'maybe'
+                       ELSE 'attending' END,
+                  LEAST(start_instant - INTERVAL '2 days', NOW())
+             FROM roll"#,
+        mb,
+    )
+    .execute(&mut **tx)
+    .await?;
+
+    // Ticked where the work was done: the preparation before every session
+    // that has begun; after it, the recording upload where there is one and
+    // the rest once the register was taken.
+    sqlx::query!(
+        "UPDATE live_session_checklist_items i
+            SET done_at = LEAST(CASE WHEN i.phase = $2
+                                     THEN t.start_instant - INTERVAL '1 day'
+                                     ELSE t.end_instant + INTERVAL '2 hours' END,
+                                NOW()),
+                done_by = s.created_by
+           FROM live_sessions s
+           JOIN live_session_times t ON t.id = s.id
+          WHERE i.session_id = s.id AND s.cohort_id = $1
+            AND t.start_instant <= NOW()
+            AND (i.phase = $2
+                 OR (i.label = $3 AND s.recording_url IS NOT NULL)
+                 OR (i.label <> $3
+                     AND EXISTS (SELECT 1 FROM live_session_attendance a
+                                  WHERE a.session_id = s.id)))",
+        mb,
+        PHASE_BEFORE,
+        CHECKLIST_UPLOAD_RECORDING,
+    )
+    .execute(&mut **tx)
+    .await?;
+
+    tracing::info!("Seeded live sessions, MB's register and RSVPs");
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::models::live_session::CHECKLIST_PHASES;
     use crate::models::submission::{
         FEEDBACK_MAX_LENGTH, MAX_CRITERION_SCORE, SUBMISSION_STATUSES, SUBMISSION_TYPES,
     };
+
+    /// Every CHECK the live session rows meet, and the Figma row the topics
+    /// must still produce.
+    #[test]
+    fn seed_live_sessions_satisfy_the_schema() {
+        let total: i16 = LIVE_SESSION_AGENDA.iter().map(|(_, minutes)| minutes).sum();
+        assert_eq!(total, 90);
+        for (title, minutes) in LIVE_SESSION_AGENDA {
+            assert!(!title.is_empty() && title.chars().count() <= 120, "{title}");
+            assert!((1..=480).contains(&minutes), "{title}");
+        }
+        for label in LIVE_SESSION_BEFORE.iter().chain(&LIVE_SESSION_AFTER) {
+            assert!(!label.is_empty() && label.chars().count() <= 120, "{label}");
+        }
+        assert!(LIVE_SESSION_AFTER.contains(&CHECKLIST_UPLOAD_RECORDING));
+        assert!(
+            CHECKLIST_PHASES.contains(&PHASE_BEFORE) && CHECKLIST_PHASES.contains(&PHASE_AFTER)
+        );
+        for (title, url) in LIVE_SESSION_RESOURCES {
+            assert!(!title.is_empty() && title.chars().count() <= 120, "{title}");
+            assert!(url.starts_with("https://"), "{url}");
+        }
+        assert_eq!(LIVE_SESSION_TOPICS[3], "Script & Transactions");
+        for topic in LIVE_SESSION_TOPICS {
+            let title = format!("Week 99 Live Session - {topic}");
+            assert!(title.chars().count() <= 160, "{title}");
+        }
+        // HH:MM:SS compares as text.
+        assert!(LIVE_SESSION_STARTS_AT < LIVE_SESSION_ENDS_AT);
+        assert!(LIVE_SESSION_DESCRIPTION.chars().count() <= 2000);
+        for cohort in SEED_COHORTS {
+            assert!((1..=500).contains(&cohort.capacity), "{}", cohort.title);
+        }
+        for title in TEST_FACULTY_COHORTS {
+            assert!(SEED_COHORTS.iter().any(|c| c.title == *title), "{title}");
+        }
+    }
 
     fn assignment(title: &str) -> &'static SeedAssignment {
         SEED_ASSIGNMENTS

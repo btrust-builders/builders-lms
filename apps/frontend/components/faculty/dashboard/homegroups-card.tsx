@@ -26,19 +26,24 @@ type HomegroupSummary = Pick<GroupRow, "slug" | "name" | "memberCount" | "member
  * `groups: null` is "could not load", kept apart from "none yet" — the
  * notices cards' rule; a failed read drawn as an empty list would tell a
  * teacher their cohort has no homegroups.
+ *
+ * `title`: Live Sessions draws the same card as "Breakout Groups" (Figma
+ * 13728:165587) — a session's breakouts are its cohort's homegroups.
  */
 export function HomegroupsCard({
   groups,
   cohortSlug,
+  title = "Homegroups",
 }: {
   groups: HomegroupSummary[] | null;
   /** The cohort these groups belong to — Manage's tab on the Homegroups page. */
   cohortSlug?: string;
+  title?: string;
 }) {
   return (
     <Card className="flex flex-col gap-4 p-6">
       <CardHeader
-        title="Homegroups"
+        title={title}
         actions={
           <ButtonLink href={facultyGroupsHref(cohortSlug)} variant="link" size="inline">
             Manage

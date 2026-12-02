@@ -9,6 +9,7 @@ pub mod faculty;
 pub mod groups;
 pub mod integrations;
 pub mod learners;
+pub mod live_sessions;
 pub mod notices;
 pub mod overview;
 pub mod pagination;

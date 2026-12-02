@@ -4,6 +4,7 @@ import { nullOn404, serverFetch } from "@/lib/api-client";
 import { toProgramOverview } from "@/lib/api/analytics";
 import { toCohort, toCohortList, toCohortStats, type CohortList } from "@/lib/api/cohorts";
 import { toLearnerPage, toLearnerRow } from "@/lib/api/learners";
+import { toPastSessionPage, toSessionDetail, toSessionsOverview } from "@/lib/api/live-sessions";
 import { toFacultyPerson } from "@/lib/api/overview";
 import { toPathway, toPathwayWithCounts, type PathwayWithCounts } from "@/lib/api/pathways";
 import {
@@ -19,6 +20,11 @@ import type { CohortDetail, CohortRef } from "@/lib/types/cohorts";
 import type { FacultyPerson } from "@/lib/types/faculty";
 import type { GroupRow } from "@/lib/types/groups";
 import type { LearnerPage, StudentProfile } from "@/lib/types/learners";
+import type {
+  LiveSessionDetail,
+  LiveSessionsOverview,
+  PastSessionPage,
+} from "@/lib/types/live-sessions";
 import type { MyPathway } from "@/lib/types/pathways";
 import type {
   SubmissionDetail,
@@ -32,6 +38,9 @@ import type {
   CohortGroupResponse,
   CohortListResponse,
   LearnerPageResponse,
+  LiveSessionDetailResponse,
+  LiveSessionPageResponse,
+  LiveSessionsOverviewResponse,
   MyPathwayDetailResponse,
   MyPathwayListResponse,
   StudentProfileResponse,
@@ -297,4 +306,60 @@ export const getMySubmission = cache(async function getMySubmission(
     }),
   );
   return dto ? toSubmissionDetail(dto) : null;
+});
+
+const cohortQuery = (cohort: string | undefined, page = 1) => {
+  const params = new URLSearchParams();
+  if (cohort) params.set("cohort", cohort);
+  if (page > 1) params.set("page", String(page));
+  const qs = params.toString();
+  return qs ? `?${qs}` : "";
+};
+
+/**
+ * Upcoming sessions, Attendance by Week and the next session's checklist, over
+ * the caller's cohorts or one of them — the Live Sessions index and a cohort's
+ * Scheduled Sessions tab and Attendance tile. `null` when `cohort` is not one
+ * of the caller's (the API's 404).
+ */
+export const getMySessionsOverview = cache(async function getMySessionsOverview(
+  cohort?: string,
+): Promise<LiveSessionsOverview | null> {
+  const dto = await nullOn404(
+    serverFetch<LiveSessionsOverviewResponse>(`/faculty/sessions/overview${cohortQuery(cohort)}`, {
+      token: await getAuthCookie(),
+    }),
+  );
+  return dto ? toSessionsOverview(dto) : null;
+});
+
+/**
+ * One page of Past Sessions, newest first; the server clamps `page`. `null`
+ * when `cohort` is not one of the caller's. Positional for `cache`.
+ */
+export const listMyPastSessions = cache(async function listMyPastSessions(
+  cohort: string | undefined,
+  page: number,
+): Promise<PastSessionPage | null> {
+  const dto = await nullOn404(
+    serverFetch<LiveSessionPageResponse>(`/faculty/sessions${cohortQuery(cohort, page)}`, {
+      token: await getAuthCookie(),
+    }),
+  );
+  return dto ? toPastSessionPage(dto) : null;
+});
+
+/**
+ * One session for Live Session Details; `null` when it is not in one of the
+ * caller's cohorts (the API's 404, the same as a missing id).
+ */
+export const getMySession = cache(async function getMySession(
+  id: string,
+): Promise<LiveSessionDetail | null> {
+  const dto = await nullOn404(
+    serverFetch<LiveSessionDetailResponse>(`/faculty/sessions/${encodeURIComponent(id)}`, {
+      token: await getAuthCookie(),
+    }),
+  );
+  return dto ? toSessionDetail(dto) : null;
 });

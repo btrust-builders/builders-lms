@@ -1,0 +1,36 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT i.phase, i.label, i.done_at\n           FROM live_session_checklist_items i\n          WHERE i.phase = $2\n            AND i.session_id = (SELECT t.id\n                                  FROM live_session_times t\n                                 WHERE t.cohort_id = ANY($1) AND t.status = $3\n                              ORDER BY t.start_instant, t.id\n                                 LIMIT 1)\n       ORDER BY i.position",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "phase",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 1,
+        "name": "label",
+        "type_info": "Varchar"
+      },
+      {
+        "ordinal": 2,
+        "name": "done_at",
+        "type_info": "Timestamptz"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "UuidArray",
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      true
+    ]
+  },
+  "hash": "02c2c13d6df43f8ccc3de8d988fd9f6f16cc94d92fc3d21379310964bfe5e8f7"
+}

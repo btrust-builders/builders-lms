@@ -316,6 +316,15 @@ export function ArrowRight(props: IconProps) {
   );
 }
 
+/** Untitled UI `arrow-up-right` — the Next Session hero's Session Page. */
+export function ArrowUpRight(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="M7 17 17 7m0 0H7m10 0v10" />
+    </Icon>
+  );
+}
+
 export function UsersCheck(props: IconProps) {
   return (
     <Icon20 strokeWidth={1.66667} {...props}>

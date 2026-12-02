@@ -92,6 +92,22 @@ export type { SubmissionDetailResponse } from "./SubmissionDetailResponse";
 export type { ReviewDecision } from "./ReviewDecision";
 export type { ReviewScore } from "./ReviewScore";
 export type { ReviewSubmissionRequest } from "./ReviewSubmissionRequest";
+export type { LiveSessionRow } from "./LiveSessionRow";
+export type { RecordingResponse } from "./RecordingResponse";
+export type { PastSessionRow } from "./PastSessionRow";
+export type { LiveSessionPageResponse } from "./LiveSessionPageResponse";
+export type { AttendanceWeekResponse } from "./AttendanceWeekResponse";
+export type { LatestAttendanceResponse } from "./LatestAttendanceResponse";
+export type { ChecklistItemResponse } from "./ChecklistItemResponse";
+export type { LiveSessionsOverviewResponse } from "./LiveSessionsOverviewResponse";
+export type { AgendaItemResponse } from "./AgendaItemResponse";
+export type { SessionResourceResponse } from "./SessionResourceResponse";
+export type { BreakoutResponse } from "./BreakoutResponse";
+export type { AttendanceRowResponse } from "./AttendanceRowResponse";
+export type { LiveSessionDetailResponse } from "./LiveSessionDetailResponse";
+export type { AttendanceStatus } from "./AttendanceStatus";
+export type { AttendanceMark } from "./AttendanceMark";
+export type { MarkAttendanceRequest } from "./MarkAttendanceRequest";
 
 export interface HealthResponse {
   status: string;

@@ -1,7 +1,8 @@
 //! A faculty member's view of the cohorts they teach, the learners in them and
 //! the pathways those cohorts run, and of the notices and events posted to
-//! everyone, and their learners' submissions. Read-only, with two writes:
-//! flagging one of their own learners at-risk, and reviewing a submission.
+//! everyone, their learners' submissions and their cohorts' live sessions.
+//! Read-only, with three writes: flagging one of their own learners at-risk,
+//! reviewing a submission, and marking a session's attendance.
 //!
 //! Every cohort route here is narrowed to `my_cohort_ids` — the one place the
 //! access rule is written — and then runs the same query the admin route runs,
@@ -31,6 +32,7 @@ use crate::handlers::curriculum::{curriculum_weeks, db_err};
 use crate::handlers::events::{calendar, event_by_id, CalendarQuery};
 use crate::handlers::groups::{group_id, group_rows};
 use crate::handlers::learners::{optional_vocab, roster_page, roster_rows, LearnerQuery, Roster};
+use crate::handlers::live_sessions::{past_session_page, session_detail, sessions_overview};
 use crate::handlers::notices::notice_list;
 use crate::handlers::overview::{pathway_overview, OverviewQuery};
 use crate::handlers::pathways::pathway_detail;
@@ -50,6 +52,10 @@ use crate::models::enrolment::{
 };
 use crate::models::event::{EventCalendarResponse, EventResponse};
 use crate::models::group::CohortGroupResponse;
+use crate::models::live_session::{
+    validate_marks, LiveSessionDetailResponse, LiveSessionPageResponse,
+    LiveSessionsOverviewResponse, MarkAttendanceRequest, STATUS_UPCOMING,
+};
 use crate::models::notice::NoticeListResponse;
 use crate::models::overview::OverviewResponse;
 use crate::models::pathway::{
@@ -858,6 +864,134 @@ pub async fn review_my_submission(
     tx.commit().await.map_err(db_err)?;
 
     tracing::info!(submission = %id, status, "submission reviewed");
+    Ok(StatusCode::NO_CONTENT)
+}
+
+/// `?cohort=<slug>&page=` on Live Sessions and the cohort Scheduled Sessions tab.
+#[derive(Debug, Deserialize)]
+pub struct SessionsQuery {
+    #[serde(default)]
+    pub cohort: Option<String>,
+    #[serde(default)]
+    pub page: Option<i64>,
+}
+
+/// Upcoming sessions, Attendance by Week and the next session's checklist,
+/// across the caller's cohorts or one of them. A cohort that is not theirs is
+/// a 404.
+pub async fn get_my_sessions_overview(
+    State(state): State<AppState>,
+    me: FacultyUser,
+    Query(query): Query<SessionsQuery>,
+) -> Result<Json<LiveSessionsOverviewResponse>, StatusCode> {
+    let cohorts = my_filtered_cohort_ids(&state, me.id, query.cohort.as_deref(), None).await?;
+    sessions_overview(&state, &cohorts).await.map(Json)
+}
+
+/// Past Sessions, newest first.
+pub async fn list_my_past_sessions(
+    State(state): State<AppState>,
+    me: FacultyUser,
+    Query(query): Query<SessionsQuery>,
+) -> Result<Json<LiveSessionPageResponse>, StatusCode> {
+    let cohorts = my_filtered_cohort_ids(&state, me.id, query.cohort.as_deref(), None).await?;
+    past_session_page(&state, &cohorts, query.page)
+        .await
+        .map(Json)
+}
+
+/// One session in the caller's cohorts, for Live Session Details.
+pub async fn get_my_session(
+    State(state): State<AppState>,
+    me: FacultyUser,
+    Path(id): Path<Uuid>,
+) -> Result<Json<LiveSessionDetailResponse>, StatusCode> {
+    session_detail(&state, id, me.id).await.map(Json)
+}
+
+/// Mark learners present or absent on one of the caller's sessions, in one
+/// transaction.
+///
+/// Locked as `review_my_submission` is: the caller's Active assignment
+/// `FOR SHARE` (unassigning them waits), then the marked enrolments
+/// `FOR SHARE` (removing one from the cohort waits) — enrolments before the
+/// register rows, the order an enrolment delete cascades in. 404 when the
+/// session is not in their cohorts; 409 before it starts; 422 when
+/// `validate_marks` refuses the marks or one is not in the session's cohort.
+///
+/// Re-sending a mark changes nothing — not even `marked_at`.
+pub async fn mark_my_session_attendance(
+    State(state): State<AppState>,
+    me: FacultyUser,
+    Path(id): Path<Uuid>,
+    Json(req): Json<MarkAttendanceRequest>,
+) -> Result<StatusCode, StatusCode> {
+    validate_marks(&req.marks).map_err(|error| {
+        tracing::info!(session = %id, ?error, "attendance refused");
+        StatusCode::UNPROCESSABLE_ENTITY
+    })?;
+
+    let mut tx = state.db.begin().await.map_err(db_err)?;
+    let session = sqlx::query!(
+        r#"SELECT s.cohort_id, t.status AS "status!"
+             FROM live_sessions s
+             JOIN live_session_times t ON t.id = s.id
+             JOIN cohort_faculty f
+               ON f.cohort_id = s.cohort_id AND f.user_id = $2 AND f.status = $3
+            WHERE s.id = $1
+              FOR SHARE OF f"#,
+        id,
+        me.id,
+        COHORT_FACULTY_ACTIVE,
+    )
+    .fetch_optional(&mut *tx)
+    .await
+    .map_err(db_err)?
+    .ok_or(StatusCode::NOT_FOUND)?;
+    if session.status == STATUS_UPCOMING {
+        return Err(StatusCode::CONFLICT);
+    }
+
+    let (enrolments, statuses): (Vec<Uuid>, Vec<&str>) = req
+        .marks
+        .iter()
+        .map(|mark| (mark.enrolment_id, mark.status.as_str()))
+        .unzip();
+    let in_cohort = sqlx::query_scalar!(
+        r#"SELECT count(*) AS "count!"
+             FROM (SELECT 1 FROM enrolments
+                    WHERE id = ANY($1) AND cohort_id = $2
+                      FOR SHARE) e"#,
+        &enrolments,
+        session.cohort_id,
+    )
+    .fetch_one(&mut *tx)
+    .await
+    .map_err(db_err)?;
+    if in_cohort != enrolments.len() as i64 {
+        tracing::info!(session = %id, "attendance refused: learner outside the cohort");
+        return Err(StatusCode::UNPROCESSABLE_ENTITY);
+    }
+
+    sqlx::query!(
+        "INSERT INTO live_session_attendance (session_id, enrolment_id, status, marked_by)
+              SELECT $1, enrolment_id, status, $4
+                FROM unnest($2::uuid[], $3::text[]) AS t(enrolment_id, status)
+         ON CONFLICT (session_id, enrolment_id) DO UPDATE
+                 SET status = EXCLUDED.status, marked_by = EXCLUDED.marked_by,
+                     marked_at = NOW()
+               WHERE live_session_attendance.status IS DISTINCT FROM EXCLUDED.status",
+        id,
+        &enrolments,
+        &statuses as &[&str],
+        me.id,
+    )
+    .execute(&mut *tx)
+    .await
+    .map_err(db_err)?;
+    tx.commit().await.map_err(db_err)?;
+
+    tracing::info!(session = %id, marks = enrolments.len(), "attendance marked");
     Ok(StatusCode::NO_CONTENT)
 }
 

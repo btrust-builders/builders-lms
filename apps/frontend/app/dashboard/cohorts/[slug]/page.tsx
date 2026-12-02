@@ -7,15 +7,18 @@ import { WeekTimeline } from "@/components/faculty/cohort/week-timeline";
 import { HomegroupsCard } from "@/components/faculty/dashboard/homegroups-card";
 import { ReviewQueueCard } from "@/components/faculty/dashboard/review-queue-card";
 import { FacultyShell } from "@/components/faculty/faculty-shell";
+import { UpcomingSessionsCard } from "@/components/faculty/sessions/upcoming-sessions-card";
 import { AlertTriangle, ListBulleted, UsersCheck } from "@/components/icons";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
+import { LoadError } from "@/components/ui/load-error";
 import { NotTrackedCard } from "@/components/ui/not-tracked-card";
 import { Tabs } from "@/components/ui/tabs";
 import {
   getMyCohort,
+  getMySessionsOverview,
   getMySubmissionsOverview,
   listMyCohortGroups,
   listMyCohortLearners,
@@ -29,16 +32,17 @@ export const metadata = { title: "Cohort" };
 
 /**
  * A faculty member's cohort — Figma 13728:170109 (Overview), 13728:170923
- * (Roster) and 13728:172181 (Submissions), from `GET /faculty/cohorts/{slug}`
- * plus whatever the open tab draws: the groups on Overview, one roster page on
- * Roster, the review queue (the dashboard's card, over this cohort) on
- * Submissions. No tab pays for another's request; the Roster badge reads
- * `cohort.enrolled`, which is the roster's count.
+ * (Roster), 13728:171516 (Scheduled Sessions) and 13728:172181 (Submissions),
+ * from `GET /faculty/cohorts/{slug}` plus whatever the open tab draws: the
+ * groups on Overview, one roster page on Roster, the review queue (the
+ * dashboard's card, over this cohort) on Submissions. No tab pays for
+ * another's request — except the sessions overview, read on every tab for the
+ * Attendance tile, which Scheduled Sessions then draws from too. The Roster
+ * badge reads `cohort.enrolled`, which is the roster's count.
  *
- * Scheduled Sessions is drawn and disabled: it has no data behind it. On
- * Overview, the week-by-week table and Cohort Health say "Not tracked yet" for
- * the same reason; the comp's Linked Channels panel is left out until there is
- * a pathway channel to list beside the groups' ones.
+ * On Overview, the week-by-week table and Cohort Health say "Not tracked yet":
+ * there is no data behind them. The comp's Linked Channels panel is left out
+ * until there is a pathway channel to list beside the groups' ones.
  *
  * Someone else's cohort is a 404 from the API and `notFound()` here — the same
  * page a missing slug gets.
@@ -55,9 +59,10 @@ export default async function FacultyCohortPage({
   const tab = asFacultyCohortTab(one(query, "tab"));
   const page = asPageNumber(one(query, "page"));
 
-  const [, detail, groups, roster, submissions] = await Promise.all([
+  const [, detail, sessions, groups, roster, submissions] = await Promise.all([
     requireFaculty(),
     getMyCohort(slug).catch(() => undefined),
+    getMySessionsOverview(slug).catch(() => undefined),
     tab === "overview" ? listMyCohortGroups(slug).catch(() => null) : null,
     tab === "roster" ? listMyCohortLearners(slug, page).catch(() => null) : null,
     tab === "submissions" ? getMySubmissionsOverview(slug).catch(() => null) : null,
@@ -101,7 +106,11 @@ export default async function FacultyCohortPage({
           </>
         }
       />
-      <CohortFigures cohort={cohort} stats={stats} />
+      <CohortFigures
+        cohort={cohort}
+        stats={stats}
+        attendance={sessions === null ? undefined : sessions?.latest}
+      />
       <Tabs
         aria-label="Cohort sections"
         active={tab}
@@ -113,12 +122,23 @@ export default async function FacultyCohortPage({
             href: href("roster"),
             badge: <Badge>{cohort.enrolled}</Badge>,
           },
-          { key: "sessions", label: "Scheduled Sessions" },
+          { key: "sessions", label: "Scheduled Sessions", href: href("sessions") },
           { key: "submissions", label: "Submissions", href: href("submissions") },
         ]}
       />
 
-      {tab === "submissions" ? (
+      {tab === "sessions" ? (
+        sessions ? (
+          <UpcomingSessionsCard
+            sessions={sessions.upcoming}
+            total={sessions.upcomingTotal}
+            now={new Date()}
+            hero
+          />
+        ) : (
+          <LoadError what="this cohort's sessions" />
+        )
+      ) : tab === "submissions" ? (
         <ReviewQueueCard
           overview={submissions}
           viewAllHref={submissionsHref({ cohort: cohort.slug })}

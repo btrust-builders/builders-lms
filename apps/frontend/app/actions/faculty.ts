@@ -6,6 +6,7 @@ import { requireFaculty } from "@/lib/session";
 import type { ActionState } from "@/lib/types/action-state";
 import { flagStudentSchema } from "@/lib/validation/faculty";
 import { formText, invalid } from "@/lib/validation/form-errors";
+import { markAttendanceSchema } from "@/lib/validation/live-sessions";
 import { reviewSubmissionSchema } from "@/lib/validation/submissions";
 
 /**
@@ -86,6 +87,48 @@ export async function reviewSubmission(
       404: "This submission is no longer available.",
       409: "This submission has already been reviewed.",
       422: "This review could not be saved: check the rubric and the feedback, then try again.",
+    },
+    () => revalidatePath("/dashboard", "layout"),
+    requireFaculty,
+  );
+}
+
+/**
+ * The register on Live Session Details — Figma 13728:166643.
+ * `POST /faculty/sessions/{id}/attendance`: marks each learner sent present or
+ * absent, in one transaction. A 204 (lesson 59).
+ *
+ * The form sends one `status` and the learners it applies to as repeated
+ * `enrolment` fields: a row's menu sends one, Mark all present sends every
+ * learner not yet marked — so it never overwrites an absence.
+ *
+ * Revalidates every faculty page: the index's figures, the cohort's Attendance
+ * tile and the register all count marks.
+ */
+export async function markAttendance(
+  sessionId: string,
+  _prev: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  await requireFaculty();
+
+  const parsed = markAttendanceSchema.safeParse({
+    status: formText(formData, "status"),
+    enrolments: formData.getAll("enrolment").map(String),
+  });
+  if (!parsed.success) return invalid(parsed.error);
+
+  const { status, enrolments } = parsed.data;
+  return mutate(
+    `/faculty/sessions/${seg(sessionId)}/attendance`,
+    {
+      method: "POST",
+      body: JSON.stringify({ marks: enrolments.map((enrolmentId) => ({ enrolmentId, status })) }),
+    },
+    {
+      404: "This session is no longer in one of your cohorts.",
+      409: "This session hasn’t started yet, so attendance can’t be marked.",
+      422: "Attendance could not be saved: a learner may have left the cohort. Refresh and try again.",
     },
     () => revalidatePath("/dashboard", "layout"),
     requireFaculty,

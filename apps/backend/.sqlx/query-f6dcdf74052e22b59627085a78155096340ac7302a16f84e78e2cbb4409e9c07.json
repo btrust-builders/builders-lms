@@ -1,0 +1,17 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO live_session_checklist_items (session_id, phase, position, label)\n              SELECT s.id, p.phase, (i.ord - 1)::int, i.label\n                FROM live_sessions s\n               CROSS JOIN (VALUES ($1, $2::text[]), ($3, $4::text[])) AS p(phase, labels)\n               CROSS JOIN LATERAL unnest(p.labels) WITH ORDINALITY AS i(label, ord)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "TextArray",
+        "Text",
+        "TextArray"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "f6dcdf74052e22b59627085a78155096340ac7302a16f84e78e2cbb4409e9c07"
+}
