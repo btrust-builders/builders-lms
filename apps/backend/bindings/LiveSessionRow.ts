@@ -12,11 +12,7 @@ date: string, startTime: string, endTime: string,
 /**
  * IANA id; the page derives the short label ("GMT") from it.
  */
-timezone: string, startsAt: string, endsAt: string, 
-/**
- * 1-based week of the cohort.
- */
-week: number, 
+timezone: string, startsAt: string, 
 /**
  * `upcoming`, `live` or `ended`, against now.
  */

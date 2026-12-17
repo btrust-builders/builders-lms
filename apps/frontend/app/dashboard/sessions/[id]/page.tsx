@@ -61,7 +61,7 @@ export default async function LiveSessionPage({ params }: { params: Promise<{ id
           <SessionDetailsCard detail={detail} />
           <ChecklistCard
             title="After the session"
-            items={detail.checklist.filter((item) => item.phase === "after")}
+            items={detail.checklist}
             emptyMessage="Nothing to follow up"
           />
           <ResourcesCard resources={detail.resources} />

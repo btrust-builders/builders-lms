@@ -1,7 +1,7 @@
 import { CheckCircle } from "@/components/icons";
 import { Card, CardHeader } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
-import type { ChecklistItem } from "@/lib/types/live-sessions";
+import type { ChecklistItemResponse } from "@builders-lms/api-types";
 import { cn } from "@/lib/utils";
 
 /**
@@ -17,7 +17,7 @@ export function ChecklistCard({
   emptyMessage,
 }: {
   title: string;
-  items: ChecklistItem[];
+  items: ChecklistItemResponse[];
   emptyMessage: string;
 }) {
   return (
@@ -27,11 +27,13 @@ export function ChecklistCard({
         <EmptyState icon={CheckCircle} message={emptyMessage} />
       ) : (
         <ul className="flex flex-col">
-          {items.map((item) => {
+          {items.map((item, i) => {
             const done = item.doneAt !== null;
             return (
               <li
-                key={`${item.phase}-${item.label}`}
+                // By position: the list is in its stored order, and two items
+                // may share a label.
+                key={i}
                 className="border-b border-gray-200 py-3 first:pt-0 last:border-b-0 last:pb-0"
               >
                 <label className="flex items-center gap-3">

@@ -1,0 +1,41 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT t.week AS \"week!\",\n                  COALESCE(sum(r.present), 0)::bigint AS \"present!\",\n                  count(*) FILTER (WHERE r.marks > 0) AS \"logged!\",\n                  COALESCE(max(r.expected), 0)::bigint AS \"roster!\"\n             FROM live_session_times t\n             JOIN live_session_registers r ON r.session_id = t.id\n            WHERE t.cohort_id = $1 AND t.status <> $2\n         GROUP BY t.week\n         ORDER BY t.week",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "week!",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 1,
+        "name": "present!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 2,
+        "name": "logged!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 3,
+        "name": "roster!",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text"
+      ]
+    },
+    "nullable": [
+      true,
+      null,
+      null,
+      null
+    ]
+  },
+  "hash": "7f2294957acbe74f17b44a5b7562cce90cfa21da45267a2c76c8b0aded8b0dfe"
+}

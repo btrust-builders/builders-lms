@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT count(*) AS \"count!\"\n             FROM live_sessions s\n             JOIN live_session_times t ON t.id = s.id\n            WHERE s.cohort_id = ANY($1) AND t.status = $2",
+  "query": "SELECT count(*) AS \"count!\"\n             FROM live_session_times t\n            WHERE t.cohort_id = ANY($1) AND t.status = $2",
   "describe": {
     "columns": [
       {
@@ -19,5 +19,5 @@
       null
     ]
   },
-  "hash": "f3cd61b56c6ca1cdcecf8b1dcdb6bbe200e9e58eb1921801d43f01bd34fe5d90"
+  "hash": "e2cfc813e44bb47bae6a3b75c66b3e29d0fd7a4a8d75983226d294311d260030"
 }

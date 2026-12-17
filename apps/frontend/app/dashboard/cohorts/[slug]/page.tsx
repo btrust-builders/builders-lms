@@ -18,7 +18,8 @@ import { NotTrackedCard } from "@/components/ui/not-tracked-card";
 import { Tabs } from "@/components/ui/tabs";
 import {
   getMyCohort,
-  getMySessionsOverview,
+  getMyCohortAttendance,
+  getMyCohortSessions,
   getMySubmissionsOverview,
   listMyCohortGroups,
   listMyCohortLearners,
@@ -35,10 +36,10 @@ export const metadata = { title: "Cohort" };
  * (Roster), 13728:171516 (Scheduled Sessions) and 13728:172181 (Submissions),
  * from `GET /faculty/cohorts/{slug}` plus whatever the open tab draws: the
  * groups on Overview, one roster page on Roster, the review queue (the
- * dashboard's card, over this cohort) on Submissions. No tab pays for
- * another's request — except the sessions overview, read on every tab for the
- * Attendance tile, which Scheduled Sessions then draws from too. The Roster
- * badge reads `cohort.enrolled`, which is the roster's count.
+ * dashboard's card, over this cohort) on Submissions, its upcoming sessions on
+ * Scheduled Sessions (`GET /faculty/cohorts/{slug}/sessions`). No tab pays for another's request; the Attendance tile's
+ * own small read (`GET /faculty/cohorts/{slug}/attendance`) runs on every tab.
+ * The Roster badge reads `cohort.enrolled`, which is the roster's count.
  *
  * On Overview, the week-by-week table and Cohort Health say "Not tracked yet":
  * there is no data behind them. The comp's Linked Channels panel is left out
@@ -59,10 +60,11 @@ export default async function FacultyCohortPage({
   const tab = asFacultyCohortTab(one(query, "tab"));
   const page = asPageNumber(one(query, "page"));
 
-  const [, detail, sessions, groups, roster, submissions] = await Promise.all([
+  const [, detail, attendance, sessions, groups, roster, submissions] = await Promise.all([
     requireFaculty(),
     getMyCohort(slug).catch(() => undefined),
-    getMySessionsOverview(slug).catch(() => undefined),
+    getMyCohortAttendance(slug).catch(() => null),
+    tab === "sessions" ? getMyCohortSessions(slug).catch(() => null) : null,
     tab === "overview" ? listMyCohortGroups(slug).catch(() => null) : null,
     tab === "roster" ? listMyCohortLearners(slug, page).catch(() => null) : null,
     tab === "submissions" ? getMySubmissionsOverview(slug).catch(() => null) : null,
@@ -109,7 +111,7 @@ export default async function FacultyCohortPage({
       <CohortFigures
         cohort={cohort}
         stats={stats}
-        attendance={sessions === null ? undefined : sessions?.latest}
+        attendance={attendance}
       />
       <Tabs
         aria-label="Cohort sections"
@@ -129,12 +131,7 @@ export default async function FacultyCohortPage({
 
       {tab === "sessions" ? (
         sessions ? (
-          <UpcomingSessionsCard
-            sessions={sessions.upcoming}
-            total={sessions.upcomingTotal}
-            now={new Date()}
-            hero
-          />
+          <UpcomingSessionsCard upcoming={sessions} now={new Date()} hero />
         ) : (
           <LoadError what="this cohort's sessions" />
         )

@@ -4,4 +4,8 @@
  * The most recent session with a register — the cohort's Attendance tile
  * ("78%, Week 3 live session").
  */
-export type LatestAttendanceResponse = { sessionId: string, title: string, week: number, present: number, expected: number, percent: number, };
+export type LatestAttendanceResponse = { 
+/**
+ * 1-based week of the cohort.
+ */
+week: number, percent: number, };

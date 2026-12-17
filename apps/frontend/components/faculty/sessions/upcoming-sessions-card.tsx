@@ -11,7 +11,7 @@ import { Card, CardHeader } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { TextLink } from "@/components/ui/text-link";
 import { joinUrl, meetingUrl, sessionHref, timeUntil } from "@/lib/live-session-display";
-import type { LiveSession } from "@/lib/types/live-sessions";
+import type { LiveSession, UpcomingSessions } from "@/lib/types/live-sessions";
 import { cn } from "@/lib/utils";
 
 /**
@@ -28,13 +28,11 @@ import { cn } from "@/lib/utils";
  * counts them all and the card says how many it shows.
  */
 export function UpcomingSessionsCard({
-  sessions,
-  total,
+  upcoming: { sessions, total },
   now,
   hero = false,
 }: {
-  sessions: LiveSession[];
-  total: number;
+  upcoming: UpcomingSessions;
   now: Date;
   hero?: boolean;
 }) {
@@ -113,7 +111,6 @@ function SessionRow({ session, now }: { session: LiveSession; now: Date }) {
  * it starts, its page, and Start Session when `joinUrl` allows it.
  */
 function NextSessionHero({ session, now }: { session: LiveSession; now: Date }) {
-  const join = joinUrl(session, now);
   const soon = session.status === "live" ? "Live now" : `In ${timeUntil(session.startsAt, now)}`;
   return (
     <section
@@ -140,14 +137,7 @@ function NextSessionHero({ session, now }: { session: LiveSession; now: Date }) 
             <ArrowUpRight className="size-5" />
             Session Page
           </ButtonLink>
-          {join ? (
-            <StartSessionLink url={join} title={session.title} />
-          ) : (
-            <Button variant="secondary" size="sm" disabled>
-              <VideoRecorder className="size-5" />
-              Start Session
-            </Button>
-          )}
+          <StartSessionLink url={joinUrl(session, now)} title={session.title} />
         </div>
       </div>
     </section>

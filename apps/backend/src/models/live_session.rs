@@ -2,22 +2,20 @@
 //! section reads and writes them.
 //!
 //! A session travels as its wall-clock date and times plus its IANA zone —
-//! what the page prints ("Tue • 17:00-18:30 GMT") — and as the instants
-//! `startsAt`/`endsAt` the `live_session_times` view derives from them, which
-//! drive "Starts in 2 days" and Start Session.
+//! what the page prints ("Tue • 17:00-18:30 GMT") — and as the instant
+//! `startsAt` the `live_session_times` view derives from them, which drives
+//! "Starts in 2 days" and Start Session.
 
 use chrono::{DateTime, NaiveDate, NaiveTime, Utc};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
 use crate::models::enrolment::{percent, ProfileCohortResponse};
+use crate::models::group::CohortGroupResponse;
 
 /// Mirrors `live_session_attendance_status_valid`.
 pub const ATTENDANCE_STATUSES: [&str; 2] = ["present", "absent"];
 pub const ATTENDANCE_PRESENT: &str = "present";
-
-/// Mirrors `live_session_rsvps_response_valid`.
-pub const RSVP_RESPONSES: [&str; 3] = ["attending", "maybe", "declined"];
 
 /// Mirrors `live_session_checklist_items_phase_valid`.
 pub const CHECKLIST_PHASES: [&str; 2] = ["before", "after"];
@@ -54,9 +52,6 @@ pub struct LiveSessionRow {
     /// IANA id; the page derives the short label ("GMT") from it.
     pub timezone: String,
     pub starts_at: DateTime<Utc>,
-    pub ends_at: DateTime<Utc>,
-    /// 1-based week of the cohort.
-    pub week: i32,
     /// `upcoming`, `live` or `ended`, against now.
     pub status: String,
     /// "Location or call link"; linked only when it is http(s).
@@ -113,42 +108,53 @@ pub struct AttendanceWeekResponse {
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
 pub struct LatestAttendanceResponse {
-    pub session_id: Uuid,
-    pub title: String,
+    /// 1-based week of the cohort.
     pub week: i32,
-    pub present: i32,
-    pub expected: i32,
     pub percent: i32,
 }
 
-/// One checklist item.
+/// A cohort's Attendance tile: `latest` is `None` before any register.
+#[derive(Debug, Serialize, ts_rs::TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct CohortAttendanceResponse {
+    pub latest: Option<LatestAttendanceResponse>,
+}
+
+/// One checklist item. Each list holds one phase, so the phase is not sent.
 #[derive(Debug, Serialize, ts_rs::TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
 pub struct ChecklistItemResponse {
-    /// `before` or `after`.
-    pub phase: String,
     pub label: String,
     pub done_at: Option<DateTime<Utc>>,
 }
 
-/// The index's figures — also the cohort's Scheduled Sessions tab, with
-/// `?cohort=`.
+/// The next `UPCOMING_LIMIT` sessions not yet ended, soonest first (a session
+/// under way leads), and how many there are in all — the index's Upcoming
+/// Sessions and a cohort's Scheduled Sessions tab.
+#[derive(Debug, Serialize, ts_rs::TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct UpcomingSessionsResponse {
+    pub sessions: Vec<LiveSessionRow>,
+    pub total: i32,
+}
+
+/// The Live Sessions index's figures, over all the caller's cohorts.
 #[derive(Debug, Serialize, ts_rs::TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
 pub struct LiveSessionsOverviewResponse {
-    /// The next `UPCOMING_LIMIT` sessions not yet ended, soonest first; a
-    /// session under way leads.
-    pub upcoming: Vec<LiveSessionRow>,
-    pub upcoming_total: i32,
-    /// The cohort the chart and the breakout card describe: the one asked
-    /// for, else the one with the latest register, else the one with the
-    /// latest session. `None` with no sessions in scope.
+    pub upcoming: UpcomingSessionsResponse,
+    /// The cohort the chart and the breakout card describe: the only one,
+    /// else the one with the latest register, else the one with the latest
+    /// session. `None` with no sessions in scope.
     pub chart_cohort: Option<ProfileCohortResponse>,
     /// `chart_cohort`'s weeks that have begun, in order.
     pub weeks: Vec<AttendanceWeekResponse>,
-    pub latest: Option<LatestAttendanceResponse>,
+    /// `chart_cohort`'s homegroups — the index's Breakout Groups.
+    pub groups: Vec<CohortGroupResponse>,
     /// "Before the next session": the next upcoming session's `before` items.
     pub next_checklist: Vec<ChecklistItemResponse>,
 }
@@ -208,20 +214,18 @@ pub struct AttendanceRowResponse {
 #[ts(export)]
 pub struct LiveSessionDetailResponse {
     pub session: LiveSessionRow,
-    pub description: String,
     /// `None` is no limit.
     pub capacity: Option<i32>,
     /// `None` when the account is gone.
     pub created_by: Option<String>,
     pub recording: Option<RecordingResponse>,
     pub agenda: Vec<AgendaItemResponse>,
-    /// Both phases, `before` first, each in order.
+    /// "After the session", in order.
     pub checklist: Vec<ChecklistItemResponse>,
     pub resources: Vec<SessionResourceResponse>,
     pub breakouts: Vec<BreakoutResponse>,
     /// The cohort's learners, alphabetical.
     pub attendance: Vec<AttendanceRowResponse>,
-    pub present: i32,
     /// False before the session starts.
     pub can_mark: bool,
 }

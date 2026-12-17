@@ -1,6 +1,7 @@
 import { AudienceMeta, FacultyListCard } from "@/components/faculty/notices/faculty-list-card";
 import { Calendar, CalendarMini, Plus } from "@/components/icons";
 import { Button } from "@/components/ui/button";
+import { DateTile } from "@/components/ui/date-tile";
 import { TextLink } from "@/components/ui/text-link";
 import {
   eventDateTile,
@@ -20,13 +21,9 @@ import type { Event } from "@/lib/types/events";
  * comp's "GMT" would be a claim.
  */
 function FacultyEventRow({ event, href }: { event: Event; href: string }) {
-  const tile = eventDateTile(event.date);
   return (
     <li className="flex items-center gap-4 border-b border-gray-200 pb-4">
-      <div className="flex w-[62px] shrink-0 flex-col items-center justify-center self-stretch rounded border border-gray-200 bg-gray-100 p-2">
-        <span className="text-xs text-gray-500">{tile.month}</span>
-        <span className="text-lg font-semibold text-gray-900">{tile.day}</span>
-      </div>
+      <DateTile {...eventDateTile(event.date)} dateTime={event.date} className="self-stretch" />
       <div className="flex min-w-0 flex-1 flex-col gap-2">
         <p className="text-sm text-gray-600">{event.title}</p>
         <div className="flex min-w-0 items-center gap-4 text-xs text-gray-500">

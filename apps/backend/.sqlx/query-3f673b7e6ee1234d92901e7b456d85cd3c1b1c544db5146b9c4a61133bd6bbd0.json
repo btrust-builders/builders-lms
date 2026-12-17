@@ -1,0 +1,34 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT c.id, c.slug, c.title\n             FROM cohorts c\n             LEFT JOIN (\n                  SELECT t.cohort_id,\n                         max(t.start_instant) FILTER (WHERE r.marks > 0) AS logged_at,\n                         max(t.start_instant) AS latest_at\n                    FROM live_session_times t\n                    JOIN live_session_registers r ON r.session_id = t.id\n                   WHERE t.cohort_id = ANY($1)\n                GROUP BY t.cohort_id) x ON x.cohort_id = c.id\n            WHERE c.id = ANY($1)\n              AND (cardinality($1) = 1 OR x.cohort_id IS NOT NULL)\n         ORDER BY x.logged_at DESC NULLS LAST, x.latest_at DESC NULLS LAST,\n                  c.start_date, c.slug\n            LIMIT 1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "slug",
+        "type_info": "Varchar"
+      },
+      {
+        "ordinal": 2,
+        "name": "title",
+        "type_info": "Varchar"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "UuidArray"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "3f673b7e6ee1234d92901e7b456d85cd3c1b1c544db5146b9c4a61133bd6bbd0"
+}

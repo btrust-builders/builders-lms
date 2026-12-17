@@ -10,7 +10,7 @@ import type { SessionResourceResponse } from "./SessionResourceResponse";
 /**
  * The Live Session Details page.
  */
-export type LiveSessionDetailResponse = { session: LiveSessionRow, description: string, 
+export type LiveSessionDetailResponse = { session: LiveSessionRow, 
 /**
  * `None` is no limit.
  */
@@ -20,13 +20,13 @@ capacity: number | null,
  */
 createdBy: string | null, recording: RecordingResponse | null, agenda: Array<AgendaItemResponse>, 
 /**
- * Both phases, `before` first, each in order.
+ * "After the session", in order.
  */
 checklist: Array<ChecklistItemResponse>, resources: Array<SessionResourceResponse>, breakouts: Array<BreakoutResponse>, 
 /**
  * The cohort's learners, alphabetical.
  */
-attendance: Array<AttendanceRowResponse>, present: number, 
+attendance: Array<AttendanceRowResponse>, 
 /**
  * False before the session starts.
  */

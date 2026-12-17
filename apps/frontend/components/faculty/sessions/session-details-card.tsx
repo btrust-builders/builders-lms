@@ -11,7 +11,7 @@ import {
   sessionTimeLabel,
 } from "@/lib/live-session-display";
 import type { LiveSessionDetail } from "@/lib/types/live-sessions";
-import { RECORDING } from "@/lib/validation/live-session-options";
+import { recordingPill } from "@/lib/validation/live-session-options";
 
 /**
  * "Session Details" — Figma 13728:166643: Date, Time, Location (the call's
@@ -46,7 +46,7 @@ export function SessionDetailsCard({ detail }: { detail: LiveSessionDetail }) {
     ["Capacity", detail.capacity === null ? "No limit" : plural(detail.capacity, "learner")],
   ];
   if (recording) {
-    const pill = RECORDING[recording.published ? "published" : "unpublished"];
+    const pill = recordingPill(recording);
     rows.push([
       "Recording",
       <span key="recording" className="flex items-center justify-end gap-2">

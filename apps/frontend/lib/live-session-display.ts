@@ -1,19 +1,20 @@
-import { utc } from "@/lib/date";
-import { eventPlatform, eventWeekdayLabel } from "@/lib/event-display";
+import { durationLabel, utc } from "@/lib/date";
+import { eventDateTile, eventPlatform, eventWeekdayLabel } from "@/lib/event-display";
+import { isWebUrl } from "@/lib/submission-display";
 import type { LiveSession } from "@/lib/types/live-sessions";
+import { PLATFORM_NAMES } from "@/lib/validation/event-options";
 
 /**
  * How a live session reads — importable from a client component (no
  * `server-only`, no zod).
  *
  * A session is stored as its wall-clock date and times plus its IANA zone,
- * and the API also sends the instants. The date and times are printed as
+ * and the API also sends the start instant. The date and times are printed as
  * stored ("Tue • 17:00-18:30 GMT"); the zone's offset is taken AT the
  * session's instant, so a zone with summer time names the right half of the
- * year. "Starts in 2 days" and Start Session use the instants.
+ * year. "Starts in 2 days" and Start Session use the instant.
  */
 
-const MONTH_SHORT = new Intl.DateTimeFormat("en-US", { month: "short", timeZone: "UTC" });
 const DAY_MONTH_YEAR = new Intl.DateTimeFormat("en-GB", {
   day: "numeric",
   month: "short",
@@ -28,11 +29,11 @@ const FULL_DATE = new Intl.DateTimeFormat("en-GB", {
   timeZone: "UTC",
 });
 
-/** "JUN" over "24" — the comp's date tile, day zero-padded ("01"). */
-export const sessionDateTile = (date: string) => ({
-  month: MONTH_SHORT.format(utc(date)).toUpperCase(),
-  day: String(utc(date).getUTCDate()).padStart(2, "0"),
-});
+/** The event tile ("JUN" over "24") with the day zero-padded, as the sessions comp draws it ("01"). */
+export function sessionDateTile(date: string) {
+  const { month, day } = eventDateTile(date);
+  return { month, day: day.padStart(2, "0") };
+}
 
 /** "4 Aug 2026" — a Past Sessions row; the term spans a year boundary. */
 export const sessionDateLabel = (date: string) => DAY_MONTH_YEAR.format(utc(date));
@@ -78,21 +79,9 @@ export const sessionTimeLabel = (s: Timing) =>
 export const sessionWhenLabel = (s: Timing) =>
   `${eventWeekdayLabel(s.date)} • ${hhmm(s.startTime)}-${hhmm(s.endTime)} ${zoneLabel(s.timezone, s.startsAt)}`;
 
-/**
- * The time until `startsAt` in its largest whole unit — "2 days", "5 hours",
- * "under a minute" — rounded down, as `elapsed` rounds an age.
- */
-export function timeUntil(startsAt: string, now: Date) {
-  const minutes = Math.max(0, Math.floor((new Date(startsAt).getTime() - now.getTime()) / 60_000));
-  if (minutes < 1) return "under a minute";
-  const [count, unit] =
-    minutes < 60
-      ? [minutes, "minute"]
-      : minutes < 24 * 60
-        ? [Math.floor(minutes / 60), "hour"]
-        : [Math.floor(minutes / (24 * 60)), "day"];
-  return `${count} ${unit}${count === 1 ? "" : "s"}`;
-}
+/** The time until `startsAt`: "2 days", "5 hours", "under a minute". */
+export const timeUntil = (startsAt: string, now: Date) =>
+  durationLabel(now.toISOString(), new Date(startsAt));
 
 /** The header's pill: "Starts in 2 days", "Live now", "Ended". */
 export function sessionStatusPill(s: Pick<LiveSession, "status" | "startsAt">, now: Date) {
@@ -107,16 +96,12 @@ export function sessionStatusPill(s: Pick<LiveSession, "status" | "startsAt">, n
 }
 
 /**
- * The location as a link, when it is one: http(s) only, so a stored
- * `javascript:` or a room name is never an href.
+ * The location as a link, when it is one: http(s) only (`isWebUrl`), so a
+ * stored `javascript:` or a room name is never an href.
  */
 export function meetingUrl(location: string): string | null {
-  try {
-    const url = new URL(location.trim());
-    return url.protocol === "https:" || url.protocol === "http:" ? url.href : null;
-  } catch {
-    return null;
-  }
+  const value = location.trim();
+  return isWebUrl(value) ? new URL(value).href : null;
 }
 
 /** How far ahead Start Session opens: a week, so a weekly cohort's next session. */
@@ -140,8 +125,6 @@ export function locationLabel(location: string) {
   return platform === "other" ? label || "—" : PLATFORM_NAMES[platform];
 }
 
-const PLATFORM_NAMES = { zoom: "Zoom", meet: "Google Meet", jitsi: "Jitsi" } as const;
-
 /** "00:10" — an agenda line's offset from the start, as the comp prints it. */
 const offsetLabel = (minutes: number) =>
   `${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`;
@@ -164,11 +147,6 @@ export const attendanceFraction = (present: number | null, expected: number) =>
 /** One session's details page. */
 export const sessionHref = (id: string) => `/dashboard/sessions/${encodeURIComponent(id)}`;
 
-/** The Live Sessions index, narrowed to a cohort and/or on a page of Past Sessions. */
-export function sessionsHref({ cohort, page = 1 }: { cohort?: string; page?: number } = {}) {
-  const params = new URLSearchParams();
-  if (cohort) params.set("cohort", cohort);
-  if (page > 1) params.set("page", String(page));
-  const qs = params.toString();
-  return qs ? `/dashboard/sessions?${qs}` : "/dashboard/sessions";
-}
+/** The Live Sessions index on a page of Past Sessions. */
+export const sessionsHref = (page = 1) =>
+  page > 1 ? `/dashboard/sessions?page=${page}` : "/dashboard/sessions";

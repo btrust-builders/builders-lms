@@ -98,7 +98,7 @@ use uuid::Uuid;
 
 use crate::config::Config;
 use crate::handlers::auth::argon2_hash;
-use crate::models::live_session::{PHASE_AFTER, PHASE_BEFORE};
+use crate::models::live_session::{PHASE_AFTER, PHASE_BEFORE, STATUS_ENDED};
 use crate::models::pathway::{MODE_LIVE_COHORT, MODE_SELF_PACED, STATUS_DRAFT, STATUS_PUBLISHED};
 use crate::models::submission::{AUTHOR_FACULTY, AUTHOR_LEARNER};
 use crate::models::user::{ROLE_ADMIN, ROLE_FACULTY, ROLE_STUDENT};
@@ -3042,12 +3042,8 @@ const RECORDINGS_PUBLISHED_TO_WEEK: i32 = 12;
 /// resource links. Dated by the cohort, never by `NOW()`, so whether a session
 /// is upcoming is decided at read time.
 ///
-/// MB, the only cohort with learners, also gets what a cohort that has run
-/// would have: a register for every session but its last (so the write has a
-/// real target), RSVPs, recordings, breakouts on its homegroups, and its
-/// checklists ticked where the work was done. Absences are drawn from a hash of
-/// the learner's email and the week — deterministic, and rising gently from
-/// about 5% to 29% over the term.
+/// A cohort with learners (MB, today) also gets recordings and its history —
+/// `seed_session_history`. Decided by the data, not by a cohort's name.
 async fn seed_live_sessions(tx: &mut sqlx::PgTransaction<'_>) -> Result<(), sqlx::Error> {
     let seeded = sqlx::query_scalar!(r#"SELECT EXISTS (SELECT 1 FROM live_sessions) AS "seeded!""#)
         .fetch_one(&mut **tx)
@@ -3056,7 +3052,7 @@ async fn seed_live_sessions(tx: &mut sqlx::PgTransaction<'_>) -> Result<(), sqlx
         return Ok(());
     }
 
-    let mut mb = None;
+    let mut with_learners: Vec<(Uuid, &SeedCohort)> = Vec::new();
     for cohort in SEED_COHORTS {
         // By title, as `seed_test_faculty_cohorts` matches: a slug may have
         // been suffixed on collision.
@@ -3069,9 +3065,14 @@ async fn seed_live_sessions(tx: &mut sqlx::PgTransaction<'_>) -> Result<(), sqlx
         else {
             continue;
         };
-        let has_learners = cohort.title == "MB - Cohort 1";
+        let has_learners = sqlx::query_scalar!(
+            r#"SELECT EXISTS (SELECT 1 FROM enrolments WHERE cohort_id = $1) AS "exists!""#,
+            id,
+        )
+        .fetch_one(&mut **tx)
+        .await?;
         if has_learners {
-            mb = Some(id);
+            with_learners.push((id, cohort));
         }
         let (recorded, published) = if has_learners {
             (i32::MAX, RECORDINGS_PUBLISHED_TO_WEEK)
@@ -3154,12 +3155,27 @@ async fn seed_live_sessions(tx: &mut sqlx::PgTransaction<'_>) -> Result<(), sqlx
     .execute(&mut **tx)
     .await?;
 
-    let Some(mb) = mb else {
-        tracing::info!("Seeded live sessions");
-        return Ok(());
-    };
+    for (id, cohort) in &with_learners {
+        let faculty: Vec<&str> = cohort.faculty.iter().map(|(email, _)| *email).collect();
+        seed_session_history(tx, *id, &faculty).await?;
+    }
+    tracing::info!(with_history = with_learners.len(), "Seeded live sessions");
+    Ok(())
+}
 
-    // One breakout per homegroup, the first two facilitated.
+/// What a cohort with learners would have from the sessions it has held: a
+/// register for every ended session but its last (so the write has a real
+/// target), RSVPs, breakouts on its homegroups, and its checklists ticked where
+/// the work was done. Absences are drawn from a hash of the learner's email and
+/// the week — deterministic, and rising gently from about 5% to 29% over the
+/// term. `facilitators` are the cohort's faculty emails, in seed order.
+async fn seed_session_history(
+    tx: &mut sqlx::PgTransaction<'_>,
+    cohort: Uuid,
+    facilitators: &[&str],
+) -> Result<(), sqlx::Error> {
+    // One breakout per homegroup, the first two facilitated by the cohort's
+    // first two faculty.
     sqlx::query!(
         "INSERT INTO live_session_breakouts (session_id, position, name, cohort_group_id,
                                              facilitator_id)
@@ -3171,14 +3187,14 @@ async fn seed_live_sessions(tx: &mut sqlx::PgTransaction<'_>) -> Result<(), sqlx
                              row_number() OVER (ORDER BY name, id)::int AS pos
                         FROM cohort_groups WHERE cohort_id = $1) g
                   ON g.cohort_id = s.cohort_id",
-        mb,
-        REVIEWER_JOSH,
-        REVIEWER_MATHEW,
+        cohort,
+        facilitators.first().copied(),
+        facilitators.get(1).copied(),
     )
     .execute(&mut **tx)
     .await?;
 
-    // The register (every week but the last) and the RSVPs (every week), from
+    // The register (every ended week but the last) and the RSVPs (every week), from
     // one roll per learner and week so the two agree: an absent learner had
     // declined or said maybe. Marked by the session's creator half an hour
     // after it ended, capped at now so no mark is dated in the future.
@@ -3188,7 +3204,8 @@ async fn seed_live_sessions(tx: &mut sqlx::PgTransaction<'_>) -> Result<(), sqlx
                       t.start_instant, t.end_instant,
                       ('x' || substr(md5(u.email || ':' || t.week), 1, 7))::bit(28)::int % 100
                           AS roll,
-                      max(t.week) OVER () AS last_week
+                      t.status = $2 AS ended,
+                      max(t.week) FILTER (WHERE t.status = $2) OVER () AS last_week
                  FROM live_sessions s
                  JOIN live_session_times t ON t.id = s.id
                  JOIN enrolments e ON e.cohort_id = s.cohort_id
@@ -3201,7 +3218,7 @@ async fn seed_live_sessions(tx: &mut sqlx::PgTransaction<'_>) -> Result<(), sqlx
                       CASE WHEN roll < 3 + 2 * week THEN 'absent' ELSE 'present' END,
                       created_by, LEAST(end_instant + INTERVAL '30 minutes', NOW())
                  FROM roll
-                WHERE week < last_week
+                WHERE ended AND week < last_week
                RETURNING 1)
            INSERT INTO live_session_rsvps (session_id, enrolment_id, response, responded_at)
            SELECT session_id, enrolment_id,
@@ -3211,7 +3228,8 @@ async fn seed_live_sessions(tx: &mut sqlx::PgTransaction<'_>) -> Result<(), sqlx
                        ELSE 'attending' END,
                   LEAST(start_instant - INTERVAL '2 days', NOW())
              FROM roll"#,
-        mb,
+        cohort,
+        STATUS_ENDED,
     )
     .execute(&mut **tx)
     .await?;
@@ -3235,14 +3253,13 @@ async fn seed_live_sessions(tx: &mut sqlx::PgTransaction<'_>) -> Result<(), sqlx
                  OR (i.label <> $3
                      AND EXISTS (SELECT 1 FROM live_session_attendance a
                                   WHERE a.session_id = s.id)))",
-        mb,
+        cohort,
         PHASE_BEFORE,
         CHECKLIST_UPLOAD_RECORDING,
     )
     .execute(&mut **tx)
     .await?;
 
-    tracing::info!("Seeded live sessions, MB's register and RSVPs");
     Ok(())
 }
 

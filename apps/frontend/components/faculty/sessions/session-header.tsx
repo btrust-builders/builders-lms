@@ -1,9 +1,8 @@
-import { StartSessionLink } from "@/components/faculty/sessions/session-parts";
-import { CalendarMini, Edit03, Users01, VideoRecorder } from "@/components/icons";
+import { SessionMeta, StartSessionLink } from "@/components/faculty/sessions/session-parts";
+import { Edit03 } from "@/components/icons";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { plural } from "@/lib/analytics-display";
-import { joinUrl, sessionStatusPill, sessionWhenLabel } from "@/lib/live-session-display";
+import { joinUrl, sessionStatusPill } from "@/lib/live-session-display";
 import type { LiveSession } from "@/lib/types/live-sessions";
 
 /**
@@ -14,23 +13,15 @@ import type { LiveSession } from "@/lib/types/live-sessions";
  */
 export function SessionHeader({ session, now }: { session: LiveSession; now: Date }) {
   const pill = sessionStatusPill(session, now);
-  const join = joinUrl(session, now);
   return (
     <div className="flex items-end justify-between gap-6">
       <div className="flex min-w-0 flex-col gap-1">
         <h1 className="font-display text-display-xs font-semibold text-gray-900">
           {session.title}
         </h1>
-        <div className="flex items-center gap-4 text-xs text-gray-700">
-          <span className="flex items-center gap-1">
-            <CalendarMini className="text-gray-400" />
-            {sessionWhenLabel(session)}
-          </span>
-          <span className="flex items-center gap-1">
-            <Users01 className="size-3.5 text-gray-400" />
-            {plural(session.expected, "learner")}
-          </span>
-          <span className="text-gray-500">{session.cohort.title}</span>
+        <div className="flex items-center gap-4 text-xs text-gray-500">
+          <SessionMeta session={session} spelled />
+          <span>{session.cohort.title}</span>
         </div>
       </div>
       <div className="flex shrink-0 items-center gap-3">
@@ -39,14 +30,7 @@ export function SessionHeader({ session, now }: { session: LiveSession; now: Dat
           <Edit03 className="size-5" />
           Edit session
         </Button>
-        {join ? (
-          <StartSessionLink url={join} title={session.title} variant="primary" />
-        ) : (
-          <Button size="sm" disabled>
-            <VideoRecorder className="size-5" />
-            Start session
-          </Button>
-        )}
+        <StartSessionLink url={joinUrl(session, now)} title={session.title} variant="primary" />
       </div>
     </div>
   );

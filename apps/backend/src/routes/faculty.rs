@@ -4,12 +4,13 @@ use axum::{
 };
 
 use crate::handlers::faculty::{
-    event_calendar, flag_my_student, get_event, get_my_analytics, get_my_cohort, get_my_group,
-    get_my_pathway, get_my_pathway_curriculum, get_my_pathway_overview, get_my_session,
-    get_my_sessions_overview, get_my_student, get_my_submission, get_my_submissions_overview,
-    list_my_cohort_groups, list_my_cohort_learners, list_my_cohorts, list_my_group_members,
-    list_my_groups, list_my_past_sessions, list_my_pathways, list_my_students, list_my_submissions,
-    list_notices, mark_my_session_attendance, review_my_submission,
+    event_calendar, flag_my_student, get_event, get_my_analytics, get_my_cohort,
+    get_my_cohort_attendance, get_my_cohort_sessions, get_my_group, get_my_pathway,
+    get_my_pathway_curriculum, get_my_pathway_overview, get_my_session, get_my_sessions_overview,
+    get_my_student, get_my_submission, get_my_submissions_overview, list_my_cohort_groups,
+    list_my_cohort_learners, list_my_cohorts, list_my_group_members, list_my_groups,
+    list_my_past_sessions, list_my_pathways, list_my_students, list_my_submissions, list_notices,
+    mark_my_session_attendance, review_my_submission,
 };
 use crate::AppState;
 
@@ -35,6 +36,14 @@ pub fn faculty_routes() -> Router<AppState> {
             get(list_my_cohort_learners),
         )
         .route("/faculty/cohorts/{slug}/groups", get(list_my_cohort_groups))
+        .route(
+            "/faculty/cohorts/{slug}/attendance",
+            get(get_my_cohort_attendance),
+        )
+        .route(
+            "/faculty/cohorts/{slug}/sessions",
+            get(get_my_cohort_sessions),
+        )
         .route("/faculty/pathways", get(list_my_pathways))
         .route("/faculty/pathways/{slug}", get(get_my_pathway))
         .route(

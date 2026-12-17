@@ -32,7 +32,9 @@ use crate::handlers::curriculum::{curriculum_weeks, db_err};
 use crate::handlers::events::{calendar, event_by_id, CalendarQuery};
 use crate::handlers::groups::{group_id, group_rows};
 use crate::handlers::learners::{optional_vocab, roster_page, roster_rows, LearnerQuery, Roster};
-use crate::handlers::live_sessions::{past_session_page, session_detail, sessions_overview};
+use crate::handlers::live_sessions::{
+    latest_attendance, past_session_page, session_detail, sessions_overview, upcoming_sessions,
+};
 use crate::handlers::notices::notice_list;
 use crate::handlers::overview::{pathway_overview, OverviewQuery};
 use crate::handlers::pathways::pathway_detail;
@@ -53,8 +55,8 @@ use crate::models::enrolment::{
 use crate::models::event::{EventCalendarResponse, EventResponse};
 use crate::models::group::CohortGroupResponse;
 use crate::models::live_session::{
-    validate_marks, LiveSessionDetailResponse, LiveSessionPageResponse,
-    LiveSessionsOverviewResponse, MarkAttendanceRequest, STATUS_UPCOMING,
+    validate_marks, CohortAttendanceResponse, LiveSessionDetailResponse, LiveSessionPageResponse,
+    LiveSessionsOverviewResponse, MarkAttendanceRequest, UpcomingSessionsResponse, STATUS_UPCOMING,
 };
 use crate::models::notice::NoticeListResponse;
 use crate::models::overview::OverviewResponse;
@@ -867,7 +869,7 @@ pub async fn review_my_submission(
     Ok(StatusCode::NO_CONTENT)
 }
 
-/// `?cohort=<slug>&page=` on Live Sessions and the cohort Scheduled Sessions tab.
+/// `?cohort=<slug>&page=` on Past Sessions.
 #[derive(Debug, Deserialize)]
 pub struct SessionsQuery {
     #[serde(default)]
@@ -876,16 +878,39 @@ pub struct SessionsQuery {
     pub page: Option<i64>,
 }
 
-/// Upcoming sessions, Attendance by Week and the next session's checklist,
-/// across the caller's cohorts or one of them. A cohort that is not theirs is
-/// a 404.
+/// The Live Sessions index: upcoming sessions, Attendance by Week (with its
+/// cohort's homegroups) and the next session's checklist, across the caller's
+/// cohorts.
 pub async fn get_my_sessions_overview(
     State(state): State<AppState>,
     me: FacultyUser,
-    Query(query): Query<SessionsQuery>,
 ) -> Result<Json<LiveSessionsOverviewResponse>, StatusCode> {
-    let cohorts = my_filtered_cohort_ids(&state, me.id, query.cohort.as_deref(), None).await?;
+    let cohorts = my_cohort_ids(&state, me.id, None, None).await?;
     sessions_overview(&state, &cohorts).await.map(Json)
+}
+
+/// One of the caller's cohorts' upcoming sessions — its Scheduled Sessions
+/// tab, which draws only those, so not the whole overview.
+pub async fn get_my_cohort_sessions(
+    State(state): State<AppState>,
+    me: FacultyUser,
+    Path(slug): Path<String>,
+) -> Result<Json<UpcomingSessionsResponse>, StatusCode> {
+    let id = my_cohort(&state, me.id, &slug).await?;
+    upcoming_sessions(&state, &[id]).await.map(Json)
+}
+
+/// One of the caller's cohorts' most recent register — its Attendance tile,
+/// read on every tab of the cohort page, so it is its own small read rather
+/// than the whole sessions overview.
+pub async fn get_my_cohort_attendance(
+    State(state): State<AppState>,
+    me: FacultyUser,
+    Path(slug): Path<String>,
+) -> Result<Json<CohortAttendanceResponse>, StatusCode> {
+    let id = my_cohort(&state, me.id, &slug).await?;
+    let latest = latest_attendance(&state, id).await?;
+    Ok(Json(CohortAttendanceResponse { latest }))
 }
 
 /// Past Sessions, newest first.

@@ -34,15 +34,11 @@ export const RSVP = {
   declined: { label: "Can’t Attend", tone: "red" },
 } as const satisfies Record<RsvpResponse, { label: string; tone: BadgeTone }>;
 
-/** Mirrors `CHECKLIST_PHASES` and `live_session_checklist_items_phase_valid`. */
-export const CHECKLIST_PHASES = ["before", "after"] as const;
-export type ChecklistPhase = (typeof CHECKLIST_PHASES)[number];
-
-/** Past Sessions' Recording pill. */
-export const RECORDING = {
-  published: { label: "Published", tone: "green" },
-  unpublished: { label: "Not published", tone: "gray" },
-} as const satisfies Record<string, { label: string; tone: BadgeTone }>;
+/** A recording's pill — Past Sessions and Session Details. */
+export const recordingPill = ({ published }: { published: boolean }) =>
+  published
+    ? ({ label: "Published", tone: "green" } as const)
+    : ({ label: "Not published", tone: "gray" } as const);
 
 /** Mirrors `MAX_MARKS`: the most marks one request may carry. */
 export const MAX_MARKS = 500;

@@ -11,11 +11,7 @@ import { Card, CardHeader } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { LoadError } from "@/components/ui/load-error";
 import { Pagination } from "@/components/ui/pagination";
-import {
-  getMySessionsOverview,
-  listMyCohortGroups,
-  listMyPastSessions,
-} from "@/lib/api/faculty";
+import { getMySessionsOverview, listMyPastSessions } from "@/lib/api/faculty";
 import { sessionsHref } from "@/lib/live-session-display";
 import { asPageNumber, one, type SearchParams } from "@/lib/search-params";
 import { requireFaculty } from "@/lib/session";
@@ -34,9 +30,8 @@ const DESCRIPTION = "Schedule, run and follow up on cohort sessions";
  *
  * Attendance by Week and Breakout Groups describe ONE cohort — the API's
  * `chartCohort`, the one with the latest register — and say which. Breakout
- * Groups is the dashboard's homegroups card over that cohort: a session's
- * breakouts are its cohort's homegroups. Its groups follow the overview, so
- * they are read after it.
+ * Groups is the dashboard's homegroups card over that cohort's `groups`, sent
+ * with the overview: a session's breakouts are its cohort's homegroups.
  *
  * Drawn disabled: Sync calendar, Schedule session (the wizard is the next
  * slice) and Export attendance. The comp's View all is not drawn: Past
@@ -47,10 +42,9 @@ export default async function LiveSessionsPage({ searchParams }: { searchParams:
   const [, overview, past] = await Promise.all([
     requireFaculty(),
     getMySessionsOverview().catch(() => undefined),
-    listMyPastSessions(undefined, page).catch(() => undefined),
+    listMyPastSessions(page).catch(() => undefined),
   ]);
   const chartCohort = overview?.chartCohort ?? null;
-  const groups = chartCohort ? await listMyCohortGroups(chartCohort.slug).catch(() => null) : [];
   const now = new Date();
 
   return (
@@ -58,11 +52,7 @@ export default async function LiveSessionsPage({ searchParams }: { searchParams:
       <div className="grid grid-cols-[735fr_360fr] items-start gap-4">
         <div className="flex min-w-0 flex-col gap-6">
           {overview ? (
-            <UpcomingSessionsCard
-              sessions={overview.upcoming}
-              total={overview.upcomingTotal}
-              now={now}
-            />
+            <UpcomingSessionsCard upcoming={overview.upcoming} now={now} />
           ) : (
             <LoadError what="the upcoming sessions" />
           )}
@@ -93,7 +83,7 @@ export default async function LiveSessionsPage({ searchParams }: { searchParams:
                     <Pagination
                       page={past.page}
                       totalPages={past.totalPages}
-                      hrefFor={(next) => sessionsHref({ page: next })}
+                      hrefFor={sessionsHref}
                     />
                   ) : null}
                 </>
@@ -111,7 +101,7 @@ export default async function LiveSessionsPage({ searchParams }: { searchParams:
               {chartCohort ? (
                 <HomegroupsCard
                   title="Breakout Groups"
-                  groups={groups}
+                  groups={overview.groups}
                   cohortSlug={chartCohort.slug}
                 />
               ) : null}
