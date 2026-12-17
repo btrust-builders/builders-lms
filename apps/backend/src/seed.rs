@@ -230,6 +230,11 @@ const TEST_FACULTY_COHORTS: &[&str] = &["MB - Cohort 1", "RB - Cohort 1", "OS - 
 /// lists: those are written only when a cohort is first created, so a database
 /// seeded before this existed would never pick it up. Matched by title, not
 /// slug, because a slug may have been suffixed on collision.
+///
+/// The flip side: unassigning deletes the row, so on a seeded database an
+/// admin's removal of one of these comes back on the next boot. Accepted — it
+/// grants nothing new, since `admin@example.com` shares the same password —
+/// but remove the cohort from this list rather than unassigning it there.
 async fn seed_test_faculty_cohorts(tx: &mut sqlx::PgTransaction<'_>) -> Result<(), sqlx::Error> {
     sqlx::query!(
         "INSERT INTO cohort_faculty (cohort_id, user_id, role, added_on)

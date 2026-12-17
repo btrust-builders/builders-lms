@@ -8,9 +8,10 @@
 //! session outside their cohorts is a 404 like a missing one.
 //!
 //! Two views hold the definitions: `live_session_times` (instants, week,
-//! status) and `live_session_registers` (a session's expected learners, marks
-//! and present — counting only learners still in its cohort). No read here
-//! restates either.
+//! status) and `live_session_registers` (a session's expected learners and
+//! present marks, both over its cohort's current learners, and `marks`, every
+//! mark it holds — so `marks > 0`, "a register was taken", survives learners
+//! leaving). No read here restates either.
 
 use axum::http::StatusCode;
 use uuid::Uuid;
