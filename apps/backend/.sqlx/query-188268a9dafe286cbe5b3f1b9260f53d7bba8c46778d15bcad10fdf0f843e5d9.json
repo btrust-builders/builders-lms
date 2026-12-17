@@ -1,0 +1,42 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT s.cohort_id, t.start_instant AS \"start_instant!\", s.capacity,\n                  u.name AS \"created_by?\"\n             FROM live_sessions s\n             JOIN live_session_times t ON t.id = s.id\n             JOIN cohort_faculty f\n               ON f.cohort_id = s.cohort_id AND f.user_id = $2 AND f.status = $3\n             LEFT JOIN users u ON u.id = s.created_by\n            WHERE s.id = $1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "cohort_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "start_instant!",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 2,
+        "name": "capacity",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 3,
+        "name": "created_by?",
+        "type_info": "Varchar"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Text"
+      ]
+    },
+    "nullable": [
+      false,
+      true,
+      true,
+      false
+    ]
+  },
+  "hash": "188268a9dafe286cbe5b3f1b9260f53d7bba8c46778d15bcad10fdf0f843e5d9"
+}

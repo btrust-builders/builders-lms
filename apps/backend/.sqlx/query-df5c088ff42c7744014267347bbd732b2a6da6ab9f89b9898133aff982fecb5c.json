@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO live_session_breakouts (session_id, position, name, cohort_group_id,\n                                             facilitator_id)\n              SELECT s.id, g.pos - 1, g.name, g.id,\n                     CASE g.pos WHEN 1 THEN (SELECT id FROM users WHERE email = $2)\n                                WHEN 2 THEN (SELECT id FROM users WHERE email = $3) END\n                FROM live_sessions s\n                JOIN (SELECT id, name, cohort_id,\n                             row_number() OVER (ORDER BY name, id)::int AS pos\n                        FROM cohort_groups WHERE cohort_id = $1) g\n                  ON g.cohort_id = s.cohort_id",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "df5c088ff42c7744014267347bbd732b2a6da6ab9f89b9898133aff982fecb5c"
+}

@@ -64,6 +64,19 @@ export function elapsed(
 }
 
 /**
+ * The time from `fromIso` to `to`, worded: "under a minute", "45 minutes",
+ * "5 hours", "4 days" — never "0 minutes". The Pending tile's "Oldest waiting
+ * 4 days" (to = now) and a session's "Starts in 2 days" (from = now) both say
+ * it this way. Pluralised here rather than with `plural`
+ * (`lib/analytics-display.ts` imports this module).
+ */
+export function durationLabel(fromIso: string, to: Date) {
+  const { count, unit } = elapsed(fromIso, to);
+  if (count === 0 && unit === "minute") return "under a minute";
+  return `${count} ${unit}${count === 1 ? "" : "s"}`;
+}
+
+/**
  * "16:00" or "16:00:00" -> `{ time: "4:00", meridiem: "PM" }`. Pure string
  * work; no Date, so no timezone.
  *
