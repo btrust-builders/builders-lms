@@ -8,6 +8,7 @@ import { flagStudentSchema } from "@/lib/validation/faculty";
 import { formText, invalid } from "@/lib/validation/form-errors";
 import { markAttendanceSchema } from "@/lib/validation/live-sessions";
 import { reviewSubmissionSchema } from "@/lib/validation/submissions";
+import type { MarkAttendanceRequest } from "@builders-lms/api-types";
 
 /**
  * Flag one of the caller's learners at-risk — Figma 13728:182668.
@@ -115,16 +116,18 @@ export async function markAttendance(
   const parsed = markAttendanceSchema.safeParse({
     status: formText(formData, "status"),
     enrolments: formData.getAll("enrolment").map(String),
+    unmarkedOnly: formData.get("unmarkedOnly") === "true",
   });
   if (!parsed.success) return invalid(parsed.error);
 
-  const { status, enrolments } = parsed.data;
+  const { status, enrolments, unmarkedOnly } = parsed.data;
+  const request: MarkAttendanceRequest = {
+    marks: enrolments.map((enrolmentId) => ({ enrolmentId, status })),
+    unmarkedOnly,
+  };
   return mutate(
     `/faculty/sessions/${seg(sessionId)}/attendance`,
-    {
-      method: "POST",
-      body: JSON.stringify({ marks: enrolments.map((enrolmentId) => ({ enrolmentId, status })) }),
-    },
+    { method: "POST", body: JSON.stringify(request) },
     {
       404: "This session is no longer in one of your cohorts.",
       409: "This session hasn’t started yet, so attendance can’t be marked.",

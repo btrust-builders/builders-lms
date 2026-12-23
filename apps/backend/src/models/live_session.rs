@@ -257,11 +257,19 @@ pub struct AttendanceMark {
 }
 
 /// What the register sends: one learner's mark, or Mark all present's.
+///
+/// `unmarked_only` is Mark all present's: it fills in the learners with no
+/// mark and leaves every existing mark alone, checked in the upsert itself —
+/// the page's list of unmarked learners may be stale by the time it is sent
+/// (another faculty member marks someone absent meanwhile). A row's own menu
+/// sends `false`: correcting a mark is what it is for.
 #[derive(Debug, Deserialize, ts_rs::TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
 pub struct MarkAttendanceRequest {
     pub marks: Vec<AttendanceMark>,
+    #[serde(default)]
+    pub unmarked_only: bool,
 }
 
 /// Why marks were refused (a 422).

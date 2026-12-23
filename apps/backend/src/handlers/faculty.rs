@@ -944,7 +944,9 @@ pub async fn get_my_session(
 /// session is not in their cohorts; 409 before it starts; 422 when
 /// `validate_marks` refuses the marks or one is not in the session's cohort.
 ///
-/// Re-sending a mark changes nothing — not even `marked_at`.
+/// Re-sending a mark changes nothing — not even `marked_at`. With
+/// `unmarked_only` (Mark all present) an existing mark is never changed, so a
+/// stale page cannot overwrite an absence recorded since it loaded.
 pub async fn mark_my_session_attendance(
     State(state): State<AppState>,
     me: FacultyUser,
@@ -1005,11 +1007,13 @@ pub async fn mark_my_session_attendance(
          ON CONFLICT (session_id, enrolment_id) DO UPDATE
                  SET status = EXCLUDED.status, marked_by = EXCLUDED.marked_by,
                      marked_at = NOW()
-               WHERE live_session_attendance.status IS DISTINCT FROM EXCLUDED.status",
+               WHERE NOT $5
+                 AND live_session_attendance.status IS DISTINCT FROM EXCLUDED.status",
         id,
         &enrolments,
         &statuses as &[&str],
         me.id,
+        req.unmarked_only,
     )
     .execute(&mut *tx)
     .await

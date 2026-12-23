@@ -31,8 +31,10 @@ import {
  * cohort's sessions with a register so far). The one write on the page.
  *
  * Each row's menu marks that learner present or absent; Mark all present
- * marks every learner not yet marked, so it never overwrites an absence. All
- * disabled before the session starts (`canMark`) — the API's 409.
+ * marks every learner not yet marked, so it never overwrites an absence — sent
+ * `unmarkedOnly`, so neither does a mark made since this page loaded. All
+ * disabled before the session starts (`canMark`) — the API's 409;
+ * the page's `RefreshAfter` re-renders it when the session starts.
  *
  * Every control builds its FormData and calls the action inside a transition,
  * rather than submitting a `<form action>`: the menu items render in the top
@@ -56,9 +58,10 @@ export function AttendanceCard({
     (prev, formData) => markAttendance(sessionId, prev, formData),
     null,
   );
-  const mark = (status: AttendanceStatus, enrolments: string[]) => {
+  const mark = (status: AttendanceStatus, enrolments: string[], unmarkedOnly = false) => {
     const formData = new FormData();
     formData.set("status", status);
+    formData.set("unmarkedOnly", String(unmarkedOnly));
     for (const id of enrolments) formData.append("enrolment", id);
     startTransition(() => formAction(formData));
   };
@@ -78,7 +81,7 @@ export function AttendanceCard({
                 variant="secondary"
                 size="sm"
                 disabled={disabled || unmarked.length === 0}
-                onClick={() => mark("present", unmarked)}
+                onClick={() => mark("present", unmarked, true)}
               >
                 <CheckCircle className="size-5" />
                 {pending ? "Saving…" : "Mark all present"}

@@ -8,6 +8,7 @@ import { ResourcesCard } from "@/components/faculty/sessions/resources-card";
 import { SessionDetailsCard } from "@/components/faculty/sessions/session-details-card";
 import { SessionHeader } from "@/components/faculty/sessions/session-header";
 import { LoadError } from "@/components/ui/load-error";
+import { RefreshAfter } from "@/components/ui/refresh-after";
 import { getMySession } from "@/lib/api/faculty";
 import { isUuid } from "@/lib/search-params";
 import { requireFaculty } from "@/lib/session";
@@ -43,15 +44,20 @@ export default async function LiveSessionPage({ params }: { params: Promise<{ id
     );
   }
   const now = new Date();
+  const { session } = detail;
 
   return (
     <FacultyShell pathname={PATH} back={BACK}>
-      <SessionHeader session={detail.session} now={now} />
+      {session.status === "upcoming" ? (
+        // The register, its pill and Start session turn when it starts.
+        <RefreshAfter ms={Date.parse(session.startsAt) - now.getTime()} />
+      ) : null}
+      <SessionHeader session={session} now={now} />
       <div className="grid grid-cols-[735fr_360fr] items-start gap-4">
         <div className="flex min-w-0 flex-col gap-6">
           <AgendaCard agenda={detail.agenda} />
           <AttendanceCard
-            sessionId={detail.session.id}
+            sessionId={session.id}
             rows={detail.attendance}
             canMark={detail.canMark}
           />
