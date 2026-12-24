@@ -14,6 +14,10 @@ date: string, startTime: string, endTime: string,
  */
 timezone: string, startsAt: string, 
 /**
+ * When it ends — where a page open through the session turns to "ended".
+ */
+endsAt: string, 
+/**
  * `upcoming`, `live` or `ended`, against now.
  */
 status: string, 

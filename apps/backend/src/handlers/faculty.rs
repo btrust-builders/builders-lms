@@ -1000,10 +1000,15 @@ pub async fn mark_my_session_attendance(
         return Err(StatusCode::UNPROCESSABLE_ENTITY);
     }
 
+    // In enrolment order, whatever order the request listed them in: each row
+    // is locked as it is upserted (even one `unmarked_only` then leaves), so
+    // two saves of overlapping learners in opposite orders would deadlock and
+    // one would fail. One order for every save means the second just waits.
     sqlx::query!(
         "INSERT INTO live_session_attendance (session_id, enrolment_id, status, marked_by)
               SELECT $1, enrolment_id, status, $4
                 FROM unnest($2::uuid[], $3::text[]) AS t(enrolment_id, status)
+            ORDER BY enrolment_id
          ON CONFLICT (session_id, enrolment_id) DO UPDATE
                  SET status = EXCLUDED.status, marked_by = EXCLUDED.marked_by,
                      marked_at = NOW()

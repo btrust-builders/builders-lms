@@ -52,6 +52,8 @@ pub struct LiveSessionRow {
     /// IANA id; the page derives the short label ("GMT") from it.
     pub timezone: String,
     pub starts_at: DateTime<Utc>,
+    /// When it ends — where a page open through the session turns to "ended".
+    pub ends_at: DateTime<Utc>,
     /// `upcoming`, `live` or `ended`, against now.
     pub status: String,
     /// "Location or call link"; linked only when it is http(s).

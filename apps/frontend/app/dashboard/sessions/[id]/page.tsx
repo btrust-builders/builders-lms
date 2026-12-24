@@ -10,6 +10,7 @@ import { SessionHeader } from "@/components/faculty/sessions/session-header";
 import { LoadError } from "@/components/ui/load-error";
 import { RefreshAfter } from "@/components/ui/refresh-after";
 import { getMySession } from "@/lib/api/faculty";
+import { sessionTurnsAt } from "@/lib/live-session-display";
 import { isUuid } from "@/lib/search-params";
 import { requireFaculty } from "@/lib/session";
 
@@ -45,12 +46,14 @@ export default async function LiveSessionPage({ params }: { params: Promise<{ id
   }
   const now = new Date();
   const { session } = detail;
+  const turnsAt = sessionTurnsAt(session);
 
   return (
     <FacultyShell pathname={PATH} back={BACK}>
-      {session.status === "upcoming" ? (
-        // The register, its pill and Start session turn when it starts.
-        <RefreshAfter ms={Date.parse(session.startsAt) - now.getTime()} />
+      {turnsAt ? (
+        // The register, the pill and Start Session turn at the start, and
+        // again at the end.
+        <RefreshAfter ms={Date.parse(turnsAt) - now.getTime()} />
       ) : null}
       <SessionHeader session={session} now={now} />
       <div className="grid grid-cols-[735fr_360fr] items-start gap-4">

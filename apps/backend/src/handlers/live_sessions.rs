@@ -70,7 +70,8 @@ async fn session_rows(
     let rows = sqlx::query!(
         r#"SELECT s.id, s.title, c.slug AS cohort_slug, c.title AS cohort_title,
                   s.held_on, s.starts_at, s.ends_at, s.timezone,
-                  t.start_instant AS "start_instant!", t.status AS "status!", s.location,
+                  t.start_instant AS "start_instant!", t.end_instant AS "end_instant!",
+                  t.status AS "status!", s.location,
                   s.recording_url, s.recording_published,
                   r.expected AS "expected!", r.marks AS "marks!", r.present AS "present!",
                   count(*) OVER () AS "total!"
@@ -111,6 +112,7 @@ async fn session_rows(
                 end_time: row.ends_at,
                 timezone: row.timezone,
                 starts_at: row.start_instant,
+                ends_at: row.end_instant,
                 status: row.status,
                 location: row.location,
                 expected: row.expected,

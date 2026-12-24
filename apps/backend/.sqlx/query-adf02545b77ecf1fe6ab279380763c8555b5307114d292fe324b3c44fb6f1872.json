@@ -1,0 +1,18 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO live_session_attendance (session_id, enrolment_id, status, marked_by)\n              SELECT $1, enrolment_id, status, $4\n                FROM unnest($2::uuid[], $3::text[]) AS t(enrolment_id, status)\n            ORDER BY enrolment_id\n         ON CONFLICT (session_id, enrolment_id) DO UPDATE\n                 SET status = EXCLUDED.status, marked_by = EXCLUDED.marked_by,\n                     marked_at = NOW()\n               WHERE NOT $5\n                 AND live_session_attendance.status IS DISTINCT FROM EXCLUDED.status",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "UuidArray",
+        "TextArray",
+        "Uuid",
+        "Bool"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "adf02545b77ecf1fe6ab279380763c8555b5307114d292fe324b3c44fb6f1872"
+}

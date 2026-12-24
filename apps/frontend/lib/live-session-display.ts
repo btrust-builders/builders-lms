@@ -104,6 +104,17 @@ export function meetingUrl(location: string): string | null {
   return isWebUrl(value) ? new URL(value).href : null;
 }
 
+/**
+ * The instant a session's page next changes — its start while upcoming (the
+ * register opens, "Live now"), its end while live ("Ended", Start Session
+ * gone) — or `null` once it has ended.
+ */
+export function sessionTurnsAt(s: Pick<LiveSession, "status" | "startsAt" | "endsAt">) {
+  if (s.status === "upcoming") return s.startsAt;
+  if (s.status === "live") return s.endsAt;
+  return null;
+}
+
 /** How far ahead Start Session opens: a week, so a weekly cohort's next session. */
 const JOINABLE_AHEAD_MS = 7 * 24 * 60 * 60 * 1000;
 
