@@ -34,7 +34,7 @@ import {
  * marks every learner not yet marked, so it never overwrites an absence — sent
  * `unmarkedOnly`, so neither does a mark made since this page loaded. All
  * disabled before the session starts (`canMark`) — the API's 409;
- * the page's `RefreshAfter` re-renders it when the session starts.
+ * the page's `RefreshAt` re-renders it when the session starts.
  *
  * Every control builds its FormData and calls the action inside a transition,
  * rather than submitting a `<form action>`: the menu items render in the top

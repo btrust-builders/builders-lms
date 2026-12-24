@@ -8,7 +8,7 @@ import { ResourcesCard } from "@/components/faculty/sessions/resources-card";
 import { SessionDetailsCard } from "@/components/faculty/sessions/session-details-card";
 import { SessionHeader } from "@/components/faculty/sessions/session-header";
 import { LoadError } from "@/components/ui/load-error";
-import { RefreshAfter } from "@/components/ui/refresh-after";
+import { RefreshAt } from "@/components/ui/refresh-at";
 import { getMySession } from "@/lib/api/faculty";
 import { sessionTurnsAt } from "@/lib/live-session-display";
 import { isUuid } from "@/lib/search-params";
@@ -53,7 +53,7 @@ export default async function LiveSessionPage({ params }: { params: Promise<{ id
       {turnsAt ? (
         // The register, the pill and Start Session turn at the start, and
         // again at the end.
-        <RefreshAfter ms={Date.parse(turnsAt) - now.getTime()} />
+        <RefreshAt at={turnsAt} renderedAt={now.getTime()} />
       ) : null}
       <SessionHeader session={session} now={now} />
       <div className="grid grid-cols-[735fr_360fr] items-start gap-4">
