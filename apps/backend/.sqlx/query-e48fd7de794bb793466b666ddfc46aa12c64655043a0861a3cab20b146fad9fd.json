@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO cohort_faculty (cohort_id, user_id, role, added_on)\n              SELECT c.id, u.id, 'Bitcoin Educator', DATE '2026-06-24'\n                FROM unnest($1::uuid[]) AS c(id), users u\n               WHERE u.email = 'faculty@example.com'\n         ON CONFLICT (cohort_id, user_id) DO NOTHING",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "UuidArray"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "e48fd7de794bb793466b666ddfc46aa12c64655043a0861a3cab20b146fad9fd"
+}
