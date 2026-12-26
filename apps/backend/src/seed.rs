@@ -228,21 +228,33 @@ const TEST_FACULTY_COHORTS: &[&str] = &["MB - Cohort 1", "RB - Cohort 1", "OS - 
 ///
 /// Its own idempotent step rather than an entry in `SEED_COHORTS`' faculty
 /// lists: those are written only when a cohort is first created, so a database
-/// seeded before this existed would never pick it up. Matched by title, not
-/// slug, because a slug may have been suffixed on collision.
+/// seeded before this existed would never pick it up.
+///
+/// Only the seeder's own cohorts (`fixture_cohorts`), never one an admin made
+/// with the same title: titles are not unique, and the test login must not
+/// land in a real cohort nobody assigned it to.
 ///
 /// The flip side: unassigning deletes the row, so on a seeded database an
 /// admin's removal of one of these comes back on the next boot. Accepted — it
 /// grants nothing new, since `admin@example.com` shares the same password —
 /// but remove the cohort from this list rather than unassigning it there.
 async fn seed_test_faculty_cohorts(tx: &mut sqlx::PgTransaction<'_>) -> Result<(), sqlx::Error> {
+    let cohorts: Vec<&SeedCohort> = SEED_COHORTS
+        .iter()
+        .filter(|cohort| TEST_FACULTY_COHORTS.contains(&cohort.title))
+        .collect();
+    let ids: Vec<Uuid> = fixture_cohorts(tx, &cohorts)
+        .await?
+        .into_iter()
+        .map(|(id, _)| id)
+        .collect();
     sqlx::query!(
         "INSERT INTO cohort_faculty (cohort_id, user_id, role, added_on)
               SELECT c.id, u.id, 'Bitcoin Educator', DATE '2026-06-24'
-                FROM cohorts c, users u
-               WHERE c.title = ANY($1) AND u.email = 'faculty@example.com'
+                FROM unnest($1::uuid[]) AS c(id), users u
+               WHERE u.email = 'faculty@example.com'
          ON CONFLICT (cohort_id, user_id) DO NOTHING",
-        TEST_FACULTY_COHORTS as &[&str],
+        &ids,
     )
     .execute(&mut **tx)
     .await?;
@@ -1677,10 +1689,7 @@ const SEED_COHORTS: &[SeedCohort] = &[
 /// The slugs already present are read up front, so a warm boot — every
 /// `cargo watch` rebuild — costs one query rather than one per cohort.
 async fn seed_cohorts(tx: &mut sqlx::PgTransaction<'_>) -> Result<(), sqlx::Error> {
-    let slugs: Vec<String> = SEED_COHORTS
-        .iter()
-        .map(|cohort| crate::services::slug::slugify(cohort.title, "cohort"))
-        .collect();
+    let slugs: Vec<String> = SEED_COHORTS.iter().map(fixture_slug).collect();
     let existing: std::collections::HashSet<String> =
         sqlx::query_scalar!("SELECT slug FROM cohorts WHERE slug = ANY($1)", &slugs)
             .fetch_all(&mut **tx)
@@ -1751,6 +1760,51 @@ async fn seed_cohorts(tx: &mut sqlx::PgTransaction<'_>) -> Result<(), sqlx::Erro
         tracing::info!(cohorts = %created.join(", "), "Seeded cohorts");
     }
     Ok(())
+}
+
+/// The slug `seed_cohorts` gives a fixture cohort: the title's canonical slug,
+/// never a suffixed one — a taken slug means the cohort is already there.
+fn fixture_slug(cohort: &SeedCohort) -> String {
+    crate::services::slug::slugify(cohort.title, "cohort")
+}
+
+/// Which of `cohorts` the seeder made, with their ids, in `cohorts` order: a
+/// cohort carrying the fixture's whole identity — `fixture_slug`, title,
+/// pathway and dates.
+///
+/// Not the title alone: titles are not unique, and an admin's own
+/// "OS - Cohort 1" (`os-cohort-1-2`, its own dates) must get neither the test
+/// login nor seeded history. Nothing an admin can change on a cohort (only
+/// `published`) moves a fixture out of this match.
+async fn fixture_cohorts<'a>(
+    tx: &mut sqlx::PgTransaction<'_>,
+    cohorts: &[&'a SeedCohort],
+) -> Result<Vec<(Uuid, &'a SeedCohort)>, sqlx::Error> {
+    let slugs: Vec<String> = cohorts.iter().map(|cohort| fixture_slug(cohort)).collect();
+    let titles: Vec<&str> = cohorts.iter().map(|cohort| cohort.title).collect();
+    let pathways: Vec<&str> = cohorts.iter().map(|cohort| cohort.pathway_slug).collect();
+    let starts: Vec<&str> = cohorts.iter().map(|cohort| cohort.start).collect();
+    let ends: Vec<&str> = cohorts.iter().map(|cohort| cohort.end).collect();
+    let rows = sqlx::query!(
+        r#"SELECT c.id, f.ord AS "ord!"
+             FROM unnest($1::text[], $2::text[], $3::text[], $4::text[], $5::text[])
+                  WITH ORDINALITY AS f(slug, title, pathway, start_date, end_date, ord)
+             JOIN cohorts c
+               ON c.slug = f.slug AND c.title = f.title AND c.pathway_slug = f.pathway
+              AND c.start_date = f.start_date::date AND c.end_date = f.end_date::date
+         ORDER BY f.ord"#,
+        &slugs,
+        &titles as &[&str],
+        &pathways as &[&str],
+        &starts as &[&str],
+        &ends as &[&str],
+    )
+    .fetch_all(&mut **tx)
+    .await?;
+    Ok(rows
+        .into_iter()
+        .map(|row| (row.id, cohorts[(row.ord - 1) as usize]))
+        .collect())
 }
 
 /* -------------------------------------------------------------------------- *
@@ -3058,18 +3112,9 @@ async fn seed_live_sessions(tx: &mut sqlx::PgTransaction<'_>) -> Result<(), sqlx
     }
 
     let mut with_learners: Vec<(Uuid, &SeedCohort)> = Vec::new();
-    for cohort in SEED_COHORTS {
-        // By title, as `seed_test_faculty_cohorts` matches: a slug may have
-        // been suffixed on collision.
-        let Some(id) = sqlx::query_scalar!(
-            "SELECT id FROM cohorts WHERE title = $1 ORDER BY created_at, id LIMIT 1",
-            cohort.title,
-        )
-        .fetch_optional(&mut **tx)
-        .await?
-        else {
-            continue;
-        };
+    // The seeder's own cohorts only — never an admin's that shares a title.
+    let all: Vec<&SeedCohort> = SEED_COHORTS.iter().collect();
+    for (id, cohort) in fixture_cohorts(tx, &all).await? {
         let has_learners = sqlx::query_scalar!(
             r#"SELECT EXISTS (SELECT 1 FROM enrolments WHERE cohort_id = $1) AS "exists!""#,
             id,
@@ -3311,6 +3356,10 @@ mod tests {
         for title in TEST_FACULTY_COHORTS {
             assert!(SEED_COHORTS.iter().any(|c| c.title == *title), "{title}");
         }
+        // `fixture_cohorts` tells the fixtures apart by slug.
+        let slugs: std::collections::HashSet<String> =
+            SEED_COHORTS.iter().map(fixture_slug).collect();
+        assert_eq!(slugs.len(), SEED_COHORTS.len());
     }
 
     fn assignment(title: &str) -> &'static SeedAssignment {

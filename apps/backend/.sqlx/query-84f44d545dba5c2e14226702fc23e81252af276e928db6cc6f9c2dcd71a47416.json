@@ -1,0 +1,32 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT c.id, f.ord AS \"ord!\"\n             FROM unnest($1::text[], $2::text[], $3::text[], $4::text[], $5::text[])\n                  WITH ORDINALITY AS f(slug, title, pathway, start_date, end_date, ord)\n             JOIN cohorts c\n               ON c.slug = f.slug AND c.title = f.title AND c.pathway_slug = f.pathway\n              AND c.start_date = f.start_date::date AND c.end_date = f.end_date::date\n         ORDER BY f.ord",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "ord!",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "TextArray",
+        "TextArray",
+        "TextArray",
+        "TextArray",
+        "TextArray"
+      ]
+    },
+    "nullable": [
+      false,
+      null
+    ]
+  },
+  "hash": "84f44d545dba5c2e14226702fc23e81252af276e928db6cc6f9c2dcd71a47416"
+}
