@@ -12,7 +12,7 @@ import {
 export { EVENT_TYPES } from "@/lib/validation/event-options";
 
 /** 24-hour `HH:mm` that is a real time — `99:99` used to pass the shape check. */
-const HH_MM = /^([01]\d|2[0-3]):[0-5]\d$/;
+export const HH_MM = /^([01]\d|2[0-3]):[0-5]\d$/;
 
 /**
  * Schedule Event — Figma 12489:74335.

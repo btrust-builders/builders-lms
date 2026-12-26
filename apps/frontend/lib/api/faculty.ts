@@ -48,6 +48,7 @@ import type {
   LiveSessionDetailResponse,
   LiveSessionPageResponse,
   LiveSessionsOverviewResponse,
+  SchedulingOptionsResponse,
   UpcomingSessionsResponse,
   MyPathwayDetailResponse,
   MyPathwayListResponse,
@@ -342,6 +343,21 @@ export const getMyCohortSessions = cache(async function getMyCohortSessions(
   });
   return toUpcomingSessions(dto);
 });
+
+/**
+ * What Schedule Live Session chooses among in one of the caller's cohorts:
+ * every learner with their homegroup, the Active faculty and the homegroups.
+ * `null` for a cohort that is not theirs.
+ */
+export async function getMyCohortScheduling(
+  slug: string,
+): Promise<SchedulingOptionsResponse | null> {
+  return nullOn404(
+    serverFetch<SchedulingOptionsResponse>(cohortPath(slug, "/scheduling"), {
+      token: await getAuthCookie(),
+    }),
+  );
+}
 
 /** One page of Past Sessions across the caller's cohorts, newest first; the server clamps `page`. */
 export const listMyPastSessions = cache(async function listMyPastSessions(

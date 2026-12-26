@@ -15,14 +15,17 @@ export function ChecklistCard({
   title,
   items,
   emptyMessage,
+  actions,
 }: {
   title: string;
   items: ChecklistItemResponse[];
   emptyMessage: string;
+  /** Review & Publish's edit pencil. */
+  actions?: React.ReactNode;
 }) {
   return (
     <Card className="flex flex-col gap-4 p-6">
-      <CardHeader title={title} divider />
+      <CardHeader title={title} actions={actions} divider />
       {items.length === 0 ? (
         <EmptyState icon={CheckCircle} message={emptyMessage} />
       ) : (

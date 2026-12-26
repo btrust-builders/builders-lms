@@ -1,10 +1,11 @@
 import { CopyLinkButton } from "@/components/faculty/sessions/copy-link-button";
+import { ScheduleSessionButton } from "@/components/faculty/sessions/schedule-session-button";
 import {
   SessionDateTile,
   SessionMeta,
   StartSessionLink,
 } from "@/components/faculty/sessions/session-parts";
-import { ArrowUpRight, Calendar, CalendarPlus02, VideoRecorder } from "@/components/icons";
+import { ArrowUpRight, Calendar, VideoRecorder } from "@/components/icons";
 import { Badge } from "@/components/ui/badge";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { Card, CardHeader } from "@/components/ui/card";
@@ -12,6 +13,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { TextLink } from "@/components/ui/text-link";
 import { joinUrl, meetingUrl, sessionHref, timeUntil } from "@/lib/live-session-display";
 import type { LiveSession, UpcomingSessions } from "@/lib/types/live-sessions";
+import type { DraftCohort } from "@/lib/session-draft-store";
 import { cn } from "@/lib/utils";
 
 /**
@@ -21,8 +23,9 @@ import { cn } from "@/lib/utils";
  * leads.
  *
  * Each row: Details, and Start Session where `joinUrl` allows it, else Copy
- * link where the location is a link. Sync calendar and Schedule session are
- * drawn disabled — there is no calendar integration or scheduling write yet.
+ * link where the location is a link. Schedule session opens the Schedule Live
+ * Session wizard — with `cohort` chosen, on a cohort's tab. Sync calendar is
+ * drawn disabled: there is no calendar integration yet.
  *
  * `total` may exceed the rows shown (the API sends the next five); the badge
  * counts them all and the card says how many it shows.
@@ -31,10 +34,13 @@ export function UpcomingSessionsCard({
   upcoming: { sessions, total },
   now,
   hero = false,
+  cohort,
 }: {
   upcoming: UpcomingSessions;
   now: Date;
   hero?: boolean;
+  /** The cohort whose tab this is; Schedule session starts with it chosen. */
+  cohort?: DraftCohort;
 }) {
   const [next] = sessions;
   return (
@@ -48,10 +54,7 @@ export function UpcomingSessionsCard({
               <Calendar className="size-5" />
               Sync calendar
             </Button>
-            <Button size="sm" disabled>
-              <CalendarPlus02 className="size-5" />
-              Schedule session
-            </Button>
+            <ScheduleSessionButton cohort={cohort} />
           </>
         }
         divider

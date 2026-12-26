@@ -26,6 +26,6 @@ status: string,
  */
 location: string, 
 /**
- * The cohort's learners — the session's audience.
+ * The session's audience: its cohort's learners, all or the ones chosen.
  */
 expected: number, };

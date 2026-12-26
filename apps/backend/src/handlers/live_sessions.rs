@@ -7,11 +7,12 @@
 //! `cohort_faculty` row itself, as the attendance write's lock does, so a
 //! session outside their cohorts is a 404 like a missing one.
 //!
-//! Two views hold the definitions: `live_session_times` (instants, week,
-//! status) and `live_session_registers` (a session's expected learners and
-//! present marks, both over its cohort's current learners, and `marks`, every
-//! mark it holds — so `marks > 0`, "a register was taken", survives learners
-//! leaving). No read here restates either.
+//! Three views hold the definitions: `live_session_times` (instants, week,
+//! status), `live_session_audience` (a session's learners — all of its cohort
+//! or the ones chosen) and `live_session_registers` (expected and present over
+//! that audience, and `marks`, every mark the session holds). "A register was
+//! taken" is any mark at all, so where that is all a read needs it asks
+//! `live_session_attendance` directly rather than paying for the register.
 
 use axum::http::StatusCode;
 use uuid::Uuid;
@@ -176,10 +177,11 @@ async fn chart_cohort(
              FROM cohorts c
              LEFT JOIN (
                   SELECT t.cohort_id,
-                         max(t.start_instant) FILTER (WHERE r.marks > 0) AS logged_at,
+                         max(t.start_instant) FILTER (
+                             WHERE EXISTS (SELECT 1 FROM live_session_attendance a
+                                            WHERE a.session_id = t.id)) AS logged_at,
                          max(t.start_instant) AS latest_at
                     FROM live_session_times t
-                    JOIN live_session_registers r ON r.session_id = t.id
                    WHERE t.cohort_id = ANY($1)
                 GROUP BY t.cohort_id) x ON x.cohort_id = c.id
             WHERE c.id = ANY($1)
@@ -204,16 +206,16 @@ async fn chart_cohort(
 }
 
 /// Attendance by Week: each of the cohort's weeks with a session that has
-/// begun, over every place in its sessions with a register (`week_percent`).
+/// begun, over every place in its sessions with a register (`week_percent`) —
+/// each session's places being its audience, which may be part of the cohort.
 async fn attendance_weeks(
     state: &AppState,
     cohort: Uuid,
 ) -> Result<Vec<AttendanceWeekResponse>, StatusCode> {
     let rows = sqlx::query!(
         r#"SELECT t.week AS "week!",
-                  COALESCE(sum(r.present), 0)::bigint AS "present!",
-                  count(*) FILTER (WHERE r.marks > 0) AS "logged!",
-                  COALESCE(max(r.expected), 0)::bigint AS "roster!"
+                  COALESCE(sum(r.present) FILTER (WHERE r.marks > 0), 0)::bigint AS "present!",
+                  COALESCE(sum(r.expected) FILTER (WHERE r.marks > 0), 0)::bigint AS "places!"
              FROM live_session_times t
              JOIN live_session_registers r ON r.session_id = t.id
             WHERE t.cohort_id = $1 AND t.status <> $2
@@ -229,7 +231,7 @@ async fn attendance_weeks(
         .into_iter()
         .map(|row| AttendanceWeekResponse {
             week: row.week,
-            percent: week_percent(row.present, row.logged, row.roster),
+            percent: week_percent(row.present, row.places),
         })
         .collect())
 }
@@ -240,12 +242,15 @@ pub(crate) async fn latest_attendance(
     cohort: Uuid,
 ) -> Result<Option<LatestAttendanceResponse>, StatusCode> {
     let row = sqlx::query!(
-        r#"SELECT t.week AS "week!", r.present AS "present!", r.expected AS "expected!"
-             FROM live_session_times t
-             JOIN live_session_registers r ON r.session_id = t.id
-            WHERE t.cohort_id = $1 AND r.marks > 0
-         ORDER BY t.start_instant DESC, t.id
-            LIMIT 1"#,
+        r#"SELECT l.week AS "week!", r.present AS "present!", r.expected AS "expected!"
+             FROM (SELECT t.id, t.week
+                     FROM live_session_times t
+                    WHERE t.cohort_id = $1
+                      AND EXISTS (SELECT 1 FROM live_session_attendance a
+                                   WHERE a.session_id = t.id)
+                 ORDER BY t.start_instant DESC, t.id
+                    LIMIT 1) l
+             JOIN live_session_registers r ON r.session_id = l.id"#,
         cohort,
     )
     .fetch_optional(&state.db)
@@ -429,8 +434,8 @@ async fn session_resources(
     .map_err(db_err)
 }
 
-/// The breakout groups in order. One built on a homegroup lists the
-/// homegroup's members in this cohort.
+/// The breakout groups in order, each with its members still in this cohort
+/// (`live_session_breakout_members` — the wizard's and the seed's alike).
 async fn session_breakouts(
     state: &AppState,
     session: Uuid,
@@ -440,9 +445,10 @@ async fn session_breakouts(
         BreakoutResponse,
         r#"SELECT b.id, b.name, g.slug AS "group_slug?", u.name AS "facilitator?",
                   COALESCE((SELECT array_agg(mu.name ORDER BY mu.name, e.id)
-                              FROM enrolments e
+                              FROM live_session_breakout_members m
+                              JOIN enrolments e ON e.id = m.enrolment_id AND e.cohort_id = $2
                               JOIN users mu ON mu.id = e.user_id
-                             WHERE e.group_id = b.cohort_group_id AND e.cohort_id = $2),
+                             WHERE m.breakout_id = b.id),
                            '{}') AS "members!"
              FROM live_session_breakouts b
              LEFT JOIN cohort_groups g ON g.id = b.cohort_group_id
@@ -457,9 +463,10 @@ async fn session_breakouts(
     .map_err(db_err)
 }
 
-/// The register: every learner in the cohort, alphabetical, with their RSVP,
-/// this session's mark, and their present marks over the cohort's sessions
-/// with a register that started no later than this one.
+/// The register: the session's audience (`live_session_audience`),
+/// alphabetical, with their RSVP, this session's mark, and — over the cohort's
+/// sessions with a register that started no later than this one and that
+/// were for them — how many they attended of how many.
 async fn session_register(
     state: &AppState,
     session: Uuid,
@@ -471,26 +478,31 @@ async fn session_register(
         r#"WITH logged AS (
                SELECT t.id
                  FROM live_session_times t
-                 JOIN live_session_registers r ON r.session_id = t.id
-                WHERE t.cohort_id = $2 AND t.start_instant <= $3 AND r.marks > 0),
-           attended AS (
-               SELECT x.enrolment_id, count(*)::int AS n
-                 FROM live_session_attendance x
-                 JOIN logged l ON l.id = x.session_id
-                WHERE x.status = $4
-             GROUP BY x.enrolment_id)
+                WHERE t.cohort_id = $2 AND t.start_instant <= $3
+                  AND EXISTS (SELECT 1 FROM live_session_attendance a
+                               WHERE a.session_id = t.id)),
+           tally AS (
+               SELECT au.enrolment_id,
+                      count(*)::int AS logged,
+                      (count(*) FILTER (WHERE x.status = $4))::int AS attended
+                 FROM logged l
+                 JOIN live_session_audience au ON au.session_id = l.id
+                 LEFT JOIN live_session_attendance x
+                   ON x.session_id = l.id AND x.enrolment_id = au.enrolment_id
+             GROUP BY au.enrolment_id)
            SELECT e.id AS enrolment_id, u.name, g.name AS "group_name?",
                   r.response AS "rsvp?", a.status AS "status?",
-                  COALESCE(n.n, 0) AS "attended!",
-                  (SELECT count(*)::int FROM logged) AS "logged!"
-             FROM enrolments e
+                  COALESCE(n.attended, 0) AS "attended!",
+                  COALESCE(n.logged, 0) AS "logged!"
+             FROM live_session_audience au
+             JOIN enrolments e ON e.id = au.enrolment_id
              JOIN users u ON u.id = e.user_id
              LEFT JOIN cohort_groups g ON g.id = e.group_id
              LEFT JOIN live_session_rsvps r ON r.session_id = $1 AND r.enrolment_id = e.id
              LEFT JOIN live_session_attendance a
                ON a.session_id = $1 AND a.enrolment_id = e.id
-             LEFT JOIN attended n ON n.enrolment_id = e.id
-            WHERE e.cohort_id = $2
+             LEFT JOIN tally n ON n.enrolment_id = e.id
+            WHERE au.session_id = $1
          ORDER BY u.name, e.id"#,
         session,
         cohort,

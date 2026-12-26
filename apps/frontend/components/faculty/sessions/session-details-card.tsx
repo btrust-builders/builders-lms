@@ -3,8 +3,8 @@ import { Bell01 } from "@/components/icons";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardHeader } from "@/components/ui/card";
-import { plural } from "@/lib/analytics-display";
 import {
+  capacityLabel,
   locationLabel,
   meetingUrl,
   sessionFullDateLabel,
@@ -43,7 +43,7 @@ export function SessionDetailsCard({ detail }: { detail: LiveSessionDetail }) {
       ),
     ],
     ["Created by", detail.createdBy ?? "—"],
-    ["Capacity", detail.capacity === null ? "No limit" : plural(detail.capacity, "learner")],
+    ["Capacity", capacityLabel(detail.capacity)],
   ];
   if (recording) {
     const pill = recordingPill(recording);

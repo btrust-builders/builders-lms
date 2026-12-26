@@ -1,0 +1,23 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT count(*) AS \"count!\"\n             FROM (SELECT 1 FROM enrolments e\n                     JOIN live_session_audience au\n                       ON au.enrolment_id = e.id AND au.session_id = $2\n                    WHERE e.id = ANY($1)\n                      FOR SHARE OF e) e",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "count!",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "UuidArray",
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "95683f69ddc079744bb5ad5bb1bab8c6d0778beecc74d6cd5b6604b566fdf8c5"
+}

@@ -9,10 +9,17 @@ import type { SessionResourceResponse } from "@builders-lms/api-types";
  * of its URL card — the link glyph and the resource's title, opening in a new
  * tab.
  */
-export function ResourcesCard({ resources }: { resources: SessionResourceResponse[] }) {
+export function ResourcesCard({
+  resources,
+  actions,
+}: {
+  resources: SessionResourceResponse[];
+  /** Review & Publish's edit pencil. */
+  actions?: React.ReactNode;
+}) {
   return (
     <Card className="flex flex-col gap-4 p-6">
-      <CardHeader title="Resources" divider />
+      <CardHeader title="Resources" actions={actions} divider />
       {resources.length === 0 ? (
         <EmptyState icon={Link01} message="No resources for this session" />
       ) : (

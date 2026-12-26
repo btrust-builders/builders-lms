@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO live_session_resources (session_id, position, title, url)\n                  SELECT $1, (r.ord - 1)::int, r.title, r.url\n                    FROM unnest($2::text[], $3::text[]) WITH ORDINALITY AS r(title, url, ord)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "TextArray",
+        "TextArray"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "97089cfb2d8c26095e145c5389ca7acbf1e32542d6e0e79e7ea3f02354bb33f3"
+}

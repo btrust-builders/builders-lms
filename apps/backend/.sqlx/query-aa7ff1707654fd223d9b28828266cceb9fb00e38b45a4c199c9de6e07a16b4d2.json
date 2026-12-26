@@ -1,0 +1,61 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "WITH logged AS (\n               SELECT t.id\n                 FROM live_session_times t\n                WHERE t.cohort_id = $2 AND t.start_instant <= $3\n                  AND EXISTS (SELECT 1 FROM live_session_attendance a\n                               WHERE a.session_id = t.id)),\n           tally AS (\n               SELECT au.enrolment_id,\n                      count(*)::int AS logged,\n                      (count(*) FILTER (WHERE x.status = $4))::int AS attended\n                 FROM logged l\n                 JOIN live_session_audience au ON au.session_id = l.id\n                 LEFT JOIN live_session_attendance x\n                   ON x.session_id = l.id AND x.enrolment_id = au.enrolment_id\n             GROUP BY au.enrolment_id)\n           SELECT e.id AS enrolment_id, u.name, g.name AS \"group_name?\",\n                  r.response AS \"rsvp?\", a.status AS \"status?\",\n                  COALESCE(n.attended, 0) AS \"attended!\",\n                  COALESCE(n.logged, 0) AS \"logged!\"\n             FROM live_session_audience au\n             JOIN enrolments e ON e.id = au.enrolment_id\n             JOIN users u ON u.id = e.user_id\n             LEFT JOIN cohort_groups g ON g.id = e.group_id\n             LEFT JOIN live_session_rsvps r ON r.session_id = $1 AND r.enrolment_id = e.id\n             LEFT JOIN live_session_attendance a\n               ON a.session_id = $1 AND a.enrolment_id = e.id\n             LEFT JOIN tally n ON n.enrolment_id = e.id\n            WHERE au.session_id = $1\n         ORDER BY u.name, e.id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "enrolment_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "name",
+        "type_info": "Varchar"
+      },
+      {
+        "ordinal": 2,
+        "name": "group_name?",
+        "type_info": "Varchar"
+      },
+      {
+        "ordinal": 3,
+        "name": "rsvp?",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 4,
+        "name": "status?",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 5,
+        "name": "attended!",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 6,
+        "name": "logged!",
+        "type_info": "Int4"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Timestamptz",
+        "Text"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      null,
+      null
+    ]
+  },
+  "hash": "aa7ff1707654fd223d9b28828266cceb9fb00e38b45a4c199c9de6e07a16b4d2"
+}

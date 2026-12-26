@@ -16,7 +16,7 @@
 //! (a product decision — staff need to know what learners were told). Their
 //! routes call the admin handlers' shared reads unchanged.
 
-use std::collections::HashMap;
+use std::collections::{BTreeSet, HashMap};
 
 use axum::{
     extract::{Path, Query, State},
@@ -55,8 +55,11 @@ use crate::models::enrolment::{
 use crate::models::event::{EventCalendarResponse, EventResponse};
 use crate::models::group::CohortGroupResponse;
 use crate::models::live_session::{
-    validate_marks, CohortAttendanceResponse, LiveSessionDetailResponse, LiveSessionPageResponse,
-    LiveSessionsOverviewResponse, MarkAttendanceRequest, UpcomingSessionsResponse, STATUS_UPCOMING,
+    validate_marks, validate_schedule, CohortAttendanceResponse, LiveSessionDetailResponse,
+    LiveSessionPageResponse, LiveSessionsOverviewResponse, MarkAttendanceRequest,
+    ScheduleSessionRequest, ScheduledSessionResponse, SchedulingFacultyResponse,
+    SchedulingHomegroupResponse, SchedulingLearnerResponse, SchedulingOptionsResponse,
+    UpcomingSessionsResponse, PHASE_AFTER, STATUS_UPCOMING,
 };
 use crate::models::notice::NoticeListResponse;
 use crate::models::overview::OverviewResponse;
@@ -942,7 +945,7 @@ pub async fn get_my_session(
 /// `FOR SHARE` (removing one from the cohort waits) — enrolments before the
 /// register rows, the order an enrolment delete cascades in. 404 when the
 /// session is not in their cohorts; 409 before it starts; 422 when
-/// `validate_marks` refuses the marks or one is not in the session's cohort.
+/// `validate_marks` refuses the marks or one is not in the session's audience.
 ///
 /// Re-sending a mark changes nothing — not even `marked_at`. With
 /// `unmarked_only` (Mark all present) an existing mark is never changed, so a
@@ -984,19 +987,23 @@ pub async fn mark_my_session_attendance(
         .iter()
         .map(|mark| (mark.enrolment_id, mark.status.as_str()))
         .unzip();
-    let in_cohort = sqlx::query_scalar!(
+    // Every learner must be in the session's audience — its cohort, all of it
+    // or the learners chosen for it.
+    let in_audience = sqlx::query_scalar!(
         r#"SELECT count(*) AS "count!"
-             FROM (SELECT 1 FROM enrolments
-                    WHERE id = ANY($1) AND cohort_id = $2
-                      FOR SHARE) e"#,
+             FROM (SELECT 1 FROM enrolments e
+                     JOIN live_session_audience au
+                       ON au.enrolment_id = e.id AND au.session_id = $2
+                    WHERE e.id = ANY($1)
+                      FOR SHARE OF e) e"#,
         &enrolments,
-        session.cohort_id,
+        id,
     )
     .fetch_one(&mut *tx)
     .await
     .map_err(db_err)?;
-    if in_cohort != enrolments.len() as i64 {
-        tracing::info!(session = %id, "attendance refused: learner outside the cohort");
+    if in_audience != enrolments.len() as i64 {
+        tracing::info!(session = %id, "attendance refused: learner outside the session's audience");
         return Err(StatusCode::UNPROCESSABLE_ENTITY);
     }
 
@@ -1027,6 +1034,300 @@ pub async fn mark_my_session_attendance(
 
     tracing::info!(session = %id, marks = enrolments.len(), "attendance marked");
     Ok(StatusCode::NO_CONTENT)
+}
+
+/// What Schedule Live Session needs of one of the caller's cohorts: every
+/// learner with their homegroup, the Active faculty (facilitators) and the
+/// homegroups. 404 for a cohort that is not theirs.
+pub async fn get_my_cohort_scheduling(
+    State(state): State<AppState>,
+    me: FacultyUser,
+    Path(slug): Path<String>,
+) -> Result<Json<SchedulingOptionsResponse>, StatusCode> {
+    let cohort = my_cohort(&state, me.id, &slug).await?;
+    let learners = sqlx::query_as!(
+        SchedulingLearnerResponse,
+        r#"SELECT e.id AS enrolment_id, u.name, g.id AS "group_id?", g.name AS "group_name?"
+             FROM enrolments e
+             JOIN users u ON u.id = e.user_id
+             LEFT JOIN cohort_groups g ON g.id = e.group_id
+            WHERE e.cohort_id = $1
+         ORDER BY u.name, e.id"#,
+        cohort,
+    )
+    .fetch_all(&state.db);
+    let faculty = sqlx::query_as!(
+        SchedulingFacultyResponse,
+        "SELECT u.id AS user_id, u.name
+           FROM cohort_faculty f
+           JOIN users u ON u.id = f.user_id
+          WHERE f.cohort_id = $1 AND f.status = $2
+       ORDER BY u.name, u.id",
+        cohort,
+        COHORT_FACULTY_ACTIVE,
+    )
+    .fetch_all(&state.db);
+    let homegroups = sqlx::query_as!(
+        SchedulingHomegroupResponse,
+        "SELECT id, name FROM cohort_groups WHERE cohort_id = $1 ORDER BY name, id",
+        cohort,
+    )
+    .fetch_all(&state.db);
+    let (learners, faculty, homegroups) =
+        tokio::try_join!(learners, faculty, homegroups).map_err(db_err)?;
+    Ok(Json(SchedulingOptionsResponse {
+        learners,
+        faculty,
+        homegroups,
+    }))
+}
+
+/// Each id once, in id order — the order rows are locked in.
+fn sorted_ids(ids: impl Iterator<Item = Uuid>) -> Vec<Uuid> {
+    ids.collect::<BTreeSet<_>>().into_iter().collect()
+}
+
+/// Schedule Live Session — Figma 13728:178812's Save & Publish: the session
+/// and everything the wizard set up for it, in one transaction.
+///
+/// Locked as the other faculty writes are: the caller's Active assignment to
+/// the cohort `FOR SHARE` (unassigning them waits), then every learner named —
+/// participants and breakout members — `FOR SHARE`, in id order (removing one
+/// from the cohort waits).
+///
+/// 404 when the cohort is not theirs. 422 when `validate_schedule` refuses it,
+/// the date is outside the cohort's dates, the start has passed, the zone is
+/// unknown, or a learner, facilitator or homegroup is not the cohort's. 201
+/// with the new session's id.
+pub async fn schedule_my_session(
+    State(state): State<AppState>,
+    me: FacultyUser,
+    Json(mut req): Json<ScheduleSessionRequest>,
+) -> Result<(StatusCode, Json<ScheduledSessionResponse>), StatusCode> {
+    validate_schedule(&mut req).map_err(|error| {
+        tracing::info!(cohort = %req.cohort, ?error, "schedule refused");
+        StatusCode::UNPROCESSABLE_ENTITY
+    })?;
+
+    // A zone Postgres knows: `AT TIME ZONE` refuses an unknown one with 22023,
+    // the only error this statement can be the request's fault for. Asked
+    // before the transaction, so it holds no lock.
+    sqlx::query_scalar!(r#"SELECT NOW() AT TIME ZONE $1 AS "at!""#, &req.timezone)
+        .fetch_one(&state.db)
+        .await
+        .map_err(|error| match &error {
+            sqlx::Error::Database(db) if db.code().as_deref() == Some("22023") => {
+                tracing::info!(cohort = %req.cohort, "schedule refused: unknown time zone");
+                StatusCode::UNPROCESSABLE_ENTITY
+            }
+            _ => db_err(error),
+        })?;
+
+    let mut tx = state.db.begin().await.map_err(db_err)?;
+    let cohort = sqlx::query!(
+        "SELECT c.id, c.start_date, c.end_date
+           FROM cohorts c
+           JOIN cohort_faculty f
+             ON f.cohort_id = c.id AND f.user_id = $2 AND f.status = $3
+          WHERE c.slug = $1
+            FOR SHARE OF f",
+        &req.cohort,
+        me.id,
+        COHORT_FACULTY_ACTIVE,
+    )
+    .fetch_optional(&mut *tx)
+    .await
+    .map_err(db_err)?
+    .ok_or(StatusCode::NOT_FOUND)?;
+    if req.date < cohort.start_date || req.date > cohort.end_date {
+        tracing::info!(cohort = %req.cohort, "schedule refused: date outside the cohort");
+        return Err(StatusCode::UNPROCESSABLE_ENTITY);
+    }
+
+    let learners = sorted_ids(
+        req.participants
+            .iter()
+            .chain(req.breakouts.iter().flat_map(|b| b.members.iter()))
+            .copied(),
+    );
+    let facilitators = sorted_ids(req.breakouts.iter().filter_map(|b| b.facilitator_id));
+    let homegroups = sorted_ids(req.breakouts.iter().filter_map(|b| b.homegroup_id));
+
+    // In one read: the start, in its own zone, still to come; every
+    // facilitator one of the cohort's Active faculty; every homegroup its own.
+    let known = sqlx::query!(
+        r#"SELECT ($1::date + $2::time) AT TIME ZONE $3 > NOW() AS "upcoming!",
+                  (SELECT count(*) FROM cohort_faculty
+                    WHERE cohort_id = $4 AND user_id = ANY($5) AND status = $7) AS "facilitators!",
+                  (SELECT count(*) FROM cohort_groups
+                    WHERE cohort_id = $4 AND id = ANY($6)) AS "homegroups!""#,
+        req.date,
+        req.start_time,
+        &req.timezone,
+        cohort.id,
+        &facilitators,
+        &homegroups,
+        COHORT_FACULTY_ACTIVE,
+    )
+    .fetch_one(&mut *tx)
+    .await
+    .map_err(db_err)?;
+    if !known.upcoming {
+        tracing::info!(cohort = %req.cohort, "schedule refused: the start has passed");
+        return Err(StatusCode::UNPROCESSABLE_ENTITY);
+    }
+    if known.facilitators != facilitators.len() as i64
+        || known.homegroups != homegroups.len() as i64
+    {
+        tracing::info!(cohort = %req.cohort, "schedule refused: facilitator or homegroup not the cohort's");
+        return Err(StatusCode::UNPROCESSABLE_ENTITY);
+    }
+
+    // Every learner named, the cohort's, locked in id order.
+    let found = sqlx::query_scalar!(
+        r#"SELECT count(*) AS "count!"
+             FROM (SELECT 1 FROM enrolments
+                    WHERE id = ANY($1) AND cohort_id = $2
+                 ORDER BY id
+                      FOR SHARE) e"#,
+        &learners,
+        cohort.id,
+    )
+    .fetch_one(&mut *tx)
+    .await
+    .map_err(db_err)?;
+    if found != learners.len() as i64 {
+        tracing::info!(cohort = %req.cohort, "schedule refused: learner outside the cohort");
+        return Err(StatusCode::UNPROCESSABLE_ENTITY);
+    }
+
+    let id = sqlx::query_scalar!(
+        "INSERT INTO live_sessions (cohort_id, title, held_on, starts_at, ends_at, timezone,
+                                    location, capacity, description, created_by, open_to_all)
+              VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+           RETURNING id",
+        cohort.id,
+        &req.title,
+        req.date,
+        req.start_time,
+        req.end_time,
+        &req.timezone,
+        &req.location,
+        req.capacity,
+        &req.description,
+        me.id,
+        req.open_to_all,
+    )
+    .fetch_one(&mut *tx)
+    .await
+    .map_err(db_err)?;
+
+    if !req.agenda.is_empty() {
+        let (agenda, minutes): (Vec<&str>, Vec<i16>) = req
+            .agenda
+            .iter()
+            .map(|item| (item.title.as_str(), item.minutes))
+            .unzip();
+        sqlx::query!(
+            "INSERT INTO live_session_agenda_items (session_id, position, title, minutes)
+                  SELECT $1, (a.ord - 1)::int, a.title, a.minutes
+                    FROM unnest($2::text[], $3::int2[]) WITH ORDINALITY AS a(title, minutes, ord)",
+            id,
+            &agenda as &[&str],
+            &minutes,
+        )
+        .execute(&mut *tx)
+        .await
+        .map_err(db_err)?;
+    }
+
+    if !req.checklist.is_empty() {
+        sqlx::query!(
+            "INSERT INTO live_session_checklist_items (session_id, phase, position, label)
+                  SELECT $1, $2, (i.ord - 1)::int, i.label
+                    FROM unnest($3::text[]) WITH ORDINALITY AS i(label, ord)",
+            id,
+            PHASE_AFTER,
+            &req.checklist,
+        )
+        .execute(&mut *tx)
+        .await
+        .map_err(db_err)?;
+    }
+
+    if !req.resources.is_empty() {
+        let (titles, urls): (Vec<&str>, Vec<&str>) = req
+            .resources
+            .iter()
+            .map(|r| (r.title.as_str(), r.url.as_str()))
+            .unzip();
+        sqlx::query!(
+            "INSERT INTO live_session_resources (session_id, position, title, url)
+                  SELECT $1, (r.ord - 1)::int, r.title, r.url
+                    FROM unnest($2::text[], $3::text[]) WITH ORDINALITY AS r(title, url, ord)",
+            id,
+            &titles as &[&str],
+            &urls as &[&str],
+        )
+        .execute(&mut *tx)
+        .await
+        .map_err(db_err)?;
+    }
+
+    if !req.open_to_all {
+        sqlx::query!(
+            "INSERT INTO live_session_participants (session_id, enrolment_id)
+                  SELECT $1, p FROM unnest($2::uuid[]) AS p ORDER BY p",
+            id,
+            &req.participants,
+        )
+        .execute(&mut *tx)
+        .await
+        .map_err(db_err)?;
+    }
+
+    if !req.breakouts.is_empty() {
+        let names: Vec<&str> = req.breakouts.iter().map(|b| b.name.as_str()).collect();
+        let groups: Vec<Option<Uuid>> = req.breakouts.iter().map(|b| b.homegroup_id).collect();
+        let leads: Vec<Option<Uuid>> = req.breakouts.iter().map(|b| b.facilitator_id).collect();
+        let created = sqlx::query!(
+            r#"INSERT INTO live_session_breakouts (session_id, position, name, cohort_group_id,
+                                                  facilitator_id)
+                    SELECT $1, (b.ord - 1)::int, b.name, b.grp, b.lead
+                      FROM unnest($2::text[], $3::uuid[], $4::uuid[])
+                           WITH ORDINALITY AS b(name, grp, lead, ord)
+                 RETURNING id, position"#,
+            id,
+            &names as &[&str],
+            &groups as &[Option<Uuid>],
+            &leads as &[Option<Uuid>],
+        )
+        .fetch_all(&mut *tx)
+        .await
+        .map_err(db_err)?;
+        let (breakout_ids, members): (Vec<Uuid>, Vec<Uuid>) = created
+            .iter()
+            .flat_map(|row| {
+                req.breakouts[row.position as usize]
+                    .members
+                    .iter()
+                    .map(move |member| (row.id, *member))
+            })
+            .unzip();
+        sqlx::query!(
+            "INSERT INTO live_session_breakout_members (breakout_id, enrolment_id)
+                  SELECT b, m FROM unnest($1::uuid[], $2::uuid[]) AS t(b, m)",
+            &breakout_ids,
+            &members,
+        )
+        .execute(&mut *tx)
+        .await
+        .map_err(db_err)?;
+    }
+
+    tx.commit().await.map_err(db_err)?;
+    tracing::info!(session = %id, cohort = %req.cohort, "live session scheduled");
+    Ok((StatusCode::CREATED, Json(ScheduledSessionResponse { id })))
 }
 
 #[cfg(test)]

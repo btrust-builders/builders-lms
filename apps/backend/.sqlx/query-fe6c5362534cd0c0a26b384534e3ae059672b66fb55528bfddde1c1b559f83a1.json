@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO live_session_participants (session_id, enrolment_id)\n                  SELECT $1, p FROM unnest($2::uuid[]) AS p ORDER BY p",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "UuidArray"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "fe6c5362534cd0c0a26b384534e3ae059672b66fb55528bfddde1c1b559f83a1"
+}

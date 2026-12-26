@@ -1,14 +1,22 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { ApiError, serverFetch } from "@/lib/api-client";
+import { getMyCohortScheduling } from "@/lib/api/faculty";
 import { mutate, revalidateEnrolments, seg } from "@/lib/api/mutate";
+import { getAuthCookie } from "@/lib/auth";
 import { requireFaculty } from "@/lib/session";
 import type { ActionState } from "@/lib/types/action-state";
 import { flagStudentSchema } from "@/lib/validation/faculty";
 import { formText, invalid } from "@/lib/validation/form-errors";
-import { markAttendanceSchema } from "@/lib/validation/live-sessions";
+import { markAttendanceSchema, scheduleSessionSchema } from "@/lib/validation/live-sessions";
 import { reviewSubmissionSchema } from "@/lib/validation/submissions";
-import type { MarkAttendanceRequest } from "@builders-lms/api-types";
+import type {
+  MarkAttendanceRequest,
+  ScheduledSessionResponse,
+  ScheduleSessionRequest,
+  SchedulingOptionsResponse,
+} from "@builders-lms/api-types";
 
 /**
  * Flag one of the caller's learners at-risk — Figma 13728:182668.
@@ -136,4 +144,67 @@ export async function markAttendance(
     () => revalidatePath("/dashboard", "layout"),
     requireFaculty,
   );
+}
+
+/**
+ * The cohort's learners, Active faculty and homegroups for Schedule Live
+ * Session's Participants and Breakout Groups steps, which are client
+ * components. `null` when the cohort is not the caller's.
+ */
+export async function cohortSchedulingAction(
+  slug: string,
+): Promise<SchedulingOptionsResponse | null> {
+  await requireFaculty();
+  return getMyCohortScheduling(slug);
+}
+
+export type ScheduleSessionState =
+  | { ok: true; id: string }
+  | { ok: false; error: string; path: readonly PropertyKey[] }
+  | null;
+
+/**
+ * Schedule Live Session's Save & Publish — Figma 13728:179887.
+ * `POST /faculty/sessions` with the wizard's draft as a typed payload (as
+ * `createPathway` takes its draft: nothing here is a form field). Returns the
+ * new session's id for the success screen, or the failure and the field it
+ * names so the Review step can send the faculty member back to that step.
+ *
+ * Revalidates every faculty page: the session joins the index, the cohort's
+ * Scheduled Sessions tab and the dashboard.
+ */
+export async function scheduleSession(
+  _prev: ScheduleSessionState,
+  payload: unknown,
+): Promise<ScheduleSessionState> {
+  await requireFaculty();
+
+  const parsed = scheduleSessionSchema.safeParse(payload);
+  if (!parsed.success) {
+    const issue = parsed.error.issues[0];
+    return { ok: false, error: issue.message, path: issue.path };
+  }
+
+  const request: ScheduleSessionRequest = parsed.data;
+  try {
+    const created = await serverFetch<ScheduledSessionResponse>("/faculty/sessions", {
+      method: "POST",
+      token: await getAuthCookie(),
+      body: JSON.stringify(request),
+    });
+    revalidatePath("/dashboard", "layout");
+    return { ok: true, id: created.id };
+  } catch (error) {
+    const status = error instanceof ApiError ? error.status : 0;
+    return {
+      ok: false,
+      path: status === 404 ? ["cohort"] : [],
+      error:
+        status === 404
+          ? "You no longer teach this cohort. Choose another."
+          : status === 422
+            ? "The session could not be scheduled: check its date is within the cohort and still to come, its time zone, and that everyone chosen is still in the cohort."
+            : "Could not schedule the session. Try again.",
+    };
+  }
 }

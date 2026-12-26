@@ -1,43 +1,53 @@
 import Link from "next/link";
 import { Check } from "@/components/icons";
-import {
-  WIZARD_STEPS,
-  stepHref,
-  type WizardStepKey,
-} from "@/components/admin/pathway/wizard-steps";
 import { cn } from "@/lib/utils";
 
+/** One step of a wizard: its key (its page under `base`) and its label. */
+export interface WizardStep {
+  key: string;
+  label: string;
+}
+
 export interface WizardStepperProps {
-  current: WizardStepKey;
+  steps: readonly WizardStep[];
+  /** The wizard's route; step `key` is at `${base}/${key}`. */
+  base: string;
+  current: string;
   /** The success screen shows every step ticked and none of them current. */
   allComplete?: boolean;
+  /** The `<nav>`'s accessible name — "Create pathway progress". */
+  label: string;
 }
 
 /**
- * The wizard's left rail — Figma 12489:81827.
+ * A wizard's left rail — Figma 12489:81827 (Create Pathway) and 13728:174368
+ * (Schedule Live Session) draw the same one.
  *
  * A `<nav><ol>` of links with `aria-current="step"`, not a `role="progressbar"`
  * like `components/ui/progress-steps.tsx`. That one is a bar chart of progress;
  * this one is navigation, and a completed step is a real destination — the
  * draft survives going back, so there is no reason to make people walk forward
  * through it again.
- *
- * It lives here rather than in components/ui because it knows this wizard's
- * four steps. Promote it when a second wizard wants one.
  */
-export function WizardStepper({ current, allComplete = false }: WizardStepperProps) {
-  const currentIndex = WIZARD_STEPS.findIndex((step) => step.key === current);
+export function WizardStepper({
+  steps,
+  base,
+  current,
+  allComplete = false,
+  label,
+}: WizardStepperProps) {
+  const currentIndex = steps.findIndex((step) => step.key === current);
 
   return (
-    <nav aria-label="Create pathway progress">
+    <nav aria-label={label}>
       <ol className="flex flex-col">
-        {WIZARD_STEPS.map((step, index) => {
+        {steps.map((step, index) => {
           const done = allComplete || index < currentIndex;
           const active = !allComplete && index === currentIndex;
           // Every earlier step is satisfied by construction — the guards
           // compose — so "before the current one" is exactly "navigable".
           const navigable = !allComplete && index < currentIndex;
-          const last = index === WIZARD_STEPS.length - 1;
+          const last = index === steps.length - 1;
 
           const marker = (
             <span className="flex flex-col items-center gap-1 self-stretch pb-1">
@@ -66,7 +76,7 @@ export function WizardStepper({ current, allComplete = false }: WizardStepperPro
             </span>
           );
 
-          const label = (
+          const text = (
             <span
               className={cn(
                 "text-sm",
@@ -84,13 +94,13 @@ export function WizardStepper({ current, allComplete = false }: WizardStepperPro
               <span className="flex flex-1 flex-col items-start pt-0.5 pb-6">
                 {navigable ? (
                   <Link
-                    href={stepHref(step.key)}
+                    href={`${base}/${step.key}`}
                     className="rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-secondary-500 hover:underline"
                   >
-                    {label}
+                    {text}
                   </Link>
                 ) : (
-                  <span aria-current={active ? "step" : undefined}>{label}</span>
+                  <span aria-current={active ? "step" : undefined}>{text}</span>
                 )}
               </span>
             </li>

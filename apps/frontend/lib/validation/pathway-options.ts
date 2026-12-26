@@ -12,7 +12,7 @@
 
 import type { BadgeTone } from "@/components/ui/badge";
 import { ENGAGEMENT_MODE_OPTIONS } from "@/lib/data/pathways";
-import { identityOptions, type SelectOption } from "@/lib/options";
+import { identityOptions, oneOf, type SelectOption } from "@/lib/options";
 
 /**
  * The wizard's Level select needs these at runtime, so the union is derived
@@ -74,19 +74,7 @@ export const PATHWAY_TAB_LABELS: Record<PathwayTab, string> = {
   learners: "Learners",
 };
 
-/**
- * Narrow an untrusted string to a member of a closed list, falling back rather
- * than rendering nothing. Used for `?mode=`/`?tab=` and for re-reading a draft
- * out of sessionStorage, which is a string typed by nobody. A `fallback` of
- * `undefined` makes it an optional filter (`?status=`).
- */
-export function oneOf<T extends string, F extends T | undefined = T>(
-  value: unknown,
-  allowed: readonly T[],
-  fallback: F,
-): T | F {
-  return allowed.includes(value as T) ? (value as T) : fallback;
-}
+export { oneOf };
 
 export const asEngagementMode = (value: string | undefined) =>
   oneOf(value, ENGAGEMENT_MODES, "live-cohort");

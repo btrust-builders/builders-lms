@@ -10,13 +10,27 @@ import type { AgendaItemResponse } from "@builders-lms/api-types";
  * its length, and the total in the badge. Offsets and total are sums, so they
  * cannot disagree with the items (the comp's last "00:20" is one that did).
  */
-export function AgendaCard({ agenda }: { agenda: AgendaItemResponse[] }) {
+export function AgendaCard({
+  agenda,
+  actions,
+}: {
+  agenda: AgendaItemResponse[];
+  /** Beside the total — Review & Publish's edit pencil. */
+  actions?: React.ReactNode;
+}) {
   const { rows, total } = agendaWithOffsets(agenda);
   return (
     <Card className="flex flex-col gap-4 p-6">
       <CardHeader
         title="Agenda"
-        actions={rows.length > 0 ? <Badge>{total} mins</Badge> : undefined}
+        actions={
+          rows.length > 0 || actions ? (
+            <>
+              {rows.length > 0 && <Badge>{total} mins</Badge>}
+              {actions}
+            </>
+          ) : undefined
+        }
         divider
       />
       {rows.length === 0 ? (
