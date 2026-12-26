@@ -1178,18 +1178,28 @@ pub async fn schedule_my_session(
     let facilitators = sorted_ids(req.breakouts.iter().filter_map(|b| b.facilitator_id));
     let homegroups = sorted_ids(req.breakouts.iter().filter_map(|b| b.homegroup_id));
 
-    // The start, in its own zone, still to come.
-    let upcoming = sqlx::query_scalar!(
-        r#"SELECT ($1::date + $2::time) AT TIME ZONE $3 > NOW() AS "upcoming!""#,
+    // The start, in its own zone, still to come — and the end after it as
+    // instants, not only as wall-clock times: across a spring-forward gap
+    // 02:30–03:15 is 07:30–07:15 UTC in New York, a session that would go
+    // from upcoming straight to ended.
+    let when = sqlx::query!(
+        r#"SELECT ($1::date + $2::time) AT TIME ZONE $4 > NOW() AS "upcoming!",
+                  ($1::date + $3::time) AT TIME ZONE $4
+                      > ($1::date + $2::time) AT TIME ZONE $4 AS "ends_after!""#,
         req.date,
         req.start_time,
+        req.end_time,
         &req.timezone,
     )
     .fetch_one(&mut *tx)
     .await
     .map_err(db_err)?;
-    if !upcoming {
+    if !when.upcoming {
         tracing::info!(cohort = %req.cohort, "schedule refused: the start has passed");
+        return Err(StatusCode::UNPROCESSABLE_ENTITY);
+    }
+    if !when.ends_after {
+        tracing::info!(cohort = %req.cohort, "schedule refused: ends before it starts in its zone");
         return Err(StatusCode::UNPROCESSABLE_ENTITY);
     }
 

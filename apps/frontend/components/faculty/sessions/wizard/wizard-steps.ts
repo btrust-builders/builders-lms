@@ -1,6 +1,6 @@
 import type { SessionDraft } from "@/lib/session-draft-store";
 import { isWebUrl } from "@/lib/submission-display";
-import { todayIn } from "@/lib/date";
+import { todayIn, zonedInstant } from "@/lib/date";
 import {
   AGENDA_MINUTES,
   MAX_SESSION_ITEMS,
@@ -88,9 +88,22 @@ export function dateInRange(d: SessionDraft): boolean {
   return /^\d{4}-\d{2}-\d{2}$/.test(d.date) && d.date >= min && (max === "" || d.date <= max);
 }
 
+/**
+ * Whether the session ends after it starts as instants in its zone, not only
+ * as clock times: across a spring-forward gap 02:30–03:15 in New York ends
+ * before it begins. `null` until both times and the zone are set.
+ */
+export function endsAfterStart(d: SessionDraft): boolean | null {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(d.date) || d.startTime === "" || d.endTime === "" || d.timezone === "") {
+    return null;
+  }
+  return zonedInstant(d.date, d.endTime, d.timezone) > zonedInstant(d.date, d.startTime, d.timezone);
+}
+
 export function detailsComplete(d: SessionDraft): boolean {
   const minutes = durationMinutes(d.startTime, d.endTime);
   return (
+    endsAfterStart(d) === true &&
     d.cohort !== "" &&
     fits(d.title, SESSION_TITLE_MAX_LENGTH) &&
     dateInRange(d) &&

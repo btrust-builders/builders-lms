@@ -1,0 +1,31 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT ($1::date + $2::time) AT TIME ZONE $4 > NOW() AS \"upcoming!\",\n                  ($1::date + $3::time) AT TIME ZONE $4\n                      > ($1::date + $2::time) AT TIME ZONE $4 AS \"ends_after!\"",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "upcoming!",
+        "type_info": "Bool"
+      },
+      {
+        "ordinal": 1,
+        "name": "ends_after!",
+        "type_info": "Bool"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Date",
+        "Time",
+        "Time",
+        "Text"
+      ]
+    },
+    "nullable": [
+      null,
+      null
+    ]
+  },
+  "hash": "a1d050243bb7504b9d93e29265b8d68895366d0e3784f29fc42c1a9bb93534bb"
+}

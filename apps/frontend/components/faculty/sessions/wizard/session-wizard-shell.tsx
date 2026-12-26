@@ -26,18 +26,22 @@ import { resetDraft } from "@/lib/session-draft-store";
  *   would let it in — so a step never moves on with something the next one
  *   would bounce back.
  *
- * Review has no Next: it passes its Save & Publish as `publish`. The success
- * screen (`allComplete`) has no action row.
+ * Review has no Next: it passes its Save & Publish as `publish`, and `busy`
+ * while it is publishing — Cancel and Back are disabled then, since Cancel
+ * would drop the draft's submission key and receipt while the session is
+ * still being made. The success screen (`allComplete`) has no action row.
  */
 export function SessionWizardShell({
   current,
   allComplete,
   publish,
+  busy = false,
   children,
 }: {
   current: SessionStepKey;
   allComplete?: boolean;
   publish?: React.ReactNode;
+  busy?: boolean;
   children: React.ReactNode;
 }) {
   return (
@@ -48,14 +52,22 @@ export function SessionWizardShell({
       base={SESSION_WIZARD_BASE}
       current={current}
       allComplete={allComplete}
-      footer={allComplete ? undefined : <Footer current={current} publish={publish} />}
+      footer={allComplete ? undefined : <Footer current={current} publish={publish} busy={busy} />}
     >
       {children}
     </WizardShell>
   );
 }
 
-function Footer({ current, publish }: { current: SessionStepKey; publish?: React.ReactNode }) {
+function Footer({
+  current,
+  publish,
+  busy,
+}: {
+  current: SessionStepKey;
+  publish?: React.ReactNode;
+  busy: boolean;
+}) {
   const router = useRouter();
   const draft = useSessionDraft();
   const index = SESSION_STEPS.findIndex((step) => step.key === current);
@@ -68,6 +80,7 @@ function Footer({ current, publish }: { current: SessionStepKey; publish?: React
         <Button
           variant="danger"
           size="md"
+          disabled={busy}
           onClick={() => {
             resetDraft();
             router.push(sessionsHref());
@@ -77,9 +90,15 @@ function Footer({ current, publish }: { current: SessionStepKey; publish?: React
         </Button>
       }
     >
-      <ButtonLink variant="secondary" size="md" href={back ? stepHref(back) : sessionsHref()}>
-        Back
-      </ButtonLink>
+      {busy ? (
+        <Button variant="secondary" size="md" disabled>
+          Back
+        </Button>
+      ) : (
+        <ButtonLink variant="secondary" size="md" href={back ? stepHref(back) : sessionsHref()}>
+          Back
+        </ButtonLink>
+      )}
       {next && (
         <Button size="md" disabled={!STEP_COMPLETE[next](draft)} onClick={() => router.push(stepHref(next))}>
           Next

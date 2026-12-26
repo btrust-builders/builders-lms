@@ -17,6 +17,7 @@ import { useStepGuard } from "@/components/faculty/sessions/wizard/use-session-d
 import {
   dateInRange,
   durationMinutes,
+  endsAfterStart,
   sessionDateRange,
   wholeIn,
 } from "@/components/faculty/sessions/wizard/wizard-steps";
@@ -135,10 +136,15 @@ export function DetailsStep({ cohorts, failed }: { cohorts: SchedulableCohort[];
           />
         </div>
         {minutes !== null &&
-          (minutes > 0 ? (
-            <Callout>Meeting duration is {minutes} mins</Callout>
-          ) : (
+          (minutes <= 0 ? (
             <Callout tone="error">The session must end after it starts.</Callout>
+          ) : endsAfterStart(draft) === false ? (
+            <Callout tone="error">
+              The clocks change that night in this time zone, so this session would end before it
+              starts. Choose other times.
+            </Callout>
+          ) : (
+            <Callout>Meeting duration is {minutes} mins</Callout>
           ))}
         <Select
           label="Time zone"

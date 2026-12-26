@@ -123,6 +123,7 @@ export default function ScheduleReviewStep() {
   return (
     <SessionWizardShell
       current="review"
+      busy={pending}
       publish={
         // Not again once it has worked: the move to the success screen follows
         // in an effect, and a second publish would schedule a duplicate.

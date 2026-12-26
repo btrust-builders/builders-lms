@@ -462,13 +462,34 @@ pub enum ScheduleError {
     Members,
 }
 
-/// An http(s) URL with something after the scheme and no whitespace — what a
-/// resource link must be to be opened from the page.
+/// An http(s) URL with a host and no whitespace — what a resource link must
+/// be to be opened from the page. The scheme is matched case-insensitively,
+/// as browsers do; the host is what precedes the first `/`, `?` or `#`, after
+/// any `user@` and before any `:port`, and must be a name or address.
 fn is_web_url(url: &str) -> bool {
-    ["https://", "http://"].iter().any(|scheme| {
-        url.strip_prefix(scheme)
-            .is_some_and(|rest| !rest.is_empty() && !rest.starts_with('/'))
-    }) && !url.chars().any(char::is_whitespace)
+    if url.chars().any(char::is_whitespace) {
+        return false;
+    }
+    let lower = url.to_ascii_lowercase();
+    let Some(rest) = ["https://", "http://"]
+        .iter()
+        .find_map(|scheme| lower.strip_prefix(scheme))
+    else {
+        return false;
+    };
+    let authority = rest.split(['/', '?', '#']).next().unwrap_or("");
+    let host_port = authority.rsplit('@').next().unwrap_or("");
+    let host = if host_port.starts_with('[') {
+        // An IPv6 literal: everything up to the closing bracket.
+        host_port.split_inclusive(']').next().unwrap_or("")
+    } else {
+        host_port.split(':').next().unwrap_or("")
+    };
+    !host.is_empty()
+        && host
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '-' | '[' | ']' | ':' | '_'))
+        && host.chars().any(|c| c.is_ascii_alphanumeric())
 }
 
 /// `1..=max` characters once trimmed.
@@ -766,10 +787,28 @@ mod tests {
 
     #[test]
     fn web_urls_need_a_host() {
-        assert!(is_web_url("https://github.com/x"));
-        assert!(is_web_url("http://example.com"));
-        assert!(!is_web_url("https:///x"));
-        assert!(!is_web_url("ftp://example.com"));
-        assert!(!is_web_url("https://exa mple.com"));
+        for ok in [
+            "https://github.com/x",
+            "http://example.com",
+            "HTTPS://GitHub.com/x",
+            "https://user@example.com:8080/a?b#c",
+            "https://[::1]:3000/",
+            "https://192.168.0.1",
+        ] {
+            assert!(is_web_url(ok), "{ok}");
+        }
+        for bad in [
+            "https:///x",
+            "https://?x",
+            "https://#x",
+            "https://:80/x",
+            "https://user@/x",
+            "https://...",
+            "ftp://example.com",
+            "https://exa mple.com",
+            "javascript:alert(1)",
+        ] {
+            assert!(!is_web_url(bad), "{bad}");
+        }
     }
 }

@@ -121,10 +121,13 @@ function zoneOffsetMs(instant: number, timeZone: string): number {
  */
 export function zonedInstant(date: string, time: string, timeZone: string): string {
   const wall = Date.parse(`${date}T${time.slice(0, 5)}:00Z`);
-  const HALF_DAY = 12 * 60 * 60 * 1000;
+  // The real instant lies within 14 h of `wall` read as UTC (offsets run
+  // −12…+14), so probing 36 h either side lands before and after any change
+  // near it — ±12 h is not enough for a zone such as Auckland at +13.
+  const SPAN = 36 * 60 * 60 * 1000;
   try {
-    const before = zoneOffsetMs(wall - HALF_DAY, timeZone);
-    const after = zoneOffsetMs(wall + HALF_DAY, timeZone);
+    const before = zoneOffsetMs(wall - SPAN, timeZone);
+    const after = zoneOffsetMs(wall + SPAN, timeZone);
     // An instant is right if the zone's clock reads `wall` at it.
     const fits = [wall - before, wall - after].filter((t) => t + zoneOffsetMs(t, timeZone) === wall);
     return new Date(fits.length > 0 ? Math.max(...fits) : wall - before).toISOString();
