@@ -3,6 +3,7 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
 import { cohortSchedulingAction } from "@/app/actions/faculty";
+import { useDraftOwner } from "@/components/faculty/sessions/wizard/draft-owner";
 import {
   STEP_COMPLETE,
   stepHref,
@@ -10,6 +11,7 @@ import {
 } from "@/components/faculty/sessions/wizard/wizard-steps";
 import { sessionHref } from "@/lib/live-session-display";
 import {
+  claimDraft,
   getFinishedId,
   getServerSnapshot,
   getSnapshot,
@@ -31,25 +33,34 @@ export function useSessionDraft(): SessionDraft {
  * screen must not land on a live Publish button), and a step whose earlier
  * steps are incomplete goes back to Details. `replace`, so the rejected step
  * is not left in history.
+ *
+ * Nothing renders until the draft is the signed-in account's: an unowned one
+ * is claimed, someone else's is replaced unseen (`claimDraft`).
  */
 export function useStepGuard(step: SessionStepKey) {
   const draft = useSessionDraft();
   const hydrated = useHydrated();
   const router = useRouter();
+  const owner = useDraftOwner();
   // `null` on the server and through hydration, like every client store here.
   const finished = useSyncExternalStore(subscribe, getFinishedId, () => null);
+  const mine = draft.owner === owner && draft.submissionKey !== "";
   const allowed = STEP_COMPLETE[step](draft);
 
   useEffect(() => {
     if (!hydrated) return;
+    if (!mine) {
+      claimDraft(owner);
+      return;
+    }
     if (finished) {
       router.replace(sessionHref(finished));
       return;
     }
     if (!allowed) router.replace(stepHref("details"));
-  }, [hydrated, finished, allowed, router]);
+  }, [hydrated, mine, owner, finished, allowed, router]);
 
-  return { draft, ready: hydrated && allowed && !finished };
+  return { draft, ready: hydrated && mine && allowed && !finished };
 }
 
 /**

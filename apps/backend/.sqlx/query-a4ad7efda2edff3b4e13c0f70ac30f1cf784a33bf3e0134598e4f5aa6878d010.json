@@ -1,0 +1,33 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO live_sessions (cohort_id, title, held_on, starts_at, ends_at, timezone,\n                                    location, capacity, description, created_by, open_to_all,\n                                    submission_key)\n              VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)\n         ON CONFLICT (submission_key) DO NOTHING\n           RETURNING id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Varchar",
+        "Date",
+        "Time",
+        "Time",
+        "Varchar",
+        "Varchar",
+        "Int4",
+        "Varchar",
+        "Uuid",
+        "Bool",
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "a4ad7efda2edff3b4e13c0f70ac30f1cf784a33bf3e0134598e4f5aa6878d010"
+}

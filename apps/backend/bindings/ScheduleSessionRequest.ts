@@ -10,7 +10,12 @@ import type { ScheduleResource } from "./ScheduleResource";
  * it (`open_to_all`), or the learners in `participants` (enrolment ids). The
  * date and times are wall-clock, in `timezone` (IANA).
  */
-export type ScheduleSessionRequest = { cohort: string, title: string, date: string, startTime: string, endTime: string, timezone: string, location: string, capacity: number | null, description: string, agenda: Array<ScheduleAgendaItem>, 
+export type ScheduleSessionRequest = { 
+/**
+ * Minted by the browser per wizard run; a publish retried with it
+ * returns the session it made rather than making another.
+ */
+submissionKey: string, cohort: string, title: string, date: string, startTime: string, endTime: string, timezone: string, location: string, capacity: number | null, description: string, agenda: Array<ScheduleAgendaItem>, 
 /**
  * "After Session Checklist" labels, in order.
  */

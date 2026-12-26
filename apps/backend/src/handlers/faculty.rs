@@ -1082,6 +1082,24 @@ pub async fn get_my_cohort_scheduling(
     }))
 }
 
+/// The session a wizard run (`submission_key`) already published, if the
+/// caller published it. A key of someone else's is a 409 — keys are random
+/// per draft, so it is never a retry of theirs.
+async fn published_with(state: &AppState, key: Uuid, me: Uuid) -> Result<Option<Uuid>, StatusCode> {
+    let row = sqlx::query!(
+        "SELECT id, created_by FROM live_sessions WHERE submission_key = $1",
+        key,
+    )
+    .fetch_optional(&state.db)
+    .await
+    .map_err(db_err)?;
+    match row {
+        None => Ok(None),
+        Some(row) if row.created_by == Some(me) => Ok(Some(row.id)),
+        Some(_) => Err(StatusCode::CONFLICT),
+    }
+}
+
 /// Each id once, in id order — the order rows are locked in.
 fn sorted_ids(ids: impl Iterator<Item = Uuid>) -> Vec<Uuid> {
     ids.collect::<BTreeSet<_>>().into_iter().collect()
@@ -1098,7 +1116,8 @@ fn sorted_ids(ids: impl Iterator<Item = Uuid>) -> Vec<Uuid> {
 /// 404 when the cohort is not theirs. 422 when `validate_schedule` refuses it,
 /// the date is outside the cohort's dates, the start has passed, the zone is
 /// unknown, or a learner, facilitator or homegroup is not the cohort's. 201
-/// with the new session's id.
+/// with the new session's id — or 200 with the one already made, when this
+/// `submission_key` published before (a retry after a lost response).
 pub async fn schedule_my_session(
     State(state): State<AppState>,
     me: FacultyUser,
@@ -1108,6 +1127,12 @@ pub async fn schedule_my_session(
         tracing::info!(cohort = %req.cohort, ?error, "schedule refused");
         StatusCode::UNPROCESSABLE_ENTITY
     })?;
+
+    // This wizard run published already (a retry after a lost response):
+    // answer with the session it made rather than make a second.
+    if let Some(id) = published_with(&state, req.submission_key, me.id).await? {
+        return Ok((StatusCode::OK, Json(ScheduledSessionResponse { id })));
+    }
 
     // A zone Postgres knows: `AT TIME ZONE` refuses an unknown one with 22023,
     // the only error this statement can be the request's fault for. Asked
@@ -1153,31 +1178,55 @@ pub async fn schedule_my_session(
     let facilitators = sorted_ids(req.breakouts.iter().filter_map(|b| b.facilitator_id));
     let homegroups = sorted_ids(req.breakouts.iter().filter_map(|b| b.homegroup_id));
 
-    // In one read: the start, in its own zone, still to come; every
-    // facilitator one of the cohort's Active faculty; every homegroup its own.
-    let known = sqlx::query!(
-        r#"SELECT ($1::date + $2::time) AT TIME ZONE $3 > NOW() AS "upcoming!",
-                  (SELECT count(*) FROM cohort_faculty
-                    WHERE cohort_id = $4 AND user_id = ANY($5) AND status = $7) AS "facilitators!",
-                  (SELECT count(*) FROM cohort_groups
-                    WHERE cohort_id = $4 AND id = ANY($6)) AS "homegroups!""#,
+    // The start, in its own zone, still to come.
+    let upcoming = sqlx::query_scalar!(
+        r#"SELECT ($1::date + $2::time) AT TIME ZONE $3 > NOW() AS "upcoming!""#,
         req.date,
         req.start_time,
         &req.timezone,
+    )
+    .fetch_one(&mut *tx)
+    .await
+    .map_err(db_err)?;
+    if !upcoming {
+        tracing::info!(cohort = %req.cohort, "schedule refused: the start has passed");
+        return Err(StatusCode::UNPROCESSABLE_ENTITY);
+    }
+
+    // What the session will point at is locked until it commits, in a fixed
+    // order — the caller's assignment (above), the homegroups, the
+    // facilitators' assignments, then the learners — each before the rows a
+    // delete of it cascades or nulls into. So deleting a homegroup (which
+    // then clears its learners' `group_id`) waits for this rather than
+    // deadlocking with it, and no facilitator is unassigned between this
+    // check and the commit.
+    let homegroups_known = sqlx::query_scalar!(
+        r#"SELECT count(*) AS "count!"
+             FROM (SELECT 1 FROM cohort_groups
+                    WHERE cohort_id = $1 AND id = ANY($2)
+                 ORDER BY id
+                      FOR KEY SHARE) g"#,
+        cohort.id,
+        &homegroups,
+    )
+    .fetch_one(&mut *tx)
+    .await
+    .map_err(db_err)?;
+    let facilitators_known = sqlx::query_scalar!(
+        r#"SELECT count(*) AS "count!"
+             FROM (SELECT 1 FROM cohort_faculty
+                    WHERE cohort_id = $1 AND user_id = ANY($2) AND status = $3
+                 ORDER BY user_id
+                      FOR SHARE) f"#,
         cohort.id,
         &facilitators,
-        &homegroups,
         COHORT_FACULTY_ACTIVE,
     )
     .fetch_one(&mut *tx)
     .await
     .map_err(db_err)?;
-    if !known.upcoming {
-        tracing::info!(cohort = %req.cohort, "schedule refused: the start has passed");
-        return Err(StatusCode::UNPROCESSABLE_ENTITY);
-    }
-    if known.facilitators != facilitators.len() as i64
-        || known.homegroups != homegroups.len() as i64
+    if homegroups_known != homegroups.len() as i64
+        || facilitators_known != facilitators.len() as i64
     {
         tracing::info!(cohort = %req.cohort, "schedule refused: facilitator or homegroup not the cohort's");
         return Err(StatusCode::UNPROCESSABLE_ENTITY);
@@ -1203,8 +1252,10 @@ pub async fn schedule_my_session(
 
     let id = sqlx::query_scalar!(
         "INSERT INTO live_sessions (cohort_id, title, held_on, starts_at, ends_at, timezone,
-                                    location, capacity, description, created_by, open_to_all)
-              VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+                                    location, capacity, description, created_by, open_to_all,
+                                    submission_key)
+              VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
+         ON CONFLICT (submission_key) DO NOTHING
            RETURNING id",
         cohort.id,
         &req.title,
@@ -1217,10 +1268,19 @@ pub async fn schedule_my_session(
         &req.description,
         me.id,
         req.open_to_all,
+        req.submission_key,
     )
-    .fetch_one(&mut *tx)
+    .fetch_optional(&mut *tx)
     .await
     .map_err(db_err)?;
+    let Some(id) = id else {
+        // The same run's other request committed first: answer as it did.
+        drop(tx);
+        let id = published_with(&state, req.submission_key, me.id)
+            .await?
+            .ok_or(StatusCode::CONFLICT)?;
+        return Ok((StatusCode::OK, Json(ScheduledSessionResponse { id })));
+    };
 
     if !req.agenda.is_empty() {
         let (agenda, minutes): (Vec<&str>, Vec<i16>) = req

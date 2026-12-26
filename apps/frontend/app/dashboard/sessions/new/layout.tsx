@@ -1,5 +1,7 @@
 import { FacultyShell } from "@/components/faculty/faculty-shell";
+import { SessionDraftOwner } from "@/components/faculty/sessions/wizard/draft-owner";
 import { sessionsHref } from "@/lib/live-session-display";
+import { requireFaculty } from "@/lib/session";
 
 export const metadata = { title: "Schedule Live Session" };
 
@@ -9,10 +11,11 @@ export const metadata = { title: "Schedule Live Session" };
  * do not re-render on client navigation, so every read and write the steps
  * make goes through a server action or page that calls `requireFaculty()`.
  */
-export default function ScheduleSessionLayout({ children }: { children: React.ReactNode }) {
+export default async function ScheduleSessionLayout({ children }: { children: React.ReactNode }) {
+  const user = await requireFaculty();
   return (
     <FacultyShell pathname={sessionsHref()} back={{ href: sessionsHref(), label: "Back" }}>
-      {children}
+      <SessionDraftOwner userId={user.id}>{children}</SessionDraftOwner>
     </FacultyShell>
   );
 }

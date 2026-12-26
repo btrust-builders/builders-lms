@@ -1,0 +1,24 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT count(*) AS \"count!\"\n             FROM (SELECT 1 FROM cohort_faculty\n                    WHERE cohort_id = $1 AND user_id = ANY($2) AND status = $3\n                 ORDER BY user_id\n                      FOR SHARE) f",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "count!",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "UuidArray",
+        "Text"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "2704ecfa4b2ee1f8882163a822c1a1c479781989f75cb6fa3c74a7c42bc8186f"
+}

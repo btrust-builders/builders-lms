@@ -367,6 +367,9 @@ pub struct ScheduleBreakout {
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
 pub struct ScheduleSessionRequest {
+    /// Minted by the browser per wizard run; a publish retried with it
+    /// returns the session it made rather than making another.
+    pub submission_key: Uuid,
     pub cohort: String,
     pub title: String,
     pub date: NaiveDate,
@@ -674,7 +677,8 @@ mod tests {
     /// What the wizard sends for a full session, as JSON — the wire shape.
     fn schedule() -> ScheduleSessionRequest {
         serde_json::from_str(
-            r#"{"cohort":"os-cohort-1","title":"  Week 9 Live Session  ","date":"2026-12-29",
+            r#"{"submissionKey":"00000000-0000-0000-0000-0000000000aa",
+                "cohort":"os-cohort-1","title":"  Week 9 Live Session  ","date":"2026-12-29",
                 "startTime":"17:00:00","endTime":"18:30:00","timezone":"Africa/Lagos",
                 "location":"https://meet.google.com/abc","capacity":25,"description":"",
                 "agenda":[{"title":"Recap","minutes":10}],"checklist":["Upload recording"],
@@ -699,7 +703,8 @@ mod tests {
     #[test]
     fn hh_mm_times_parse_too() {
         let req: ScheduleSessionRequest = serde_json::from_str(
-            r#"{"cohort":"c","title":"t","date":"2026-12-29","startTime":"17:00",
+            r#"{"submissionKey":"00000000-0000-0000-0000-0000000000aa","cohort":"c",
+                "title":"t","date":"2026-12-29","startTime":"17:00",
                 "endTime":"18:30","timezone":"UTC","openToAll":true}"#,
         )
         .unwrap();

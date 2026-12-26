@@ -35,7 +35,8 @@ import {
   sessionFullDateLabel,
   sessionTimeLabel,
 } from "@/lib/live-session-display";
-import type { SessionDraft } from "@/lib/session-draft-store";
+import { zonedInstant } from "@/lib/date";
+import { markPublished, type SessionDraft } from "@/lib/session-draft-store";
 
 /** Audience rows shown before View all, as the comp's Attendance card draws four. */
 const FIRST_ROWS = 5;
@@ -47,6 +48,7 @@ const FIRST_ROWS = 5;
  */
 function payloadOf(draft: SessionDraft) {
   return {
+    submissionKey: draft.submissionKey,
     cohort: draft.cohort,
     title: draft.title,
     date: draft.date,
@@ -101,9 +103,12 @@ export default function ScheduleReviewStep() {
   const [allRows, setAllRows] = useState(false);
   const titleId = useId();
 
-  // On success, the success screen closes the draft out (as Create Pathway's).
+  // On success, note which session this draft made — the success screen
+  // closes the draft only for its own receipt — and go there.
   useEffect(() => {
-    if (state?.ok) router.replace(`${SESSION_WIZARD_BASE}/done?id=${encodeURIComponent(state.id)}`);
+    if (!state?.ok) return;
+    markPublished(state.id);
+    router.replace(`${SESSION_WIZARD_BASE}/done?id=${encodeURIComponent(state.id)}`);
   }, [state, router]);
 
   if (!ready) return null;
@@ -150,7 +155,10 @@ export default function ScheduleReviewStep() {
                 ["Date", sessionFullDateLabel(payload.date)],
                 [
                   "Time",
-                  sessionTimeLabel({ ...payload, startsAt: `${payload.date}T${payload.startTime}:00Z` }),
+                  sessionTimeLabel({
+                    ...payload,
+                    startsAt: zonedInstant(payload.date, payload.startTime, payload.timezone),
+                  }),
                 ],
                 ["Location", payload.location.trim() ? locationLabel(payload.location.trim()) : "—"],
                 ["Created by", "You"],

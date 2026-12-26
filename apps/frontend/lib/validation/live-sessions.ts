@@ -50,6 +50,7 @@ const trimmed = (max: number, message: string) =>
  */
 export const scheduleSessionSchema = z
   .object({
+    submissionKey: z.uuid("Start the wizard again from Schedule session."),
     cohort: z.string().min(1, "Choose a cohort."),
     title: trimmed(SESSION_TITLE_MAX_LENGTH, `Give the session a title of up to ${SESSION_TITLE_MAX_LENGTH} characters.`),
     date: z.iso.date("Choose a date."),

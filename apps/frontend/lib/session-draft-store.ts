@@ -24,7 +24,7 @@ import type { SchedulingOptionsResponse } from "@builders-lms/api-types";
 const STORAGE_KEY = "btrust.session-draft.v1";
 
 /** Bumped when the shape changes; an older blob is dropped, not merged. */
-const DRAFT_VERSION = 2;
+const DRAFT_VERSION = 3;
 
 export interface DraftAgendaItem {
   id: string;
@@ -55,6 +55,19 @@ export interface DraftLink {
 
 export interface SessionDraft {
   version: number;
+  /** The faculty account the draft belongs to; another's is discarded (`claimDraft`). */
+  owner: string;
+  /**
+   * Minted per wizard run and sent with the publish, so a publish retried
+   * after a lost response returns the session it made instead of a second.
+   */
+  submissionKey: string;
+  /**
+   * The session THIS draft published, once the API has said so. The success
+   * screen closes the draft only for its own id, so an old success page
+   * reopened later cannot wipe a newer draft.
+   */
+  publishedId: string | null;
   /** The cohort's slug, its title for the Review step, and its dates (yyyy-mm-dd), which bound the session's. */
   cohort: string;
   cohortTitle: string;
@@ -90,6 +103,9 @@ const newId = () => crypto.randomUUID();
 
 const EMPTY_DRAFT: SessionDraft = {
   version: DRAFT_VERSION,
+  owner: "",
+  submissionKey: "",
+  publishedId: null,
   cohort: "",
   cohortTitle: "",
   cohortStart: "",
@@ -143,6 +159,9 @@ function sanitizeDraft(raw: unknown): SessionDraft {
   if (d.version !== DRAFT_VERSION) return EMPTY_DRAFT;
   return {
     version: DRAFT_VERSION,
+    owner: str(d.owner),
+    submissionKey: str(d.submissionKey),
+    publishedId: idOrNull(d.publishedId),
     cohort: str(d.cohort),
     cohortTitle: str(d.cohortTitle),
     cohortStart: str(d.cohortStart),
@@ -320,7 +339,28 @@ export function removeRow<K extends "agenda" | "checklist" | "links">(key: K, id
 export function resetDraft(cohort?: DraftCohort) {
   finishedId = null;
   optionRequests.clear();
-  commit({ ...EMPTY_DRAFT, ...cohortFields(cohort) });
+  commit({ ...EMPTY_DRAFT, submissionKey: newId(), ...cohortFields(cohort) });
+}
+
+/**
+ * Make the draft `owner`'s: an unowned one (just reset) is claimed; another
+ * account's is replaced by an empty one, unseen — the tab may have changed
+ * hands since it was written.
+ */
+export function claimDraft(owner: string) {
+  if (state.owner === owner && state.submissionKey !== "") return;
+  if (state.owner === "" || state.owner === owner) {
+    updateDraft({ owner, submissionKey: state.submissionKey || newId() });
+    return;
+  }
+  finishedId = null;
+  optionRequests.clear();
+  commit({ ...EMPTY_DRAFT, owner, submissionKey: newId() });
+}
+
+/** The API scheduled this draft as session `id`. */
+export function markPublished(id: string) {
+  updateDraft({ publishedId: id });
 }
 
 /**
@@ -329,6 +369,9 @@ export function resetDraft(cohort?: DraftCohort) {
  * does, so nothing re-renders into an empty form on the way out.
  */
 export function finishDraft(id: string) {
+  // Only the draft that published `id`: an older success page reopened
+  // later leaves a newer draft alone.
+  if (state.publishedId !== id) return;
   finishedId = id;
   optionRequests.clear();
   try {

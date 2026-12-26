@@ -92,3 +92,53 @@ export function clock12(hhmm: string): { time: string; meridiem: "AM" | "PM" } {
     meridiem: h < 12 ? "AM" : "PM",
   };
 }
+
+/** `timeZone`'s offset from UTC at `instant`, in ms (east positive). */
+function zoneOffsetMs(instant: number, timeZone: string): number {
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone,
+    hourCycle: "h23",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+  }).formatToParts(new Date(instant));
+  const part = (type: Intl.DateTimeFormatPartTypes) =>
+    Number(parts.find((p) => p.type === type)?.value ?? 0);
+  const wall = Date.UTC(part("year"), part("month") - 1, part("day"), part("hour"), part("minute"), part("second"));
+  return wall - Math.floor(instant / 1000) * 1000;
+}
+
+/**
+ * The instant a wall-clock `date` (yyyy-mm-dd) and `time` (HH:mm) in IANA
+ * `timeZone` name — the same one Postgres's `(date + time) AT TIME ZONE tz`
+ * stores: an hour that happens twice (a DST fall-back) is its later
+ * occurrence, an hour that never happens (spring-forward) takes the offset in
+ * force before the change. Falls back to reading it as UTC for a zone the
+ * browser does not know.
+ */
+export function zonedInstant(date: string, time: string, timeZone: string): string {
+  const wall = Date.parse(`${date}T${time.slice(0, 5)}:00Z`);
+  const HALF_DAY = 12 * 60 * 60 * 1000;
+  try {
+    const before = zoneOffsetMs(wall - HALF_DAY, timeZone);
+    const after = zoneOffsetMs(wall + HALF_DAY, timeZone);
+    // An instant is right if the zone's clock reads `wall` at it.
+    const fits = [wall - before, wall - after].filter((t) => t + zoneOffsetMs(t, timeZone) === wall);
+    return new Date(fits.length > 0 ? Math.max(...fits) : wall - before).toISOString();
+  } catch {
+    return new Date(wall).toISOString();
+  }
+}
+
+/** Today's date (yyyy-mm-dd) in IANA `timeZone`; UTC's for a zone the browser does not know. */
+export function todayIn(timeZone: string): string {
+  try {
+    // en-CA formats as yyyy-mm-dd.
+    return new Intl.DateTimeFormat("en-CA", { timeZone }).format(new Date());
+  } catch {
+    return isoToday();
+  }
+}

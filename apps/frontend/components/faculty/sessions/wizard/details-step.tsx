@@ -50,6 +50,17 @@ export interface SchedulableCohort {
 const ZONE_OPTIONS = TIME_ZONES.map(({ value, label }) => ({ value, label }));
 
 /**
+ * The zones offered, with the chosen one added when the list lacks it (the
+ * browser may guess "UTC", which the list of named zones does not hold) — a
+ * native select showing a value it has no option for shows the first option
+ * instead, here Pacific/Midway, while the draft holds another.
+ */
+const zoneOptions = (zone: string) =>
+  zone === "" || ZONE_OPTIONS.some((o) => o.value === zone)
+    ? ZONE_OPTIONS
+    : [{ value: zone, label: zone }, ...ZONE_OPTIONS];
+
+/**
  * Step 1, Details — Figma 13728:174368: title, date and times (with the
  * comp's duration note), location, capacity, description, the agenda (its
  * total in the badge) and the After Session Checklist.
@@ -131,7 +142,7 @@ export function DetailsStep({ cohorts, failed }: { cohorts: SchedulableCohort[];
           ))}
         <Select
           label="Time zone"
-          options={ZONE_OPTIONS}
+          options={zoneOptions(draft.timezone)}
           value={draft.timezone}
           onChange={(event) => updateDraft({ timezone: event.target.value })}
         />

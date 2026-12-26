@@ -1,6 +1,6 @@
 import type { SessionDraft } from "@/lib/session-draft-store";
 import { isWebUrl } from "@/lib/submission-display";
-import { isoToday } from "@/lib/date";
+import { todayIn } from "@/lib/date";
 import {
   AGENDA_MINUTES,
   MAX_SESSION_ITEMS,
@@ -73,12 +73,13 @@ export function sessionAudience<T extends { enrolmentId: string }>(
 }
 
 /**
- * The dates a session can take: within its cohort's, and not before today —
- * the Date field's bounds and part of `detailsComplete`. A changed cohort keeps
- * the date typed, so this is checked here, not only by the picker.
+ * The dates a session can take: within its cohort's, and not before today in
+ * the session's own zone — the Date field's bounds and part of
+ * `detailsComplete`. A changed cohort keeps the date typed, so this is
+ * checked here, not only by the picker.
  */
-export function sessionDateRange(d: Pick<SessionDraft, "cohortStart" | "cohortEnd">) {
-  const today = isoToday();
+export function sessionDateRange(d: Pick<SessionDraft, "cohortStart" | "cohortEnd" | "timezone">) {
+  const today = todayIn(d.timezone || "UTC");
   return { min: d.cohortStart > today ? d.cohortStart : today, max: d.cohortEnd };
 }
 

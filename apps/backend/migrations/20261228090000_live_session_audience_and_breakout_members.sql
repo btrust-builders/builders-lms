@@ -8,6 +8,11 @@
 
 ALTER TABLE live_sessions ADD COLUMN open_to_all BOOLEAN NOT NULL DEFAULT TRUE;
 
+-- The wizard run that published the session: a key the browser mints per
+-- draft, so a publish retried after a lost response finds the session it
+-- already made instead of making a second. NULL for seeded sessions.
+ALTER TABLE live_sessions ADD COLUMN submission_key UUID UNIQUE;
+
 -- The learners a session is for when it is not open to all. Ignored when it is.
 CREATE TABLE live_session_participants (
     session_id UUID NOT NULL REFERENCES live_sessions(id) ON DELETE CASCADE,
