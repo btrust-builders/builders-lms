@@ -1,0 +1,47 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT b.id, b.name, g.slug AS \"group_slug?\", u.name AS \"facilitator?\",\n                  COALESCE((SELECT array_agg(mu.name ORDER BY mu.name, e.id)\n                              FROM enrolments e\n                              JOIN users mu ON mu.id = e.user_id\n                             WHERE e.group_id = b.cohort_group_id AND e.cohort_id = $2),\n                           '{}') AS \"members!\"\n             FROM live_session_breakouts b\n             LEFT JOIN cohort_groups g ON g.id = b.cohort_group_id\n             LEFT JOIN users u ON u.id = b.facilitator_id\n            WHERE b.session_id = $1\n         ORDER BY b.position",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "name",
+        "type_info": "Varchar"
+      },
+      {
+        "ordinal": 2,
+        "name": "group_slug?",
+        "type_info": "Varchar"
+      },
+      {
+        "ordinal": 3,
+        "name": "facilitator?",
+        "type_info": "Varchar"
+      },
+      {
+        "ordinal": 4,
+        "name": "members!",
+        "type_info": "VarcharArray"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      null
+    ]
+  },
+  "hash": "384bc87f8ba0314b79d1e4db123d07a9d765950daeb6936ae2050d5a26f4a59d"
+}

@@ -7,6 +7,7 @@ pub mod enrolment;
 pub mod event;
 pub mod group;
 pub mod integration;
+pub mod live_session;
 pub mod notice;
 pub mod overview;
 pub mod pathway;

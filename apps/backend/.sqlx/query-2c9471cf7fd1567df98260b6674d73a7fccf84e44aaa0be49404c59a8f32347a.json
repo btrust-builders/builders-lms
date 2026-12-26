@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE live_session_checklist_items i\n            SET done_at = LEAST(CASE WHEN i.phase = $2\n                                     THEN t.start_instant - INTERVAL '1 day'\n                                     ELSE t.end_instant + INTERVAL '2 hours' END,\n                                NOW()),\n                done_by = s.created_by\n           FROM live_sessions s\n           JOIN live_session_times t ON t.id = s.id\n          WHERE i.session_id = s.id AND s.cohort_id = $1\n            AND t.start_instant <= NOW()\n            AND (i.phase = $2\n                 OR (i.label = $3 AND s.recording_url IS NOT NULL)\n                 OR (i.label <> $3\n                     AND EXISTS (SELECT 1 FROM live_session_attendance a\n                                  WHERE a.session_id = s.id)))",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "2c9471cf7fd1567df98260b6674d73a7fccf84e44aaa0be49404c59a8f32347a"
+}

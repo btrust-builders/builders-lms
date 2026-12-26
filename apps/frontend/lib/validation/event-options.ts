@@ -57,6 +57,13 @@ export const EVENT_TYPE_TONES: Record<EventType, string> = {
  */
 export type EventPlatform = "zoom" | "meet" | "jitsi" | "other";
 
+/** A call service's name: the event pill adds " Call", Session Details prints it bare. */
+export const PLATFORM_NAMES: Record<Exclude<EventPlatform, "other">, string> = {
+  zoom: "Zoom",
+  meet: "Google Meet",
+  jitsi: "Jitsi",
+};
+
 export const PLATFORM_TONES: Record<EventPlatform, string> = {
   zoom: "bg-blue-50 text-blue-700",
   meet: "bg-yellow-50 text-yellow-700",

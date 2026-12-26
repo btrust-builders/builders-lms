@@ -1,0 +1,61 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "WITH logged AS (\n               SELECT t.id\n                 FROM live_session_times t\n                 JOIN live_session_registers r ON r.session_id = t.id\n                WHERE t.cohort_id = $2 AND t.start_instant <= $3 AND r.marks > 0),\n           attended AS (\n               SELECT x.enrolment_id, count(*)::int AS n\n                 FROM live_session_attendance x\n                 JOIN logged l ON l.id = x.session_id\n                WHERE x.status = $4\n             GROUP BY x.enrolment_id)\n           SELECT e.id AS enrolment_id, u.name, g.name AS \"group_name?\",\n                  r.response AS \"rsvp?\", a.status AS \"status?\",\n                  COALESCE(n.n, 0) AS \"attended!\",\n                  (SELECT count(*)::int FROM logged) AS \"logged!\"\n             FROM enrolments e\n             JOIN users u ON u.id = e.user_id\n             LEFT JOIN cohort_groups g ON g.id = e.group_id\n             LEFT JOIN live_session_rsvps r ON r.session_id = $1 AND r.enrolment_id = e.id\n             LEFT JOIN live_session_attendance a\n               ON a.session_id = $1 AND a.enrolment_id = e.id\n             LEFT JOIN attended n ON n.enrolment_id = e.id\n            WHERE e.cohort_id = $2\n         ORDER BY u.name, e.id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "enrolment_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "name",
+        "type_info": "Varchar"
+      },
+      {
+        "ordinal": 2,
+        "name": "group_name?",
+        "type_info": "Varchar"
+      },
+      {
+        "ordinal": 3,
+        "name": "rsvp?",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 4,
+        "name": "status?",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 5,
+        "name": "attended!",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 6,
+        "name": "logged!",
+        "type_info": "Int4"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Timestamptz",
+        "Text"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      null,
+      null
+    ]
+  },
+  "hash": "d1a3e96db07a7cff6f084d55e280ca7daf30116a06e9fd0cc3bbf1eeaa30a344"
+}

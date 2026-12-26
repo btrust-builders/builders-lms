@@ -42,7 +42,7 @@ export const FACULTY_NAV: NavGroup[] = [
       { label: "Cohorts", icon: Award01, href: "/dashboard/cohorts" },
       { label: "My Students", icon: Users01, href: "/dashboard/students" },
       { label: "Submissions", icon: FileAttachment02, href: "/dashboard/submissions" },
-      { label: "Live Sessions", icon: VideoRecorder },
+      { label: "Live Sessions", icon: VideoRecorder, href: "/dashboard/sessions" },
       { label: "Pathways", icon: BookOpen01, href: "/dashboard/pathways" },
       { label: "Groups", icon: Folder, href: "/dashboard/groups" },
       { label: "Messages", icon: MessageTextSquare02 },

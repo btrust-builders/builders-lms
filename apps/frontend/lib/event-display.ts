@@ -1,6 +1,6 @@
 import { clock12, shortMonth, utc } from "@/lib/date";
 import type { Event } from "@/lib/types/events";
-import type { EventPlatform } from "@/lib/validation/event-options";
+import { PLATFORM_NAMES, type EventPlatform } from "@/lib/validation/event-options";
 
 /**
  * Everything an event's stored fields imply for display, plus the month-grid
@@ -91,10 +91,16 @@ export function eventPlatform(location: string): { label: string; platform: Even
   } catch {
     host = "";
   }
-  if (/(^|\.)zoom\.us$/.test(host)) return { label: "Zoom Call", platform: "zoom" };
-  if (host === "meet.google.com") return { label: "Google Meet Call", platform: "meet" };
-  if (/jit\.si$|jitsi/.test(host)) return { label: "Jitsi Call", platform: "jitsi" };
-  return { label: value, platform: "other" };
+  const platform: EventPlatform = /(^|\.)zoom\.us$/.test(host)
+    ? "zoom"
+    : host === "meet.google.com"
+      ? "meet"
+      : /jit\.si$|jitsi/.test(host)
+        ? "jitsi"
+        : "other";
+  return platform === "other"
+    ? { label: value, platform }
+    : { label: `${PLATFORM_NAMES[platform]} Call`, platform };
 }
 
 /* ------------------------------- Month grid ------------------------------- */

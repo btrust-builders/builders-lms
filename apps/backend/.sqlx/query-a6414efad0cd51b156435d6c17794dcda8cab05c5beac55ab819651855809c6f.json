@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO live_session_agenda_items (session_id, position, title, minutes)\n              SELECT s.id, (a.ord - 1)::int, a.title, a.minutes\n                FROM live_sessions s\n               CROSS JOIN unnest($1::text[], $2::int2[]) WITH ORDINALITY AS a(title, minutes, ord)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "TextArray",
+        "Int2Array"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "a6414efad0cd51b156435d6c17794dcda8cab05c5beac55ab819651855809c6f"
+}

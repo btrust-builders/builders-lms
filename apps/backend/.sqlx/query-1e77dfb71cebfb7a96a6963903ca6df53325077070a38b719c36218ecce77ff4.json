@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO live_session_resources (session_id, position, title, url)\n              SELECT s.id, (r.ord - 1)::int, r.title, r.url\n                FROM live_sessions s\n               CROSS JOIN unnest($1::text[], $2::text[]) WITH ORDINALITY AS r(title, url, ord)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "TextArray",
+        "TextArray"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "1e77dfb71cebfb7a96a6963903ca6df53325077070a38b719c36218ecce77ff4"
+}

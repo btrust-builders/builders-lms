@@ -1,0 +1,22 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO live_sessions (cohort_id, title, held_on, starts_at, ends_at,\n                                          timezone, location, capacity, description,\n                                          created_by, recording_url, recording_published)\n               SELECT c.id,\n                      'Week ' || w || ' Live Session - '\n                          || ($2::text[])[(w - 1) % cardinality($2::text[]) + 1],\n                      d.first + (w - 1) * 7, $3::time, $4::time, $5,\n                      'https://meet.google.com/' || substr(h.hash, 1, 3) || '-'\n                          || substr(h.hash, 4, 4) || '-' || substr(h.hash, 8, 3),\n                      c.capacity, $6, (SELECT id FROM users WHERE email = $7),\n                      CASE WHEN w <= $8\n                           THEN 'https://drive.google.com/file/d/' || h.hash || '/view' END,\n                      w <= $9\n                 FROM cohorts c\n                CROSS JOIN LATERAL (\n                      SELECT c.start_date + (9 - EXTRACT(ISODOW FROM c.start_date)::int) % 7\n                          AS first) d\n                CROSS JOIN LATERAL generate_series(1, (c.end_date - d.first) / 7 + 1) AS w\n                CROSS JOIN LATERAL (SELECT md5(c.slug || ':' || w) AS hash) h\n                WHERE c.id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "TextArray",
+        "Time",
+        "Time",
+        "Varchar",
+        "Varchar",
+        "Text",
+        "Int4",
+        "Int4"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "83638764bd671f9e3e748b08ab09f8e6bf539e899ffaa9160096222d0a5277b2"
+}

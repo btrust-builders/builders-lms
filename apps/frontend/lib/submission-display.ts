@@ -1,5 +1,4 @@
-import { plural } from "@/lib/analytics-display";
-import { DAY_MONTH, elapsed, TIME_24H, utc } from "@/lib/date";
+import { DAY_MONTH, durationLabel, TIME_24H, utc } from "@/lib/date";
 import { weekLabel } from "@/lib/types/pathways";
 import type { SubmissionFilters } from "@/lib/types/submissions";
 
@@ -46,21 +45,12 @@ export const learnerSubmissionsHref = (enrolment: string) => submissionsHref({ e
 export const weekShortLabel = (weekNumber: number) => weekLabel(weekNumber - 1);
 
 /**
- * How long something has been waiting: "under a minute", "45 minutes",
- * "5 hours", "4 days" — never "0 minutes", which `ageOf` calls "just now".
- */
-function waitedFor(iso: string, now: Date) {
-  const { count, unit } = elapsed(iso, now);
-  return count === 0 && unit === "minute" ? "under a minute" : plural(count, unit);
-}
-
-/**
  * The Pending tile's caption: the age of the oldest pending submission, or
  * that nothing is waiting. Shared by the queue page and the dashboard's
  * cohort card, which draw the same count.
  */
 export const oldestWaitingCaption = (oldestPendingAt: string | null, now: Date = new Date()) =>
-  oldestPendingAt ? `Oldest waiting ${waitedFor(oldestPendingAt, now)}` : "Nothing waiting";
+  oldestPendingAt ? `Oldest waiting ${durationLabel(oldestPendingAt, now)}` : "Nothing waiting";
 
 const DAYS = new Intl.NumberFormat("en-US", { maximumFractionDigits: 1 });
 
