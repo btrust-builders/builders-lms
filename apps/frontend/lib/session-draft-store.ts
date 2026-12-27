@@ -347,6 +347,11 @@ export function removeRow<K extends "agenda" | "checklist" | "links">(key: K, id
  * rather than an entry screen — Back from Participants must keep the draft.
  */
 export function resetDraft(cohort?: DraftCohort) {
+  // Not under a publish in flight: it would lose its receipt (the key would no
+  // longer match), and the steps would bounce a blank draft between Review and
+  // Details until it landed. Schedule session then just reopens the wizard,
+  // which shows the publish and its success screen.
+  if (publishing) return;
   abandoned = false;
   finishedId = null;
   optionRequests.clear();
