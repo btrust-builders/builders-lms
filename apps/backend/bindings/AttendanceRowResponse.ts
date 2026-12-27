@@ -14,6 +14,7 @@ rsvp: string | null,
 status: string | null, 
 /**
  * "Sessions attended": present marks over the cohort's sessions with a
- * register, up to and including this one.
+ * register that were for this learner, up to and including this one —
+ * `attended` of `logged`.
  */
 attended: number, logged: number, };

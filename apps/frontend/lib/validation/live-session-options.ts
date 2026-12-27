@@ -42,3 +42,27 @@ export const recordingPill = ({ published }: { published: boolean }) =>
 
 /** Mirrors `MAX_MARKS`: the most marks one request may carry. */
 export const MAX_MARKS = 500;
+
+/* ------------------------- Schedule Live Session ------------------------- */
+
+/** The Breakout Groups step's two ways to make groups — Figma 13728:177846 / 181162. */
+export const BREAKOUT_MODES = ["auto", "homegroups"] as const;
+export type BreakoutMode = (typeof BREAKOUT_MODES)[number];
+export const BREAKOUT_MODE_OPTIONS = [
+  { value: "auto", label: "Auto-generate" },
+  { value: "homegroups", label: "Use existing homegroups" },
+] as const satisfies readonly { value: BreakoutMode; label: string }[];
+
+/** Mirror `models/live_session.rs`'s constants, which mirror the CHECKs. */
+export const SESSION_TITLE_MAX_LENGTH = 160;
+export const SESSION_LOCATION_MAX_LENGTH = 200;
+/** Mirrors `TIMEZONE_MAX_LENGTH` (`models/curriculum.rs`). */
+export const SESSION_TIMEZONE_MAX_LENGTH = 64;
+export const SESSION_DESCRIPTION_MAX_LENGTH = 2000;
+export const SESSION_ITEM_MAX_LENGTH = 120;
+export const BREAKOUT_NAME_MAX_LENGTH = 80;
+export const RESOURCE_URL_MAX_LENGTH = 2048;
+/** The most agenda items, checklist items, links or breakout groups — each. */
+export const MAX_SESSION_ITEMS = 20;
+export const AGENDA_MINUTES = { min: 1, max: 480 } as const;
+export const SESSION_CAPACITY = { min: 1, max: 500 } as const;

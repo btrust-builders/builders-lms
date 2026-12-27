@@ -1,8 +1,10 @@
+import { plural } from "@/lib/analytics-display";
 import { durationLabel, utc } from "@/lib/date";
 import { eventDateTile, eventPlatform, eventWeekdayLabel } from "@/lib/event-display";
 import { isWebUrl } from "@/lib/submission-display";
 import type { LiveSession } from "@/lib/types/live-sessions";
 import { PLATFORM_NAMES } from "@/lib/validation/event-options";
+import { SESSION_ITEM_MAX_LENGTH } from "@/lib/validation/live-session-options";
 
 /**
  * How a live session reads — importable from a client component (no
@@ -161,3 +163,16 @@ export const sessionHref = (id: string) => `/dashboard/sessions/${encodeURICompo
 /** The Live Sessions index on a page of Past Sessions. */
 export const sessionsHref = (page = 1) =>
   page > 1 ? `/dashboard/sessions?page=${page}` : "/dashboard/sessions";
+
+/** A resource link's title: the URL without its scheme or trailing slash, capped. */
+export function linkTitle(url: string): string {
+  return url
+    .trim()
+    .replace(/^https?:\/\/(www\.)?/, "")
+    .replace(/\/$/, "")
+    .slice(0, SESSION_ITEM_MAX_LENGTH);
+}
+
+/** Session Details' Capacity row: "25 learners", or "No limit". */
+export const capacityLabel = (capacity: number | null) =>
+  capacity === null ? "No limit" : plural(capacity, "learner");

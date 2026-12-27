@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO live_session_checklist_items (session_id, phase, position, label)\n                  SELECT $1, $2, (i.ord - 1)::int, i.label\n                    FROM unnest($3::text[]) WITH ORDINALITY AS i(label, ord)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "TextArray"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "0d563dd1adf540d077a7a7e660202cead1511120e0ddb2967f772bb89cb46298"
+}

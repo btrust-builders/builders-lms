@@ -1,0 +1,29 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT u.id AS user_id, u.name\n           FROM cohort_faculty f\n           JOIN users u ON u.id = f.user_id\n          WHERE f.cohort_id = $1 AND f.status = $2\n       ORDER BY u.name, u.id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "user_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "name",
+        "type_info": "Varchar"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text"
+      ]
+    },
+    "nullable": [
+      false,
+      false
+    ]
+  },
+  "hash": "6e704a83a38075190c49318e4c16ec86e34fa203ff0f8a07913b7ce3a9a06e13"
+}

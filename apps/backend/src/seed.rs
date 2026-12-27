@@ -3243,6 +3243,18 @@ async fn seed_session_history(
     )
     .execute(&mut **tx)
     .await?;
+    // Their members: each homegroup's, as the wizard would have dealt them.
+    sqlx::query!(
+        "INSERT INTO live_session_breakout_members (breakout_id, enrolment_id)
+              SELECT b.id, e.id
+                FROM live_session_breakouts b
+                JOIN live_sessions s ON s.id = b.session_id
+                JOIN enrolments e ON e.group_id = b.cohort_group_id AND e.cohort_id = s.cohort_id
+               WHERE s.cohort_id = $1",
+        cohort,
+    )
+    .execute(&mut **tx)
+    .await?;
 
     // The register (every ended week but the last) and the RSVPs (every week), from
     // one roll per learner and week so the two agree: an absent learner had

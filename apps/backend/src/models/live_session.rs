@@ -6,10 +6,13 @@
 //! `startsAt` the `live_session_times` view derives from them, which drives
 //! "Starts in 2 days" and Start Session.
 
+use std::collections::HashSet;
+
 use chrono::{DateTime, NaiveDate, NaiveTime, Utc};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
+use crate::models::curriculum::TIMEZONE_MAX_LENGTH;
 use crate::models::enrolment::{percent, ProfileCohortResponse};
 use crate::models::group::CohortGroupResponse;
 
@@ -58,7 +61,7 @@ pub struct LiveSessionRow {
     pub status: String,
     /// "Location or call link"; linked only when it is http(s).
     pub location: String,
-    /// The cohort's learners — the session's audience.
+    /// The session's audience: its cohort's learners, all or the ones chosen.
     pub expected: i32,
 }
 
@@ -205,7 +208,8 @@ pub struct AttendanceRowResponse {
     /// This session's mark; `None` until marked.
     pub status: Option<String>,
     /// "Sessions attended": present marks over the cohort's sessions with a
-    /// register, up to and including this one.
+    /// register that were for this learner, up to and including this one —
+    /// `attended` of `logged`.
     pub attended: i32,
     pub logged: i32,
 }
@@ -226,7 +230,8 @@ pub struct LiveSessionDetailResponse {
     pub checklist: Vec<ChecklistItemResponse>,
     pub resources: Vec<SessionResourceResponse>,
     pub breakouts: Vec<BreakoutResponse>,
-    /// The cohort's learners, alphabetical.
+    /// The session's audience (all of its cohort, or the learners chosen for
+    /// it), alphabetical.
     pub attendance: Vec<AttendanceRowResponse>,
     /// False before the session starts.
     pub can_mark: bool,
@@ -299,14 +304,319 @@ pub fn validate_marks(marks: &[AttendanceMark]) -> Result<(), MarksError> {
     Ok(())
 }
 
+/// Mirrors `live_sessions.title`'s VARCHAR(160).
+pub const SESSION_TITLE_MAX_LENGTH: usize = 160;
+/// Mirrors `live_sessions.location`'s VARCHAR(200).
+pub const SESSION_LOCATION_MAX_LENGTH: usize = 200;
+/// Mirrors `live_sessions.description`'s VARCHAR(2000).
+pub const SESSION_DESCRIPTION_MAX_LENGTH: usize = 2000;
+/// Mirrors the VARCHAR(120) of an agenda item's title, a checklist item's
+/// label and a resource's title.
+pub const SESSION_ITEM_MAX_LENGTH: usize = 120;
+/// Mirrors `live_session_breakouts.name`'s VARCHAR(80).
+pub const BREAKOUT_NAME_MAX_LENGTH: usize = 80;
+/// A resource link's longest URL.
+pub const RESOURCE_URL_MAX_LENGTH: usize = 2048;
+/// The most agenda items, checklist items, resources or breakouts a session
+/// is scheduled with — each.
+pub const MAX_SESSION_ITEMS: usize = 20;
+/// Mirrors `live_session_agenda_items_minutes_valid`.
+pub const AGENDA_MINUTES: std::ops::RangeInclusive<i16> = 1..=480;
+/// Mirrors `live_sessions_capacity_valid`.
+pub const SESSION_CAPACITY: std::ops::RangeInclusive<i32> = 1..=500;
+
+/// One agenda item, as the wizard sends it.
+#[derive(Debug, Deserialize, ts_rs::TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct ScheduleAgendaItem {
+    pub title: String,
+    pub minutes: i16,
+}
+
+/// One resource link, as the wizard sends it.
+#[derive(Debug, Deserialize, ts_rs::TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct ScheduleResource {
+    pub title: String,
+    pub url: String,
+}
+
+/// One breakout group, as the wizard dealt it: its members (enrolment ids),
+/// its facilitator, and the homegroup it was built on, if any.
+#[derive(Debug, Deserialize, ts_rs::TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct ScheduleBreakout {
+    pub name: String,
+    #[serde(default)]
+    pub homegroup_id: Option<Uuid>,
+    #[serde(default)]
+    pub facilitator_id: Option<Uuid>,
+    #[serde(default)]
+    pub members: Vec<Uuid>,
+}
+
+/// What Schedule Live Session publishes — the wizard's five steps at once.
+///
+/// The session is for one of the caller's cohorts (`cohort`, its slug): all of
+/// it (`open_to_all`), or the learners in `participants` (enrolment ids). The
+/// date and times are wall-clock, in `timezone` (IANA).
+#[derive(Debug, Deserialize, ts_rs::TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct ScheduleSessionRequest {
+    /// Minted by the browser per wizard run; a publish retried with it
+    /// returns the session it made rather than making another.
+    pub submission_key: Uuid,
+    pub cohort: String,
+    pub title: String,
+    pub date: NaiveDate,
+    pub start_time: NaiveTime,
+    pub end_time: NaiveTime,
+    pub timezone: String,
+    #[serde(default)]
+    pub location: String,
+    #[serde(default)]
+    pub capacity: Option<i32>,
+    #[serde(default)]
+    pub description: String,
+    #[serde(default)]
+    pub agenda: Vec<ScheduleAgendaItem>,
+    /// "After Session Checklist" labels, in order.
+    #[serde(default)]
+    pub checklist: Vec<String>,
+    pub open_to_all: bool,
+    #[serde(default)]
+    pub participants: Vec<Uuid>,
+    #[serde(default)]
+    pub breakouts: Vec<ScheduleBreakout>,
+    #[serde(default)]
+    pub resources: Vec<ScheduleResource>,
+}
+
+/// The session just scheduled.
+#[derive(Debug, Serialize, ts_rs::TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct ScheduledSessionResponse {
+    pub id: Uuid,
+}
+
+/// A learner Schedule Live Session can choose, with their homegroup.
+#[derive(Debug, Serialize, ts_rs::TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct SchedulingLearnerResponse {
+    pub enrolment_id: Uuid,
+    pub name: String,
+    pub group_id: Option<Uuid>,
+    pub group_name: Option<String>,
+}
+
+/// One of the cohort's Active faculty — who can facilitate a breakout.
+#[derive(Debug, Serialize, ts_rs::TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct SchedulingFacultyResponse {
+    pub user_id: Uuid,
+    pub name: String,
+}
+
+/// One of the cohort's homegroups.
+#[derive(Debug, Serialize, ts_rs::TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct SchedulingHomegroupResponse {
+    pub id: Uuid,
+    pub name: String,
+}
+
+/// What Schedule Live Session needs of a cohort, in one read: its learners
+/// (all of them — the roster endpoint is paged), Active faculty and homegroups,
+/// each alphabetical.
+#[derive(Debug, Serialize, ts_rs::TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct SchedulingOptionsResponse {
+    pub learners: Vec<SchedulingLearnerResponse>,
+    pub faculty: Vec<SchedulingFacultyResponse>,
+    pub homegroups: Vec<SchedulingHomegroupResponse>,
+}
+
+/// Why a schedule was refused (a 422), by the part of the wizard it names.
+#[derive(Debug, PartialEq, Eq)]
+pub enum ScheduleError {
+    Title,
+    Times,
+    Timezone,
+    Location,
+    Capacity,
+    Description,
+    Agenda,
+    Checklist,
+    Resources,
+    Breakouts,
+    Participants,
+    Members,
+}
+
+/// An http(s) URL with a host and no whitespace — what a resource link must
+/// be to be opened from the page. The scheme is matched case-insensitively,
+/// as browsers do; the host is what precedes the first `/`, `?` or `#`, after
+/// any `user@` and before any `:port`, and must be a name or address.
+fn is_web_url(url: &str) -> bool {
+    if url.chars().any(char::is_whitespace) {
+        return false;
+    }
+    let lower = url.to_ascii_lowercase();
+    let Some(rest) = ["https://", "http://"]
+        .iter()
+        .find_map(|scheme| lower.strip_prefix(scheme))
+    else {
+        return false;
+    };
+    let authority = rest.split(['/', '?', '#']).next().unwrap_or("");
+    let host_port = authority.rsplit('@').next().unwrap_or("");
+    let host = if host_port.starts_with('[') {
+        // An IPv6 literal: everything up to the closing bracket.
+        host_port.split_inclusive(']').next().unwrap_or("")
+    } else {
+        host_port.split(':').next().unwrap_or("")
+    };
+    !host.is_empty()
+        && host
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '-' | '[' | ']' | ':' | '_'))
+        && host.chars().any(|c| c.is_ascii_alphanumeric())
+}
+
+/// `1..=max` characters once trimmed.
+fn fits(text: &str, max: usize) -> bool {
+    (1..=max).contains(&text.chars().count())
+}
+
+/// Trims the request's text in place, then checks its shape: every length and
+/// count, the times, the links, and the audience — members distinct across
+/// groups and, for a session not open to all, among its participants.
+///
+/// What needs the database — the caller's cohort, the date within it, a start
+/// still to come, the zone, every learner, facilitator and homegroup being the
+/// cohort's — is the handler's, under its lock.
+pub fn validate_schedule(req: &mut ScheduleSessionRequest) -> Result<(), ScheduleError> {
+    req.title = req.title.trim().to_owned();
+    req.timezone = req.timezone.trim().to_owned();
+    req.location = req.location.trim().to_owned();
+    req.description = req.description.trim().to_owned();
+    for item in &mut req.agenda {
+        item.title = item.title.trim().to_owned();
+    }
+    for label in &mut req.checklist {
+        *label = label.trim().to_owned();
+    }
+    for resource in &mut req.resources {
+        resource.title = resource.title.trim().to_owned();
+        resource.url = resource.url.trim().to_owned();
+    }
+    for breakout in &mut req.breakouts {
+        breakout.name = breakout.name.trim().to_owned();
+    }
+
+    if !fits(&req.title, SESSION_TITLE_MAX_LENGTH) {
+        return Err(ScheduleError::Title);
+    }
+    if req.end_time <= req.start_time {
+        return Err(ScheduleError::Times);
+    }
+    if !fits(&req.timezone, TIMEZONE_MAX_LENGTH) {
+        return Err(ScheduleError::Timezone);
+    }
+    if req.location.chars().count() > SESSION_LOCATION_MAX_LENGTH {
+        return Err(ScheduleError::Location);
+    }
+    if req.capacity.is_some_and(|c| !SESSION_CAPACITY.contains(&c)) {
+        return Err(ScheduleError::Capacity);
+    }
+    if req.description.chars().count() > SESSION_DESCRIPTION_MAX_LENGTH {
+        return Err(ScheduleError::Description);
+    }
+    if req.agenda.len() > MAX_SESSION_ITEMS
+        || req.agenda.iter().any(|item| {
+            !fits(&item.title, SESSION_ITEM_MAX_LENGTH) || !AGENDA_MINUTES.contains(&item.minutes)
+        })
+    {
+        return Err(ScheduleError::Agenda);
+    }
+    if req.checklist.len() > MAX_SESSION_ITEMS
+        || req
+            .checklist
+            .iter()
+            .any(|label| !fits(label, SESSION_ITEM_MAX_LENGTH))
+    {
+        return Err(ScheduleError::Checklist);
+    }
+    if req.resources.len() > MAX_SESSION_ITEMS
+        || req.resources.iter().any(|resource| {
+            !fits(&resource.title, SESSION_ITEM_MAX_LENGTH)
+                || resource.url.chars().count() > RESOURCE_URL_MAX_LENGTH
+                || !is_web_url(&resource.url)
+        })
+    {
+        return Err(ScheduleError::Resources);
+    }
+
+    let names: HashSet<String> = req
+        .breakouts
+        .iter()
+        .map(|b| b.name.to_lowercase())
+        .collect();
+    if req.breakouts.len() > MAX_SESSION_ITEMS
+        || req
+            .breakouts
+            .iter()
+            .any(|b| !fits(&b.name, BREAKOUT_NAME_MAX_LENGTH))
+        || names.len() != req.breakouts.len()
+    {
+        return Err(ScheduleError::Breakouts);
+    }
+
+    let participants: HashSet<Uuid> = req.participants.iter().copied().collect();
+    if req.open_to_all {
+        if !req.participants.is_empty() {
+            return Err(ScheduleError::Participants);
+        }
+    } else if req.participants.is_empty()
+        || req.participants.len() > MAX_MARKS
+        || participants.len() != req.participants.len()
+    {
+        return Err(ScheduleError::Participants);
+    }
+
+    let dealt = req.breakouts.iter().map(|b| b.members.len()).sum::<usize>();
+    let members: HashSet<Uuid> = req
+        .breakouts
+        .iter()
+        .flat_map(|b| b.members.iter().copied())
+        .collect();
+    if dealt > MAX_MARKS
+        || members.len() != dealt
+        || (!req.open_to_all && !members.is_subset(&participants))
+    {
+        return Err(ScheduleError::Members);
+    }
+    Ok(())
+}
+
 /// A week's attendance: present marks over every place in the week's sessions
-/// that have a register — `logged` sessions of `roster` learners each. `None`
-/// when none has a register, or the roster is empty.
-pub fn week_percent(present: i64, logged: i64, roster: i64) -> Option<i32> {
-    if logged == 0 || roster == 0 {
+/// that have a register — each session's `places` being its audience, which
+/// may be part of the cohort. `None` when there are no places: no register
+/// that week, or registers with nobody to mark.
+pub fn week_percent(present: i64, places: i64) -> Option<i32> {
+    if places == 0 {
         return None;
     }
-    Some(percent(present, logged * roster))
+    Some(percent(present, places))
 }
 
 #[cfg(test)]
@@ -370,14 +680,135 @@ mod tests {
     #[test]
     fn week_percent_is_over_every_logged_place() {
         // Two logged sessions of 20 learners: 34 of 40 places.
-        assert_eq!(week_percent(34, 2, 20), Some(85));
-        assert_eq!(week_percent(19, 1, 20), Some(95));
-        assert_eq!(week_percent(0, 1, 20), Some(0));
+        assert_eq!(week_percent(34, 40), Some(85));
+        // A whole-cohort session (20) and one for 5 of them: 22 of 25.
+        assert_eq!(week_percent(22, 25), Some(88));
+        assert_eq!(week_percent(0, 20), Some(0));
     }
 
     #[test]
-    fn week_percent_is_none_without_a_register_or_learners() {
-        assert_eq!(week_percent(0, 0, 20), None);
-        assert_eq!(week_percent(0, 2, 0), None);
+    fn week_percent_is_none_without_places() {
+        assert_eq!(week_percent(0, 0), None);
+    }
+
+    fn uuid(n: u128) -> Uuid {
+        Uuid::from_u128(n)
+    }
+
+    /// What the wizard sends for a full session, as JSON — the wire shape.
+    fn schedule() -> ScheduleSessionRequest {
+        serde_json::from_str(
+            r#"{"submissionKey":"00000000-0000-0000-0000-0000000000aa",
+                "cohort":"os-cohort-1","title":"  Week 9 Live Session  ","date":"2026-12-29",
+                "startTime":"17:00:00","endTime":"18:30:00","timezone":"Africa/Lagos",
+                "location":"https://meet.google.com/abc","capacity":25,"description":"",
+                "agenda":[{"title":"Recap","minutes":10}],"checklist":["Upload recording"],
+                "openToAll":false,
+                "participants":["00000000-0000-0000-0000-000000000001",
+                                "00000000-0000-0000-0000-000000000002"],
+                "breakouts":[{"name":"Homegroup A","members":["00000000-0000-0000-0000-000000000001"]},
+                             {"name":"Homegroup B","homegroupId":null,"facilitatorId":null,
+                              "members":["00000000-0000-0000-0000-000000000002"]}],
+                "resources":[{"title":"github.com/x","url":"https://github.com/x"}]}"#,
+        )
+        .unwrap()
+    }
+
+    #[test]
+    fn a_full_schedule_passes_and_is_trimmed() {
+        let mut req = schedule();
+        assert_eq!(validate_schedule(&mut req), Ok(()));
+        assert_eq!(req.title, "Week 9 Live Session");
+    }
+
+    #[test]
+    fn hh_mm_times_parse_too() {
+        let req: ScheduleSessionRequest = serde_json::from_str(
+            r#"{"submissionKey":"00000000-0000-0000-0000-0000000000aa","cohort":"c",
+                "title":"t","date":"2026-12-29","startTime":"17:00",
+                "endTime":"18:30","timezone":"UTC","openToAll":true}"#,
+        )
+        .unwrap();
+        assert_eq!(req.start_time, NaiveTime::from_hms_opt(17, 0, 0).unwrap());
+    }
+
+    #[test]
+    fn schedule_refuses_each_bad_part() {
+        type Spoil = fn(&mut ScheduleSessionRequest);
+        let cases: [(Spoil, ScheduleError); 14] = [
+            (|r| r.title = "   ".into(), ScheduleError::Title),
+            (|r| r.end_time = r.start_time, ScheduleError::Times),
+            (|r| r.timezone = String::new(), ScheduleError::Timezone),
+            (|r| r.capacity = Some(0), ScheduleError::Capacity),
+            (|r| r.agenda[0].minutes = 0, ScheduleError::Agenda),
+            (|r| r.checklist.push(" ".into()), ScheduleError::Checklist),
+            (
+                |r| r.resources[0].url = "javascript:alert(1)".into(),
+                ScheduleError::Resources,
+            ),
+            (
+                |r| r.resources[0].url = "https://".into(),
+                ScheduleError::Resources,
+            ),
+            (
+                |r| r.breakouts[1].name = "homegroup a".into(),
+                ScheduleError::Breakouts,
+            ),
+            (|r| r.participants.clear(), ScheduleError::Participants),
+            (
+                |r| r.participants.push(uuid(1)),
+                ScheduleError::Participants,
+            ),
+            (|r| r.open_to_all = true, ScheduleError::Participants),
+            (
+                |r| r.breakouts[1].members.push(uuid(1)),
+                ScheduleError::Members,
+            ),
+            (
+                |r| r.breakouts[0].members.push(uuid(9)),
+                ScheduleError::Members,
+            ),
+        ];
+        for (spoil, error) in cases {
+            let mut req = schedule();
+            spoil(&mut req);
+            assert_eq!(validate_schedule(&mut req), Err(error));
+        }
+    }
+
+    #[test]
+    fn open_to_all_members_need_no_participants() {
+        let mut req = schedule();
+        req.open_to_all = true;
+        req.participants.clear();
+        req.breakouts[0].members.push(uuid(9));
+        assert_eq!(validate_schedule(&mut req), Ok(()));
+    }
+
+    #[test]
+    fn web_urls_need_a_host() {
+        for ok in [
+            "https://github.com/x",
+            "http://example.com",
+            "HTTPS://GitHub.com/x",
+            "https://user@example.com:8080/a?b#c",
+            "https://[::1]:3000/",
+            "https://192.168.0.1",
+        ] {
+            assert!(is_web_url(ok), "{ok}");
+        }
+        for bad in [
+            "https:///x",
+            "https://?x",
+            "https://#x",
+            "https://:80/x",
+            "https://user@/x",
+            "https://...",
+            "ftp://example.com",
+            "https://exa mple.com",
+            "javascript:alert(1)",
+        ] {
+            assert!(!is_web_url(bad), "{bad}");
+        }
     }
 }

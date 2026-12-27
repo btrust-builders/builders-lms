@@ -24,7 +24,8 @@ createdBy: string | null, recording: RecordingResponse | null, agenda: Array<Age
  */
 checklist: Array<ChecklistItemResponse>, resources: Array<SessionResourceResponse>, breakouts: Array<BreakoutResponse>, 
 /**
- * The cohort's learners, alphabetical.
+ * The session's audience (all of its cohort, or the learners chosen for
+ * it), alphabetical.
  */
 attendance: Array<AttendanceRowResponse>, 
 /**

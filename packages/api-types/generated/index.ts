@@ -110,6 +110,15 @@ export type { LiveSessionDetailResponse } from "./LiveSessionDetailResponse";
 export type { AttendanceStatus } from "./AttendanceStatus";
 export type { AttendanceMark } from "./AttendanceMark";
 export type { MarkAttendanceRequest } from "./MarkAttendanceRequest";
+export type { ScheduleAgendaItem } from "./ScheduleAgendaItem";
+export type { ScheduleBreakout } from "./ScheduleBreakout";
+export type { ScheduleResource } from "./ScheduleResource";
+export type { ScheduleSessionRequest } from "./ScheduleSessionRequest";
+export type { ScheduledSessionResponse } from "./ScheduledSessionResponse";
+export type { SchedulingFacultyResponse } from "./SchedulingFacultyResponse";
+export type { SchedulingHomegroupResponse } from "./SchedulingHomegroupResponse";
+export type { SchedulingLearnerResponse } from "./SchedulingLearnerResponse";
+export type { SchedulingOptionsResponse } from "./SchedulingOptionsResponse";
 
 export interface HealthResponse {
   status: string;

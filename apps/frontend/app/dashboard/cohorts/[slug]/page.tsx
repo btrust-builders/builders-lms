@@ -131,7 +131,17 @@ export default async function FacultyCohortPage({
 
       {tab === "sessions" ? (
         sessions ? (
-          <UpcomingSessionsCard upcoming={sessions} now={new Date()} hero />
+          <UpcomingSessionsCard
+            upcoming={sessions}
+            now={new Date()}
+            hero
+            // A finished cohort takes no new sessions, so the wizard starts blank.
+            cohort={
+              cohort.status === "completed"
+                ? undefined
+                : { slug: cohort.slug, title: cohort.title, startDate: cohort.startDate, endDate: cohort.endDate }
+            }
+          />
         ) : (
           <LoadError what="this cohort's sessions" />
         )
