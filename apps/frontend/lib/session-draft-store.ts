@@ -2,6 +2,7 @@
 
 import { oneOf } from "@/lib/options";
 import { BREAKOUT_MODES, type BreakoutMode } from "@/lib/validation/live-session-options";
+import type { ScheduleSessionState } from "@/app/actions/faculty";
 import type { SchedulingOptionsResponse } from "@builders-lms/api-types";
 
 /**
@@ -210,6 +211,15 @@ let finishedId: string | null = null;
 export const getFinishedId = () => finishedId;
 
 /**
+ * A publish is on its way. In memory, like `finishedId`: a reload forgets it,
+ * and the draft keeps its submission key, so publishing again returns the
+ * session the lost request made.
+ */
+let publishing = false;
+
+export const getPublishing = () => publishing;
+
+/**
  * The cohort options each step reads, one request per cohort — held with the
  * run rather than for the tab's life, so a new run reads a fresh roster.
  */
@@ -333,13 +343,33 @@ export function removeRow<K extends "agenda" | "checklist" | "links">(key: K, id
 
 /**
  * A new wizard run: from Schedule session (with the cohort it was pressed in,
- * if any) and from Cancel. Not on the Details step, which is the first step
+ * if any) and after Cancel (`leaveWizard`). Not on the Details step, which is the first step
  * rather than an entry screen — Back from Participants must keep the draft.
  */
 export function resetDraft(cohort?: DraftCohort) {
+  abandoned = false;
   finishedId = null;
   optionRequests.clear();
   commit({ ...EMPTY_DRAFT, submissionKey: newId(), ...cohortFields(cohort) });
+}
+
+/** Cancel was pressed: the draft goes once the wizard has (`leaveWizard`). */
+let abandoned = false;
+
+/**
+ * Cancel: drop the draft — but only once the wizard has unmounted. Reset
+ * here, a step would re-render with an empty draft first, and its guard's
+ * redirect to Details would overtake the way out.
+ */
+export function abandonDraft() {
+  abandoned = true;
+}
+
+/** The wizard has unmounted; a cancelled draft goes now. */
+export function leaveWizard() {
+  if (!abandoned) return;
+  abandoned = false;
+  resetDraft();
 }
 
 /**
@@ -358,9 +388,33 @@ export function claimDraft(owner: string) {
   commit({ ...EMPTY_DRAFT, owner, submissionKey: newId() });
 }
 
-/** The API scheduled this draft as session `id`. */
-export function markPublished(id: string) {
-  updateDraft({ publishedId: id });
+/**
+ * Save & Publish: `send` the draft once, and record the session it made here,
+ * in the store, rather than in the Review page — so the receipt lands
+ * whichever page is showing when the answer comes back, and every step then
+ * sends the faculty member to the success screen (`useStepGuard`). Only for
+ * the draft that was sent: one started afresh meanwhile is left alone.
+ */
+export async function publishDraft(
+  send: (draft: SessionDraft) => Promise<ScheduleSessionState>,
+): Promise<ScheduleSessionState> {
+  if (publishing) return null;
+  const sent = state;
+  publishing = true;
+  notify();
+  try {
+    const result = await send(sent);
+    if (result?.ok && state.submissionKey === sent.submissionKey) {
+      updateDraft({ publishedId: result.id });
+    }
+    return result;
+  } catch {
+    // The request may still have made the session; the key makes a retry safe.
+    return { ok: false, error: "Could not reach the server. Try again.", path: [] };
+  } finally {
+    publishing = false;
+    notify();
+  }
 }
 
 /**

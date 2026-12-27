@@ -9,6 +9,8 @@ export interface WizardShellProps {
   base: string;
   current: string;
   allComplete?: boolean;
+  /** The rail's links are disabled — while the wizard is saving. */
+  locked?: boolean;
   /** The stepper's accessible name. */
   label: string;
   /** The Cancel / Back / Next row. */
@@ -34,6 +36,7 @@ export function WizardShell({
   base,
   current,
   allComplete,
+  locked,
   label,
   footer,
   children,
@@ -49,6 +52,7 @@ export function WizardShell({
             base={base}
             current={current}
             allComplete={allComplete}
+            locked={locked}
             label={label}
           />
         </div>

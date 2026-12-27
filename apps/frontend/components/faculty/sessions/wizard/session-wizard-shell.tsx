@@ -4,7 +4,10 @@ import { useRouter } from "next/navigation";
 import { ArrowRight } from "@/components/icons";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { WizardFooter, WizardShell } from "@/components/ui/wizard/wizard-shell";
-import { useSessionDraft } from "@/components/faculty/sessions/wizard/use-session-draft";
+import {
+  usePublishing,
+  useSessionDraft,
+} from "@/components/faculty/sessions/wizard/use-session-draft";
 import {
   SESSION_STEPS,
   SESSION_WIZARD_BASE,
@@ -13,7 +16,7 @@ import {
   type SessionStepKey,
 } from "@/components/faculty/sessions/wizard/wizard-steps";
 import { sessionsHref } from "@/lib/live-session-display";
-import { resetDraft } from "@/lib/session-draft-store";
+import { abandonDraft } from "@/lib/session-draft-store";
 
 /**
  * The frame of every Schedule Live Session step — Figma 13728:174368: the
@@ -26,24 +29,23 @@ import { resetDraft } from "@/lib/session-draft-store";
  *   would let it in — so a step never moves on with something the next one
  *   would bounce back.
  *
- * Review has no Next: it passes its Save & Publish as `publish`, and `busy`
- * while it is publishing — Cancel and Back are disabled then, since Cancel
- * would drop the draft's submission key and receipt while the session is
- * still being made. The success screen (`allComplete`) has no action row.
+ * Review has no Next: it passes its Save & Publish as `publish`. While a
+ * publish is on its way the rail's links, Cancel and Back are all disabled —
+ * Cancel would drop the draft's submission key while the session is still
+ * being made. The success screen (`allComplete`) has no action row.
  */
 export function SessionWizardShell({
   current,
   allComplete,
   publish,
-  busy = false,
   children,
 }: {
   current: SessionStepKey;
   allComplete?: boolean;
   publish?: React.ReactNode;
-  busy?: boolean;
   children: React.ReactNode;
 }) {
+  const busy = usePublishing();
   return (
     <WizardShell
       title="Schedule Live Session"
@@ -52,6 +54,7 @@ export function SessionWizardShell({
       base={SESSION_WIZARD_BASE}
       current={current}
       allComplete={allComplete}
+      locked={busy}
       footer={allComplete ? undefined : <Footer current={current} publish={publish} busy={busy} />}
     >
       {children}
@@ -82,7 +85,7 @@ function Footer({
           size="md"
           disabled={busy}
           onClick={() => {
-            resetDraft();
+            abandonDraft();
             router.push(sessionsHref());
           }}
         >

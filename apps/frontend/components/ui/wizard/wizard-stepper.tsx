@@ -15,6 +15,8 @@ export interface WizardStepperProps {
   current: string;
   /** The success screen shows every step ticked and none of them current. */
   allComplete?: boolean;
+  /** No step is a link — while the wizard is saving. */
+  locked?: boolean;
   /** The `<nav>`'s accessible name — "Create pathway progress". */
   label: string;
 }
@@ -34,6 +36,7 @@ export function WizardStepper({
   base,
   current,
   allComplete = false,
+  locked = false,
   label,
 }: WizardStepperProps) {
   const currentIndex = steps.findIndex((step) => step.key === current);
@@ -46,7 +49,7 @@ export function WizardStepper({
           const active = !allComplete && index === currentIndex;
           // Every earlier step is satisfied by construction — the guards
           // compose — so "before the current one" is exactly "navigable".
-          const navigable = !allComplete && index < currentIndex;
+          const navigable = !allComplete && !locked && index < currentIndex;
           const last = index === steps.length - 1;
 
           const marker = (

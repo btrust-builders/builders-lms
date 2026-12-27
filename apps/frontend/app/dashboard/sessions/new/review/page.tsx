@@ -1,8 +1,7 @@
 "use client";
 
-import { startTransition, useActionState, useEffect, useId, useState } from "react";
-import { useRouter } from "next/navigation";
-import { scheduleSession, type ScheduleSessionState } from "@/app/actions/faculty";
+import { useId, useState } from "react";
+import { scheduleSession } from "@/app/actions/faculty";
 import { ModalShell } from "@/components/admin/modal-shell";
 import { AgendaCard } from "@/components/faculty/sessions/agenda-card";
 import { BreakoutTile } from "@/components/faculty/sessions/breakout-tile";
@@ -18,11 +17,11 @@ import { FormError } from "@/components/ui/form-actions";
 import { WizardSection } from "@/components/ui/wizard/wizard-shell";
 import { SessionWizardShell } from "@/components/faculty/sessions/wizard/session-wizard-shell";
 import {
+  usePublishing,
   useSchedulingOptions,
   useStepGuard,
 } from "@/components/faculty/sessions/wizard/use-session-draft";
 import {
-  SESSION_WIZARD_BASE,
   sessionAudience,
   stepHref,
   stepOfPath,
@@ -36,7 +35,7 @@ import {
   sessionTimeLabel,
 } from "@/lib/live-session-display";
 import { zonedInstant } from "@/lib/date";
-import { markPublished, type SessionDraft } from "@/lib/session-draft-store";
+import { publishDraft, type SessionDraft } from "@/lib/session-draft-store";
 
 /** Audience rows shown before View all, as the comp's Attendance card draws four. */
 const FIRST_ROWS = 5;
@@ -85,7 +84,9 @@ function payloadOf(draft: SessionDraft) {
  * Step 5, Review and Publish — Figma 13728:178812, then the confirm dialog
  * (179887). Everything the wizard set up, rendered from the very payload that
  * is sent, each card with a pencil back to its step; Save & Publish asks
- * first, then sends it (`scheduleSession`) and moves on to the success screen.
+ * first, then sends it (`publishDraft` → `scheduleSession`). The store records
+ * the session it made and the step guard moves on to the success screen, so
+ * that happens even if the faculty member has left this page meanwhile.
  *
  * Deviations: the comp's Attendance card lists the session's learners (there
  * is no register before it starts); the confirm copy drops "notifications will
@@ -94,27 +95,22 @@ function payloadOf(draft: SessionDraft) {
 export default function ScheduleReviewStep() {
   const { draft, ready } = useStepGuard("review");
   const options = useSchedulingOptions(draft.cohort);
-  const router = useRouter();
-  const [state, dispatch, pending] = useActionState<ScheduleSessionState, ReturnType<typeof payloadOf>>(
-    scheduleSession,
-    null,
-  );
+  const publishing = usePublishing();
+  const [failed, setFailed] = useState<{ error: string; path: readonly PropertyKey[] } | null>(null);
   const [confirming, setConfirming] = useState(false);
   const [allRows, setAllRows] = useState(false);
   const titleId = useId();
 
-  // On success, note which session this draft made — the success screen
-  // closes the draft only for its own receipt — and go there.
-  useEffect(() => {
-    if (!state?.ok) return;
-    markPublished(state.id);
-    router.replace(`${SESSION_WIZARD_BASE}/done?id=${encodeURIComponent(state.id)}`);
-  }, [state, router]);
-
   if (!ready) return null;
 
   const payload = payloadOf(draft);
-  const failed = state && !state.ok ? state : null;
+
+  async function publish() {
+    setFailed(null);
+    const result = await publishDraft((sent) => scheduleSession(payloadOf(sent)));
+    // Success is the store's to record; a failure is this page's to show.
+    if (result && !result.ok) setFailed(result);
+  }
   const audience = sessionAudience(draft, options?.learners ?? []);
   const names = new Map((options?.learners ?? []).map((l) => [l.enrolmentId, l.name]));
   const faculty = new Map((options?.faculty ?? []).map((f) => [f.userId, f.name]));
@@ -123,11 +119,8 @@ export default function ScheduleReviewStep() {
   return (
     <SessionWizardShell
       current="review"
-      busy={pending}
       publish={
-        // Not again once it has worked: the move to the success screen follows
-        // in an effect, and a second publish would schedule a duplicate.
-        <Button size="md" loading={pending} disabled={state?.ok} onClick={() => setConfirming(true)}>
+        <Button size="md" loading={publishing} onClick={() => setConfirming(true)}>
           Save &amp; Publish
           <ArrowRight className="size-5" />
         </Button>
@@ -242,7 +235,7 @@ export default function ScheduleReviewStep() {
             onSubmit={(event) => {
               event.preventDefault();
               setConfirming(false);
-              startTransition(() => dispatch(payload));
+              void publish();
             }}
           >
             <ModalShell
@@ -260,8 +253,16 @@ export default function ScheduleReviewStep() {
   );
 }
 
-/** A card's pencil, back to the step that owns it. */
+/** A card's pencil, back to the step that owns it — not while publishing. */
 function EditLink({ step, what }: { step: SessionStepKey; what: string }) {
+  const publishing = usePublishing();
+  if (publishing) {
+    return (
+      <Button variant="ghost" size="icon-sm" disabled aria-label={`Edit ${what}`}>
+        <Edit02 className="size-4" />
+      </Button>
+    );
+  }
   return (
     <ButtonLink variant="ghost" size="icon-sm" href={stepHref(step)} aria-label={`Edit ${what}`}>
       <Edit02 className="size-4" />

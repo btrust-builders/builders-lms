@@ -988,13 +988,21 @@ pub async fn mark_my_session_attendance(
         .map(|mark| (mark.enrolment_id, mark.status.as_str()))
         .unzip();
     // Every learner must be in the session's audience — its cohort, all of it
-    // or the learners chosen for it.
+    // or the learners chosen for it. The audience rule is written on the
+    // locked row itself, not read through `live_session_audience`: when a
+    // removal from the cohort commits while this waits for the lock, Postgres
+    // rechecks only the locked row's own conditions against its new version,
+    // and the view's separate scan of `enrolments` would still see the learner
+    // in the cohort.
     let in_audience = sqlx::query_scalar!(
         r#"SELECT count(*) AS "count!"
              FROM (SELECT 1 FROM enrolments e
-                     JOIN live_session_audience au
-                       ON au.enrolment_id = e.id AND au.session_id = $2
+                     JOIN live_sessions s ON s.id = $2
                     WHERE e.id = ANY($1)
+                      AND e.cohort_id = s.cohort_id
+                      AND (s.open_to_all
+                           OR EXISTS (SELECT 1 FROM live_session_participants p
+                                       WHERE p.session_id = s.id AND p.enrolment_id = e.id))
                       FOR SHARE OF e) e"#,
         &enrolments,
         id,

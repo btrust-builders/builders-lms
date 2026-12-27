@@ -173,10 +173,7 @@ export type ScheduleSessionState =
  * Revalidates every faculty page: the session joins the index, the cohort's
  * Scheduled Sessions tab and the dashboard.
  */
-export async function scheduleSession(
-  _prev: ScheduleSessionState,
-  payload: unknown,
-): Promise<ScheduleSessionState> {
+export async function scheduleSession(payload: unknown): Promise<ScheduleSessionState> {
   await requireFaculty();
 
   const parsed = scheduleSessionSchema.safeParse(payload);
