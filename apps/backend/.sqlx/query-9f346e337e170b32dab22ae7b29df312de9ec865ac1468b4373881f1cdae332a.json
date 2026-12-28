@@ -1,0 +1,18 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO enrolments (user_id, pathway_slug, mode, status, progress, enrolled_on)\n              SELECT u.id, $2, $3, l.status, l.progress,\n                     TIMESTAMPTZ '2026-10-26 12:00:00+00' - make_interval(days => (l.ord - 1)::int * 2)\n                FROM unnest($1::text[], $4::text[], $5::int[])\n                     WITH ORDINALITY AS l(email, status, progress, ord)\n                JOIN users u ON u.email = l.email\n         ON CONFLICT (user_id, pathway_slug) DO NOTHING",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "TextArray",
+        "Varchar",
+        "Varchar",
+        "TextArray",
+        "Int4Array"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "9f346e337e170b32dab22ae7b29df312de9ec865ac1468b4373881f1cdae332a"
+}

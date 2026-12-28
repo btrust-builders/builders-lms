@@ -185,9 +185,11 @@ async fn seed(pool: &PgPool, cfg: &Config) -> Result<(), sqlx::Error> {
     seed_faculty_users(&mut tx).await?;
     seed_learners(&mut tx).await?;
     seed_enrolments(&mut tx).await?;
+    // Before `seed_cohorts`, which places them into the cohort it makes.
+    let os_placed = seed_os_enrolments(&mut tx).await?;
     seed_self_paced_enrolments(&mut tx).await?;
-    // After the enrolments it places into "MB - Cohort 1", and after the
-    // faculty accounts it assigns.
+    // After the enrolments it places into "MB - Cohort 1" and "OS - Cohort 1",
+    // and after the faculty accounts it assigns.
     seed_cohorts(&mut tx).await?;
     seed_overview(&mut tx).await?;
     // After the cohorts its groups belong to.
@@ -196,7 +198,7 @@ async fn seed(pool: &PgPool, cfg: &Config) -> Result<(), sqlx::Error> {
     // accounts that review.
     seed_submissions(&mut tx).await?;
     // After the cohorts, their faculty, roster and homegroups.
-    seed_live_sessions(&mut tx).await?;
+    seed_live_sessions(&mut tx, os_placed).await?;
     seed_notices(&mut tx).await?;
     // After the faculty accounts that host its events.
     seed_events(&mut tx).await?;
@@ -221,7 +223,8 @@ async fn seed(pool: &PgPool, cfg: &Config) -> Result<(), sqlx::Error> {
 
 /// The cohorts the `faculty@example.com` test login teaches: MB (a full
 /// roster with homegroups) and RB (an empty one), so both faculty states can be
-/// signed into, and OS — still running, so its live sessions are upcoming.
+/// signed into, and OS — still running, with a roster and homegroups, so its
+/// live sessions are upcoming and a new one can be scheduled.
 const TEST_FACULTY_COHORTS: &[&str] = &["MB - Cohort 1", "RB - Cohort 1", "OS - Cohort 1"];
 
 /// Assign the faculty test login to `TEST_FACULTY_COHORTS`.
@@ -395,7 +398,7 @@ const SEED_PATHWAYS: &[SeedPathway] = &[
         modes: &[MODE_LIVE_COHORT, MODE_SELF_PACED],
     },
     SeedPathway {
-        slug: "open-source-fellowship",
+        slug: OS_PATHWAY_SLUG,
         title: "Open Source Fellowship",
         description: "Immersive contribution-driven program for top pathway performers",
         level: "Advanced",
@@ -587,6 +590,21 @@ async fn pathway_exists(tx: &mut sqlx::PgTransaction<'_>, slug: &str) -> Result<
     .fetch_one(&mut **tx)
     .await?
     .unwrap_or(false))
+}
+
+/// The pathway exists and nobody is enrolled on it yet — an enrolment pass's
+/// guard, in one round trip: on a warm boot the pathway has its enrolments.
+async fn pathway_awaits_enrolments(
+    tx: &mut sqlx::PgTransaction<'_>,
+    slug: &str,
+) -> Result<bool, sqlx::Error> {
+    sqlx::query_scalar!(
+        r#"SELECT EXISTS(SELECT 1 FROM pathways WHERE slug = $1)
+              AND NOT EXISTS(SELECT 1 FROM enrolments WHERE pathway_slug = $1) AS "awaits!""#,
+        slug
+    )
+    .fetch_one(&mut **tx)
+    .await
 }
 
 /// All-or-nothing per pathway, not row by row.
@@ -936,8 +954,147 @@ const SEED_LEARNERS: &[SeedLearner] = &[
     },
 ];
 
+/// The Open Source Fellowship pathway, whose live cohort is "OS - Cohort 1".
+const OS_PATHWAY_SLUG: &str = "open-source-fellowship";
+
+/// "OS - Cohort 1"'s twelve learners — the running cohort, so the faculty test
+/// login can schedule into a cohort with a roster (Schedule Live Session picks
+/// participants, deals breakouts and builds them on homegroups). New people,
+/// not MB's: a learner on both would show twice in the faculty member's lists,
+/// who teaches both.
+///
+/// Passwordless and unconditional, like `SEED_LEARNERS`. Progress and status
+/// suit week 8 of 14; four to each of the cohort's three homegroups.
+const SEED_OS_LEARNERS: &[SeedLearner] = &[
+    SeedLearner {
+        name: "Chidi Okafor",
+        email: "chidiokafor@example.com",
+        country: "NG",
+        github_handle: "chidiokafor",
+        discord_handle: "chidiokafor",
+        progress: 62,
+        homegroup: "Homegroup A",
+        status: "on-track",
+    },
+    SeedLearner {
+        name: "Akosua Boateng",
+        email: "akosuaboateng@example.com",
+        country: "GH",
+        github_handle: "akosuaboateng",
+        discord_handle: "akosuaboateng",
+        progress: 58,
+        homegroup: "Homegroup B",
+        status: "on-track",
+    },
+    SeedLearner {
+        name: "Daniel Mutua",
+        email: "danielmutua@example.com",
+        country: "KE",
+        github_handle: "danielmutua",
+        discord_handle: "danielmutua",
+        progress: 55,
+        homegroup: "Homegroup C",
+        status: "on-track",
+    },
+    SeedLearner {
+        name: "Fatou Diallo",
+        email: "fatoudiallo@example.com",
+        country: "SN",
+        github_handle: "fatoudiallo",
+        discord_handle: "fatoudiallo",
+        progress: 48,
+        homegroup: "Homegroup A",
+        status: "on-track",
+    },
+    SeedLearner {
+        name: "Joseph Nsubuga",
+        email: "josephnsubuga@example.com",
+        country: "UG",
+        github_handle: "josephnsubuga",
+        discord_handle: "josephnsubuga",
+        progress: 30,
+        homegroup: "Homegroup B",
+        status: "behind",
+    },
+    SeedLearner {
+        name: "Nomvula Khumalo",
+        email: "nomvulakhumalo@example.com",
+        country: "ZA",
+        github_handle: "nomvulakhumalo",
+        discord_handle: "nomvulakhumalo",
+        progress: 60,
+        homegroup: "Homegroup C",
+        status: "on-track",
+    },
+    SeedLearner {
+        name: "Tunde Bakare",
+        email: "tundebakare@example.com",
+        country: "NG",
+        github_handle: "tundebakare",
+        discord_handle: "tundebakare",
+        progress: 52,
+        homegroup: "Homegroup A",
+        status: "on-track",
+    },
+    SeedLearner {
+        name: "Esi Asante",
+        email: "esiasante@example.com",
+        country: "GH",
+        github_handle: "esiasante",
+        discord_handle: "esiasante",
+        progress: 22,
+        homegroup: "Homegroup B",
+        status: "at-risk",
+    },
+    SeedLearner {
+        name: "Peter Kamau",
+        email: "peterkamau@example.com",
+        country: "KE",
+        github_handle: "peterkamau",
+        discord_handle: "peterkamau",
+        progress: 57,
+        homegroup: "Homegroup C",
+        status: "on-track",
+    },
+    SeedLearner {
+        name: "Halima Juma",
+        email: "halimajuma@example.com",
+        country: "TZ",
+        github_handle: "halimajuma",
+        discord_handle: "halimajuma",
+        progress: 35,
+        homegroup: "Homegroup A",
+        status: "behind",
+    },
+    SeedLearner {
+        name: "Samuel Tesfaye",
+        email: "samueltesfaye@example.com",
+        country: "ET",
+        github_handle: "samueltesfaye",
+        discord_handle: "samueltesfaye",
+        progress: 50,
+        homegroup: "Homegroup B",
+        status: "on-track",
+    },
+    SeedLearner {
+        name: "Zainab Sesay",
+        email: "zainabsesay@example.com",
+        country: "SL",
+        github_handle: "zainabsesay",
+        discord_handle: "zainabsesay",
+        progress: 54,
+        homegroup: "Homegroup C",
+        status: "on-track",
+    },
+];
+
+/// Both cohort rosters: MB's (`SEED_LEARNERS`) and OS's.
+fn all_seed_learners() -> impl Iterator<Item = &'static SeedLearner> {
+    SEED_LEARNERS.iter().chain(SEED_OS_LEARNERS)
+}
+
 async fn seed_learners(tx: &mut sqlx::PgTransaction<'_>) -> Result<(), sqlx::Error> {
-    let emails: Vec<&str> = SEED_LEARNERS.iter().map(|l| l.email).collect();
+    let emails: Vec<&str> = all_seed_learners().map(|l| l.email).collect();
     let existing: std::collections::HashSet<String> = sqlx::query_scalar!(
         "SELECT email FROM users WHERE email = ANY($1)",
         &emails as &[&str]
@@ -949,7 +1106,7 @@ async fn seed_learners(tx: &mut sqlx::PgTransaction<'_>) -> Result<(), sqlx::Err
 
     let mut created = Vec::new();
 
-    for learner in SEED_LEARNERS {
+    for learner in all_seed_learners() {
         if existing.contains(learner.email) {
             continue;
         }
@@ -987,22 +1144,10 @@ async fn seed_learners(tx: &mut sqlx::PgTransaction<'_>) -> Result<(), sqlx::Err
 }
 
 async fn seed_enrolments(tx: &mut sqlx::PgTransaction<'_>) -> Result<(), sqlx::Error> {
-    if !pathway_exists(tx, SEED_CURRICULUM_SLUG).await? {
-        return Ok(());
-    }
-
     // The warm-path exit the other passes have. Without it this was the one
     // pass that re-read 20 user ids and issued 20 no-op INSERTs on every
     // `cargo watch` rebuild — 22 of the seed phase's 29 round trips.
-    let seeded: bool = sqlx::query_scalar!(
-        "SELECT EXISTS(SELECT 1 FROM enrolments WHERE pathway_slug = $1)",
-        SEED_CURRICULUM_SLUG
-    )
-    .fetch_one(&mut **tx)
-    .await?
-    .unwrap_or(false);
-
-    if seeded {
+    if !pathway_awaits_enrolments(tx, SEED_CURRICULUM_SLUG).await? {
         return Ok(());
     }
 
@@ -1088,6 +1233,60 @@ async fn seed_enrolments(tx: &mut sqlx::PgTransaction<'_>) -> Result<(), sqlx::E
     }
 
     Ok(())
+}
+
+/// "OS - Cohort 1"'s enrolments (`SEED_OS_LEARNERS`), once, as
+/// `seed_enrolments` is.
+///
+/// On a fresh database `seed_cohorts` places them when it makes the cohort.
+/// On one seeded before they existed, they are placed here, into the
+/// seeder's own cohort only (`fixture_cohorts`), which comes back for
+/// `seed_live_sessions` to give its history.
+async fn seed_os_enrolments(
+    tx: &mut sqlx::PgTransaction<'_>,
+) -> Result<Option<(Uuid, &'static SeedCohort)>, sqlx::Error> {
+    if !pathway_awaits_enrolments(tx, OS_PATHWAY_SLUG).await? {
+        return Ok(None);
+    }
+
+    let emails: Vec<&str> = SEED_OS_LEARNERS.iter().map(|l| l.email).collect();
+    let statuses: Vec<&str> = SEED_OS_LEARNERS.iter().map(|l| l.status).collect();
+    let progress: Vec<i32> = SEED_OS_LEARNERS.iter().map(|l| l.progress).collect();
+    // Two days apart in roster order, through October 2026 — before the
+    // cohort's first Tuesday in November. Literal, not `NOW()`-relative
+    // (lesson 49).
+    let created = sqlx::query!(
+        "INSERT INTO enrolments (user_id, pathway_slug, mode, status, progress, enrolled_on)
+              SELECT u.id, $2, $3, l.status, l.progress,
+                     TIMESTAMPTZ '2026-10-26 12:00:00+00' - make_interval(days => (l.ord - 1)::int * 2)
+                FROM unnest($1::text[], $4::text[], $5::int[])
+                     WITH ORDINALITY AS l(email, status, progress, ord)
+                JOIN users u ON u.email = l.email
+         ON CONFLICT (user_id, pathway_slug) DO NOTHING",
+        &emails as &[&str],
+        OS_PATHWAY_SLUG,
+        MODE_LIVE_COHORT,
+        &statuses as &[&str],
+        &progress,
+    )
+    .execute(&mut **tx)
+    .await?
+    .rows_affected();
+    tracing::info!(
+        count = created,
+        pathway = OS_PATHWAY_SLUG,
+        "Seeded enrolments"
+    );
+
+    let os: Vec<&'static SeedCohort> = SEED_COHORTS
+        .iter()
+        .filter(|cohort| cohort.pathway_slug == OS_PATHWAY_SLUG)
+        .collect();
+    let Some((id, cohort)) = fixture_cohorts(tx, &os).await?.into_iter().next() else {
+        return Ok(None);
+    };
+    place_unplaced(tx, id, OS_PATHWAY_SLUG).await?;
+    Ok(Some((id, cohort)))
 }
 
 /// Self-paced enrolments: the extra thirteen seed learners plus one, on the
@@ -1598,8 +1797,9 @@ async fn seed_overview(tx: &mut sqlx::PgTransaction<'_>) -> Result<(), sqlx::Err
 /// the cards draw is reachable: live, upcoming, two faculty, one, none.
 ///
 /// Rosters are REAL: the 20 Mastering Bitcoin enrolments go into
-/// "MB - Cohort 1" and the other five hold nobody, because nobody is enrolled
-/// on those pathways. The fixture's 35 / 40 / 22 … were numbers a roster was
+/// "MB - Cohort 1", the 12 Open Source Fellowship ones into "OS - Cohort 1",
+/// and the other four hold nobody, because nobody is enrolled on those
+/// pathways. The fixture's 35 / 40 / 22 … were numbers a roster was
 /// generated to match.
 struct SeedCohort {
     pathway_slug: &'static str,
@@ -1610,6 +1810,13 @@ struct SeedCohort {
     published: bool,
     /// (faculty email, job title on this cohort)
     faculty: &'static [(&'static str, &'static str)],
+}
+
+impl SeedCohort {
+    /// The faculty's emails, in seed order — the history's facilitators.
+    fn faculty_emails(&self) -> Vec<&'static str> {
+        self.faculty.iter().map(|(email, _)| *email).collect()
+    }
 }
 
 const SEED_COHORTS: &[SeedCohort] = &[
@@ -1656,7 +1863,7 @@ const SEED_COHORTS: &[SeedCohort] = &[
         ],
     },
     SeedCohort {
-        pathway_slug: "open-source-fellowship",
+        pathway_slug: OS_PATHWAY_SLUG,
         title: "OS - Cohort 1",
         start: "2026-11-02",
         end: "2027-02-05",
@@ -1744,21 +1951,33 @@ async fn seed_cohorts(tx: &mut sqlx::PgTransaction<'_>) -> Result<(), sqlx::Erro
             .await?;
         }
 
-        // The pathway's live-cohort learners nobody has placed yet. Only MB
-        // has any; for the others this touches nothing.
-        sqlx::query!(
-            "UPDATE enrolments SET cohort_id = $1
-              WHERE pathway_slug = $2 AND mode = 'live-cohort' AND cohort_id IS NULL",
-            cohort_id,
-            cohort.pathway_slug,
-        )
-        .execute(&mut **tx)
-        .await?;
+        // Only MB and OS have learners to place; for the others this touches
+        // nothing.
+        place_unplaced(tx, cohort_id, cohort.pathway_slug).await?;
     }
 
     if !created.is_empty() {
         tracing::info!(cohorts = %created.join(", "), "Seeded cohorts");
     }
+    Ok(())
+}
+
+/// Places the pathway's live-cohort learners nobody has placed yet into
+/// `cohort` — a fixture cohort, which the seeder's learners belong to.
+async fn place_unplaced(
+    tx: &mut sqlx::PgTransaction<'_>,
+    cohort: Uuid,
+    pathway_slug: &str,
+) -> Result<(), sqlx::Error> {
+    sqlx::query!(
+        "UPDATE enrolments SET cohort_id = $1
+          WHERE pathway_slug = $2 AND mode = $3 AND cohort_id IS NULL",
+        cohort,
+        pathway_slug,
+        MODE_LIVE_COHORT,
+    )
+    .execute(&mut **tx)
+    .await?;
     Ok(())
 }
 
@@ -1811,12 +2030,13 @@ async fn fixture_cohorts<'a>(
  * Groups
  * -------------------------------------------------------------------------- */
 
-/// The eleven homegroups the fixture drew, across five of the six cohorts —
-/// "OS - Cohort 1" gets none, which is the per-tab empty state.
+/// The eleven homegroups the fixture drew, and three for "OS - Cohort 1" so
+/// Schedule Live Session can build breakouts on them — every cohort has some
+/// now; the per-tab empty state is an admin-made cohort's.
 ///
-/// Only Mastering Bitcoin's have members, because only Mastering Bitcoin has
-/// learners: `SEED_LEARNERS.homegroup` says who is in which. The others are
-/// real, empty groups.
+/// Only MB's and OS's have members, because only they have learners:
+/// `SEED_LEARNERS.homegroup` and `SEED_OS_LEARNERS.homegroup` say who is in
+/// which. The others are real, empty groups.
 struct SeedGroup {
     /// The seeded cohort's title; its slug is minted from it, and the group
     /// finds its cohort by that slug — titles are not unique.
@@ -1907,6 +2127,27 @@ const SEED_GROUPS: &[SeedGroup] = &[
         discord: None,
         scheduled: false,
     },
+    SeedGroup {
+        cohort_title: "OS - Cohort 1",
+        name: "Homegroup A",
+        capacity: 5,
+        discord: Some("os-cohort1-a"),
+        scheduled: false,
+    },
+    SeedGroup {
+        cohort_title: "OS - Cohort 1",
+        name: "Homegroup B",
+        capacity: 5,
+        discord: Some("os-cohort1-b"),
+        scheduled: false,
+    },
+    SeedGroup {
+        cohort_title: "OS - Cohort 1",
+        name: "Homegroup C",
+        capacity: 5,
+        discord: Some("os-cohort1-c"),
+        scheduled: false,
+    },
 ];
 
 /// Groups, and their members.
@@ -1972,8 +2213,8 @@ async fn seed_groups(tx: &mut sqlx::PgTransaction<'_>) -> Result<(), sqlx::Error
         let Some(group_id) = id else { continue };
         created += 1;
 
-        let emails: Vec<&str> = SEED_LEARNERS
-            .iter()
+        // Both rosters: the UPDATE keeps each to its own cohort.
+        let emails: Vec<&str> = all_seed_learners()
             .filter(|l| l.homegroup == group.name)
             .map(|l| l.email)
             .collect();
@@ -3092,8 +3333,8 @@ const LIVE_SESSION_RESOURCES: [(&str, &str); 2] = [
     ),
 ];
 
-/// MB's recordings are published up to this week; the last two are uploaded
-/// but not yet published.
+/// A cohort's recordings are published up to this week: MB's last two are
+/// uploaded but not yet published.
 const RECORDINGS_PUBLISHED_TO_WEEK: i32 = 12;
 
 /// Every seeded cohort's live sessions: one a week, on Tuesdays from the
@@ -3101,13 +3342,24 @@ const RECORDINGS_PUBLISHED_TO_WEEK: i32 = 12;
 /// resource links. Dated by the cohort, never by `NOW()`, so whether a session
 /// is upcoming is decided at read time.
 ///
-/// A cohort with learners (MB, today) also gets recordings and its history —
-/// `seed_session_history`. Decided by the data, not by a cohort's name.
-async fn seed_live_sessions(tx: &mut sqlx::PgTransaction<'_>) -> Result<(), sqlx::Error> {
+/// A cohort with learners (MB and OS) also gets its history —
+/// `seed_session_history`. Decided by the data, not by a cohort's name. That
+/// history is of the sessions ended by the time of seeding: the ones that end
+/// later are left for faculty to record and mark, as real ones would be.
+///
+/// `placed` is a cohort whose learners arrived after its sessions were made
+/// (`seed_os_enrolments`): it gets its history then, on the warm path.
+async fn seed_live_sessions(
+    tx: &mut sqlx::PgTransaction<'_>,
+    placed: Option<(Uuid, &SeedCohort)>,
+) -> Result<(), sqlx::Error> {
     let seeded = sqlx::query_scalar!(r#"SELECT EXISTS (SELECT 1 FROM live_sessions) AS "seeded!""#)
         .fetch_one(&mut **tx)
         .await?;
     if seeded {
+        if let Some((id, cohort)) = placed {
+            seed_session_history(tx, id, &cohort.faculty_emails()).await?;
+        }
         return Ok(());
     }
 
@@ -3124,28 +3376,20 @@ async fn seed_live_sessions(tx: &mut sqlx::PgTransaction<'_>) -> Result<(), sqlx
         if has_learners {
             with_learners.push((id, cohort));
         }
-        let (recorded, published) = if has_learners {
-            (i32::MAX, RECORDINGS_PUBLISHED_TO_WEEK)
-        } else {
-            (0, 0)
-        };
         let topics = LIVE_SESSION_TOPICS.as_slice();
         // Week `w`'s session is `w - 1` weeks after the first Tuesday on or
         // after the start (ISODOW: Monday 1, Tuesday 2).
         sqlx::query!(
             r#"INSERT INTO live_sessions (cohort_id, title, held_on, starts_at, ends_at,
                                           timezone, location, capacity, description,
-                                          created_by, recording_url, recording_published)
+                                          created_by)
                SELECT c.id,
                       'Week ' || w || ' Live Session - '
                           || ($2::text[])[(w - 1) % cardinality($2::text[]) + 1],
                       d.first + (w - 1) * 7, $3::time, $4::time, $5,
                       'https://meet.google.com/' || substr(h.hash, 1, 3) || '-'
                           || substr(h.hash, 4, 4) || '-' || substr(h.hash, 8, 3),
-                      c.capacity, $6, (SELECT id FROM users WHERE email = $7),
-                      CASE WHEN w <= $8
-                           THEN 'https://drive.google.com/file/d/' || h.hash || '/view' END,
-                      w <= $9
+                      c.capacity, $6, (SELECT id FROM users WHERE email = $7)
                  FROM cohorts c
                 CROSS JOIN LATERAL (
                       SELECT c.start_date + (9 - EXTRACT(ISODOW FROM c.start_date)::int) % 7
@@ -3160,8 +3404,6 @@ async fn seed_live_sessions(tx: &mut sqlx::PgTransaction<'_>) -> Result<(), sqlx
             SESSION_TIMEZONE,
             LIVE_SESSION_DESCRIPTION,
             cohort.faculty.first().map(|(email, _)| *email),
-            recorded,
-            published,
         )
         .execute(&mut **tx)
         .await?;
@@ -3206,17 +3448,18 @@ async fn seed_live_sessions(tx: &mut sqlx::PgTransaction<'_>) -> Result<(), sqlx
     .await?;
 
     for (id, cohort) in &with_learners {
-        let faculty: Vec<&str> = cohort.faculty.iter().map(|(email, _)| *email).collect();
-        seed_session_history(tx, *id, &faculty).await?;
+        seed_session_history(tx, *id, &cohort.faculty_emails()).await?;
     }
     tracing::info!(with_history = with_learners.len(), "Seeded live sessions");
     Ok(())
 }
 
 /// What a cohort with learners would have from the sessions it has held: a
-/// register for every ended session but its last (so the write has a real
-/// target), RSVPs, breakouts on its homegroups, and its checklists ticked where
-/// the work was done. Absences are drawn from a hash of the learner's email and
+/// recording of every ended session, a register for every ended session but
+/// its last (so the write has a real target), RSVPs, breakouts on its
+/// homegroups, and its checklists ticked where the work was done. Seeded
+/// sessions only (no `submission_key`): one scheduled in the wizard keeps what
+/// it was given. Absences are drawn from a hash of the learner's email and
 /// the week — deterministic, and rising gently from about 5% to 29% over the
 /// term. `facilitators` are the cohort's faculty emails, in seed order.
 async fn seed_session_history(
@@ -3224,6 +3467,24 @@ async fn seed_session_history(
     cohort: Uuid,
     facilitators: &[&str],
 ) -> Result<(), sqlx::Error> {
+    // Recorded once it has ended and published up to
+    // `RECORDINGS_PUBLISHED_TO_WEEK`. Keyed by md5(slug:week), the hash
+    // `seed_live_sessions` cuts the Meet link from — keep the two alike.
+    sqlx::query!(
+        "UPDATE live_sessions s
+            SET recording_url = 'https://drive.google.com/file/d/'
+                                || md5(c.slug || ':' || t.week) || '/view',
+                recording_published = t.week <= $3
+           FROM live_session_times t, cohorts c
+          WHERE t.id = s.id AND c.id = s.cohort_id
+            AND s.cohort_id = $1 AND s.submission_key IS NULL AND t.status = $2",
+        cohort,
+        STATUS_ENDED,
+        RECORDINGS_PUBLISHED_TO_WEEK,
+    )
+    .execute(&mut **tx)
+    .await?;
+
     // One breakout per homegroup, the first two facilitated by the cohort's
     // first two faculty.
     sqlx::query!(
@@ -3236,7 +3497,8 @@ async fn seed_session_history(
                 JOIN (SELECT id, name, cohort_id,
                              row_number() OVER (ORDER BY name, id)::int AS pos
                         FROM cohort_groups WHERE cohort_id = $1) g
-                  ON g.cohort_id = s.cohort_id",
+                  ON g.cohort_id = s.cohort_id
+               WHERE s.submission_key IS NULL",
         cohort,
         facilitators.first().copied(),
         facilitators.get(1).copied(),
@@ -3250,7 +3512,7 @@ async fn seed_session_history(
                 FROM live_session_breakouts b
                 JOIN live_sessions s ON s.id = b.session_id
                 JOIN enrolments e ON e.group_id = b.cohort_group_id AND e.cohort_id = s.cohort_id
-               WHERE s.cohort_id = $1",
+               WHERE s.cohort_id = $1 AND s.submission_key IS NULL",
         cohort,
     )
     .execute(&mut **tx)
@@ -3272,7 +3534,7 @@ async fn seed_session_history(
                  JOIN live_session_times t ON t.id = s.id
                  JOIN enrolments e ON e.cohort_id = s.cohort_id
                  JOIN users u ON u.id = e.user_id
-                WHERE s.cohort_id = $1),
+                WHERE s.cohort_id = $1 AND s.submission_key IS NULL),
            marked AS (
                INSERT INTO live_session_attendance (session_id, enrolment_id, status,
                                                     marked_by, marked_at)
@@ -3308,7 +3570,7 @@ async fn seed_session_history(
                 done_by = s.created_by
            FROM live_sessions s
            JOIN live_session_times t ON t.id = s.id
-          WHERE i.session_id = s.id AND s.cohort_id = $1
+          WHERE i.session_id = s.id AND s.cohort_id = $1 AND s.submission_key IS NULL
             AND t.start_instant <= NOW()
             AND (i.phase = $2
                  OR (i.label = $3 AND s.recording_url IS NOT NULL)
@@ -3372,6 +3634,43 @@ mod tests {
         let slugs: std::collections::HashSet<String> =
             SEED_COHORTS.iter().map(fixture_slug).collect();
         assert_eq!(slugs.len(), SEED_COHORTS.len());
+    }
+
+    /// Both rosters: one account each, statuses the table accepts, and every
+    /// OS learner's homegroup one the cohort has.
+    #[test]
+    fn seed_learners_are_consistent() {
+        use crate::models::enrolment::LEARNER_STATUSES;
+        let all: Vec<&SeedLearner> = all_seed_learners().collect();
+        let emails: std::collections::HashSet<&str> = all.iter().map(|l| l.email).collect();
+        assert_eq!(emails.len(), all.len(), "an email is used twice");
+        let handles: std::collections::HashSet<&str> =
+            all.iter().map(|l| l.github_handle).collect();
+        assert_eq!(handles.len(), all.len(), "a GitHub handle is used twice");
+        for learner in &all {
+            assert!(
+                LEARNER_STATUSES.contains(&learner.status),
+                "{}",
+                learner.email
+            );
+            assert!((0..=100).contains(&learner.progress), "{}", learner.email);
+            assert!(learner.email.ends_with("@example.com"), "{}", learner.email);
+        }
+        let os = SEED_COHORTS
+            .iter()
+            .find(|c| c.pathway_slug == OS_PATHWAY_SLUG)
+            .expect("an OS cohort");
+        for learner in SEED_OS_LEARNERS {
+            // `completed_at` would be required (`enrolments_completed_at_valid`).
+            assert_ne!(learner.status, "completed", "{}", learner.email);
+            assert!(
+                SEED_GROUPS
+                    .iter()
+                    .any(|g| g.cohort_title == os.title && g.name == learner.homegroup),
+                "{}",
+                learner.email
+            );
+        }
     }
 
     fn assignment(title: &str) -> &'static SeedAssignment {

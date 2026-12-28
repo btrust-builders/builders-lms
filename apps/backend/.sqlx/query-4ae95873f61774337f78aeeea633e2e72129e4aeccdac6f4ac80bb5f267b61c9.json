@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE live_sessions s\n            SET recording_url = 'https://drive.google.com/file/d/'\n                                || md5(c.slug || ':' || t.week) || '/view',\n                recording_published = t.week <= $3\n           FROM live_session_times t, cohorts c\n          WHERE t.id = s.id AND c.id = s.cohort_id\n            AND s.cohort_id = $1 AND s.submission_key IS NULL AND t.status = $2",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Int4"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "4ae95873f61774337f78aeeea633e2e72129e4aeccdac6f4ac80bb5f267b61c9"
+}
