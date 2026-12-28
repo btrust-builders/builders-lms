@@ -1,0 +1,17 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE enrolments e SET group_id = g.id\n           FROM unnest($1::text[], $2::text[]) AS l(email, group_slug)\n           JOIN users u ON u.email = l.email\n           JOIN cohort_groups g ON g.slug = l.group_slug\n          WHERE e.user_id = u.id AND e.pathway_slug = $3\n            AND e.cohort_id = $4 AND g.cohort_id = $4 AND e.group_id IS NULL",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "TextArray",
+        "TextArray",
+        "Text",
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "cb4752d8f8b96fff04879055ff375c4c3ac68142cc40253ecda87a1b5c8f3e4f"
+}

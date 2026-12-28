@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE enrolments SET cohort_id = $1\n          WHERE pathway_slug = $2 AND mode = $3 AND cohort_id IS NULL",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "48d4f3580fbc4d101ac792fa902cfb0ec8236426d0b73ffc4150b7befe741615"
+}

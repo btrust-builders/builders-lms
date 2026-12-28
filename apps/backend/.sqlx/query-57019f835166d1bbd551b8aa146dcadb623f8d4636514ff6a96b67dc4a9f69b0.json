@@ -1,0 +1,22 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT EXISTS(SELECT 1 FROM pathways WHERE slug = $1)\n              AND NOT EXISTS(SELECT 1 FROM enrolments WHERE pathway_slug = $1) AS \"awaits!\"",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "awaits!",
+        "type_info": "Bool"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "57019f835166d1bbd551b8aa146dcadb623f8d4636514ff6a96b67dc4a9f69b0"
+}
