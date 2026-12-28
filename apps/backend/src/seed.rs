@@ -3492,7 +3492,8 @@ async fn seed_live_sessions(
 /// term. `facilitators` are the cohort's faculty emails, in seed order.
 ///
 /// Safe to run again: it fills in only what is missing and leaves what is
-/// there — a recording, a tick, a breakout, a mark or an RSVP. It runs again
+/// there — a recording, a tick, a session's breakouts, a mark or an RSVP;
+/// members are refilled into the breakouts that are there. It runs again
 /// when an admin has removed OS's whole roster and the next boot re-enrols it,
 /// while the breakouts, which hang off the sessions, are still there.
 async fn seed_session_history(
@@ -3520,7 +3521,9 @@ async fn seed_session_history(
     .await?;
 
     // One breakout per homegroup, the first two facilitated by the cohort's
-    // first two faculty.
+    // first two faculty — for a session that has none yet. A session's
+    // breakouts are kept as they are: positions come from the homegroups as
+    // they stand now, and one an admin has added since would shift the rest.
     sqlx::query!(
         "INSERT INTO live_session_breakouts (session_id, position, name, cohort_group_id,
                                              facilitator_id)
@@ -3533,7 +3536,8 @@ async fn seed_session_history(
                         FROM cohort_groups WHERE cohort_id = $1) g
                   ON g.cohort_id = s.cohort_id
                WHERE s.submission_key IS NULL
-         ON CONFLICT DO NOTHING",
+                 AND NOT EXISTS (SELECT 1 FROM live_session_breakouts x
+                                  WHERE x.session_id = s.id)",
         cohort,
         facilitators.first().copied(),
         facilitators.get(1).copied(),
