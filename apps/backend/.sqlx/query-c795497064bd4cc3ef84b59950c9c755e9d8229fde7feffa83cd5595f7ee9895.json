@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO live_session_breakout_members (breakout_id, enrolment_id)\n              SELECT b.id, e.id\n                FROM live_session_breakouts b\n                JOIN live_sessions s ON s.id = b.session_id\n                JOIN enrolments e ON e.group_id = b.cohort_group_id AND e.cohort_id = s.cohort_id\n               WHERE s.cohort_id = $1 AND s.submission_key IS NULL\n         ON CONFLICT DO NOTHING",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "c795497064bd4cc3ef84b59950c9c755e9d8229fde7feffa83cd5595f7ee9895"
+}

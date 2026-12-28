@@ -3462,6 +3462,11 @@ async fn seed_live_sessions(
 /// it was given. Absences are drawn from a hash of the learner's email and
 /// the week — deterministic, and rising gently from about 5% to 29% over the
 /// term. `facilitators` are the cohort's faculty emails, in seed order.
+///
+/// Safe to run again: it fills in only what is missing and leaves what is
+/// there — a recording, a tick, a breakout, a mark or an RSVP. It runs again
+/// when an admin has removed OS's whole roster and the next boot re-enrols it,
+/// while the breakouts, which hang off the sessions, are still there.
 async fn seed_session_history(
     tx: &mut sqlx::PgTransaction<'_>,
     cohort: Uuid,
@@ -3477,7 +3482,8 @@ async fn seed_session_history(
                 recording_published = t.week <= $3
            FROM live_session_times t, cohorts c
           WHERE t.id = s.id AND c.id = s.cohort_id
-            AND s.cohort_id = $1 AND s.submission_key IS NULL AND t.status = $2",
+            AND s.cohort_id = $1 AND s.submission_key IS NULL AND t.status = $2
+            AND s.recording_url IS NULL",
         cohort,
         STATUS_ENDED,
         RECORDINGS_PUBLISHED_TO_WEEK,
@@ -3498,7 +3504,8 @@ async fn seed_session_history(
                              row_number() OVER (ORDER BY name, id)::int AS pos
                         FROM cohort_groups WHERE cohort_id = $1) g
                   ON g.cohort_id = s.cohort_id
-               WHERE s.submission_key IS NULL",
+               WHERE s.submission_key IS NULL
+         ON CONFLICT DO NOTHING",
         cohort,
         facilitators.first().copied(),
         facilitators.get(1).copied(),
@@ -3512,7 +3519,8 @@ async fn seed_session_history(
                 FROM live_session_breakouts b
                 JOIN live_sessions s ON s.id = b.session_id
                 JOIN enrolments e ON e.group_id = b.cohort_group_id AND e.cohort_id = s.cohort_id
-               WHERE s.cohort_id = $1 AND s.submission_key IS NULL",
+               WHERE s.cohort_id = $1 AND s.submission_key IS NULL
+         ON CONFLICT DO NOTHING",
         cohort,
     )
     .execute(&mut **tx)
@@ -3543,6 +3551,7 @@ async fn seed_session_history(
                       created_by, LEAST(end_instant + INTERVAL '30 minutes', NOW())
                  FROM roll
                 WHERE ended AND week < last_week
+               ON CONFLICT DO NOTHING
                RETURNING 1)
            INSERT INTO live_session_rsvps (session_id, enrolment_id, response, responded_at)
            SELECT session_id, enrolment_id,
@@ -3551,7 +3560,8 @@ async fn seed_session_history(
                        WHEN roll % 10 = 0 THEN 'maybe'
                        ELSE 'attending' END,
                   LEAST(start_instant - INTERVAL '2 days', NOW())
-             FROM roll"#,
+             FROM roll
+           ON CONFLICT DO NOTHING"#,
         cohort,
         STATUS_ENDED,
     )
@@ -3571,7 +3581,7 @@ async fn seed_session_history(
            FROM live_sessions s
            JOIN live_session_times t ON t.id = s.id
           WHERE i.session_id = s.id AND s.cohort_id = $1 AND s.submission_key IS NULL
-            AND t.start_instant <= NOW()
+            AND i.done_at IS NULL AND t.start_instant <= NOW()
             AND (i.phase = $2
                  OR (i.label = $3 AND s.recording_url IS NOT NULL)
                  OR (i.label <> $3
