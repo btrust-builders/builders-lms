@@ -1286,6 +1286,29 @@ async fn seed_os_enrolments(
         return Ok(None);
     };
     place_unplaced(tx, id, OS_PATHWAY_SLUG).await?;
+
+    // Back into their homegroups, when those are already there — the roster
+    // re-enrolled after an admin removed it; `seed_groups` fills only the
+    // groups it makes. These enrolments are all new, so no admin's placement
+    // is touched.
+    let homegroups: Vec<String> = SEED_OS_LEARNERS
+        .iter()
+        .map(|l| group_slug(cohort.title, l.homegroup))
+        .collect();
+    sqlx::query!(
+        "UPDATE enrolments e SET group_id = g.id
+           FROM unnest($1::text[], $2::text[]) AS l(email, group_slug)
+           JOIN users u ON u.email = l.email
+           JOIN cohort_groups g ON g.slug = l.group_slug
+          WHERE e.user_id = u.id AND e.pathway_slug = $3
+            AND e.cohort_id = $4 AND g.cohort_id = $4 AND e.group_id IS NULL",
+        &emails as &[&str],
+        &homegroups,
+        OS_PATHWAY_SLUG,
+        id,
+    )
+    .execute(&mut **tx)
+    .await?;
     Ok(Some((id, cohort)))
 }
 
@@ -2157,12 +2180,17 @@ const SEED_GROUPS: &[SeedGroup] = &[
 /// put back on the next rebuild. Placement is by name from
 /// `SEED_LEARNERS.homegroup`, restricted to learners in the group's cohort
 /// with no group yet. Like the cohorts, a warm boot is one query.
+/// The slug `seed_groups` gives a fixture homegroup.
+fn group_slug(cohort_title: &str, name: &str) -> String {
+    crate::services::slug::slugify(&format!("{cohort_title} {name}"), "group")
+}
+
 async fn seed_groups(tx: &mut sqlx::PgTransaction<'_>) -> Result<(), sqlx::Error> {
     use crate::services::slug::slugify;
 
     let slugs: Vec<String> = SEED_GROUPS
         .iter()
-        .map(|group| slugify(&format!("{} {}", group.cohort_title, group.name), "group"))
+        .map(|group| group_slug(group.cohort_title, group.name))
         .collect();
     let existing: std::collections::HashSet<String> = sqlx::query_scalar!(
         "SELECT slug FROM cohort_groups WHERE slug = ANY($1)",
